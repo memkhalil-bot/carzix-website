@@ -144,16 +144,16 @@ function ItemModal({ lang, mode, initial, saving, onSave, onClose }: ItemModalPr
     >
       <div
         className="w-full max-w-2xl rounded-lg overflow-hidden"
-        style={{ background: C.sidebar, border: `1px solid ${C.border}`, maxHeight: "90vh", overflowY: "auto" }}
+        style={{ background: C.surface, border: `1px solid ${C.border}`, maxHeight: "90vh", overflowY: "auto", boxShadow: "0 20px 60px rgba(30,38,51,0.12)" }}
         dir={isRTL ? "rtl" : "ltr"}
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4" style={{ borderBottom: `1px solid ${C.border}` }}>
+        <div className="flex items-center justify-between px-5 py-3.5" style={{ borderBottom: `1px solid ${C.border}`, background: C.surface2 }}>
           <div className="flex items-center gap-2.5">
             <span className="w-7 h-7 rounded-lg flex items-center justify-center" style={{ background: C.actionDim, color: C.action }}>
               <Tag size={14} />
             </span>
-            <h3 className="text-base font-bold" style={{ color: C.text }}>
+            <h3 className="text-base font-bold" style={{ color: C.muted }}>
               {mode === "new" ? t("plNewItem", lang) : t("plEditItem", lang)}
             </h3>
           </div>
@@ -277,7 +277,7 @@ function ItemModal({ lang, mode, initial, saving, onSave, onClose }: ItemModalPr
             onClick={() => onSave(form)}
             disabled={saving || !form.product_name.trim()}
             className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold disabled:opacity-50"
-            style={{ background: C.action, color: "#000" }}
+            style={{ background: C.action, color: "#ffffff" }}
           >
             {saving ? <Loader2 size={13} className="animate-spin" /> : <CheckCircle size={13} />}
             {t("plSaveItem", lang)}
@@ -446,7 +446,7 @@ export function PriceListTab({ lang }: { lang: Lang }) {
             <button
               onClick={() => setModalMode("new")}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold"
-              style={{ background: C.action, color: "#000" }}
+              style={{ background: C.action, color: "#ffffff" }}
             >
               <Plus size={12} /> {t("plAddItem", lang)}
             </button>

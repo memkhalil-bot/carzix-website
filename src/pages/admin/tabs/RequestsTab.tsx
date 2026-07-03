@@ -7,8 +7,6 @@ import { C } from "@/components/admin/theme";
 import type { Lang } from "@/components/admin/theme";
 import { t } from "@/components/admin/i18n";
 import { StatusBadge } from "@/components/admin/StatusBadge";
-import { MetricCard } from "@/components/admin/MetricCard";
-import { BentoGrid } from "@/components/admin/BentoGrid";
 import { EmptyState, LoadingState, ErrorState } from "@/components/admin/AdminTable";
 import { SectionHeader } from "@/components/admin/SectionHeader";
 import { Toolbar, ToolbarChip } from "@/components/admin/Toolbar";
@@ -285,28 +283,6 @@ export function RequestsTab({ lang, onCreateQuotation }: { lang: Lang; onCreateQ
 
   return (
     <div>
-      {/* DEBUG MARKER — remove after production verification */}
-      <div
-        style={{
-          background: "rgba(212,175,55,0.08)",
-          border: "2px solid #D4AF37",
-          borderRadius: 8,
-          padding: "10px 16px",
-          marginBottom: 16,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: 8,
-        }}
-      >
-        <span style={{ color: "#E5C158", fontWeight: 700, fontSize: 14 }}>
-          {lang === "ar" ? "واجهة الطلبات v33 مفعلة" : "Requests UI v33 active"}
-        </span>
-        <span style={{ color: "#D4AF37", fontSize: 12, opacity: 0.8 }}>
-          {lang === "ar" ? "✓ تم دمج PR #33 بنجاح" : "✓ PR #33 merged"}
-        </span>
-      </div>
-
       <SectionHeader
         title={t("quoteReqs", lang)}
         count={filtered.length}
@@ -321,15 +297,32 @@ export function RequestsTab({ lang, onCreateQuotation }: { lang: Lang; onCreateQ
       />
 
       {!loading && requests.length > 0 && (
-        <div className="mb-5">
-          <BentoGrid>
-            <MetricCard label={t("totalRequests", lang)} value={requests.length} accent={C.brand} icon={<ClipboardList size={16} />} size="hero" />
-            <MetricCard label={t("newBadge", lang)} value={statusCounts.new} accent={C.warning} icon={<ClipboardList size={16} />} />
-            <MetricCard label={t("contacted", lang)} value={statusCounts.contacted} accent={C.info} icon={<ClipboardList size={16} />} />
-            <MetricCard label={t("quoted", lang)} value={statusCounts.quoted} accent={C.warning} icon={<ClipboardList size={16} />} />
-            <MetricCard label={t("won", lang)} value={statusCounts.won} accent={C.success} icon={<ClipboardList size={16} />} />
-            <MetricCard label={t("lost", lang)} value={statusCounts.lost} accent={C.danger} icon={<ClipboardList size={16} />} />
-          </BentoGrid>
+        <div
+          className="grid rounded-lg overflow-hidden mb-4"
+          style={{
+            gridTemplateColumns: "repeat(6, minmax(0,1fr))",
+            background: C.surface,
+            border: `1px solid ${C.border}`,
+            boxShadow: C.shadow,
+          }}
+        >
+          {[
+            { label: t("statusAll", lang),  value: requests.length,        color: C.text },
+            { label: t("newBadge", lang),   value: statusCounts.new,       color: C.warning },
+            { label: t("contacted", lang),  value: statusCounts.contacted, color: C.info },
+            { label: t("quoted", lang),     value: statusCounts.quoted,    color: C.brand },
+            { label: t("won", lang),        value: statusCounts.won,       color: C.success },
+            { label: t("lost", lang),       value: statusCounts.lost,      color: C.danger },
+          ].map((s, i) => (
+            <div
+              key={s.label}
+              className="px-3 py-3 text-center"
+              style={{ borderInlineEnd: i < 5 ? `1px solid ${C.borderLight}` : "none" }}
+            >
+              <p className="text-[20px] font-bold tabular-nums leading-none mb-1" style={{ color: s.color }}>{s.value}</p>
+              <p className="text-[10px] uppercase tracking-[0.4px] font-medium" style={{ color: C.mutedDim }}>{s.label}</p>
+            </div>
+          ))}
         </div>
       )}
 

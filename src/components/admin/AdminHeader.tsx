@@ -29,7 +29,7 @@ export function AdminHeader({ lang, setLang, title, mobileOpen, setMobileOpen, o
     <header
       className="sticky top-0 z-30 flex items-center justify-between px-5 shrink-0"
       style={{
-        height: 56,
+        height: 48,
         background: "rgba(255,255,255,0.92)",
         backdropFilter: "blur(12px)",
         WebkitBackdropFilter: "blur(12px)",
