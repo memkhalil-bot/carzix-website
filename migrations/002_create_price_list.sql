@@ -18,13 +18,35 @@ create table if not exists public.price_list (
   selling_price    numeric       not null default 0,
   minimum_price    numeric       not null default 0,
   b2b_price        numeric       not null default 0,
-  margin_amount    numeric       not null default 0,   -- computed: selling_price - cost_price
-  margin_percent   numeric       not null default 0,   -- computed: margin_amount / selling_price * 100
+  margin_amount    numeric       not null default 0,   -- computed: selling_price - cost_price (can be negative)
+  margin_percent   numeric       not null default 0,   -- computed: margin_amount / selling_price * 100 (can be negative)
   currency         text          not null default 'QAR',
   is_active        boolean       not null default true,
   notes            text,
   created_at       timestamptz   not null default now(),
-  updated_at       timestamptz   not null default now()
+  updated_at       timestamptz   not null default now(),
+
+  -- ── CHECK constraints ──────────────────────────────────────
+  constraint price_list_product_name_nonempty
+    check (length(trim(product_name)) > 0),
+
+  constraint price_list_cost_price_nonneg
+    check (cost_price >= 0),
+
+  constraint price_list_selling_price_nonneg
+    check (selling_price >= 0),
+
+  constraint price_list_minimum_price_nonneg
+    check (minimum_price >= 0),
+
+  constraint price_list_b2b_price_nonneg
+    check (b2b_price >= 0),
+
+  -- margin_amount and margin_percent are unconstrained:
+  -- they go negative when selling_price < cost_price, which is valid.
+
+  constraint price_list_currency_valid
+    check (currency = 'QAR')
 );
 
 -- ── updated_at trigger ───────────────────────────────────────
