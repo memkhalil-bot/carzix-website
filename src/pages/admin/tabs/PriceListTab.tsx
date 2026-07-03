@@ -143,7 +143,7 @@ function ItemModal({ lang, mode, initial, saving, onSave, onClose }: ItemModalPr
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >
       <div
-        className="w-full max-w-2xl rounded-2xl overflow-hidden"
+        className="w-full max-w-2xl rounded-lg overflow-hidden"
         style={{ background: C.sidebar, border: `1px solid ${C.border}`, maxHeight: "90vh", overflowY: "auto" }}
         dir={isRTL ? "rtl" : "ltr"}
       >
@@ -214,7 +214,7 @@ function ItemModal({ lang, mode, initial, saving, onSave, onClose }: ItemModalPr
 
           {/* Live margin display */}
           <div
-            className="flex items-center gap-4 px-4 py-3 rounded-xl text-sm"
+            className="flex items-center gap-4 px-4 py-3 rounded-lg text-sm"
             style={{ background: C.surface2, border: `1px solid ${C.border}` }}
           >
             <span style={{ color: C.muted }}>{t("plMarginAmount", lang)}</span>
@@ -457,11 +457,11 @@ export function PriceListTab({ lang }: { lang: Lang }) {
       {/* Feedback */}
       {feedback && (
         <div
-          className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm"
+          className="flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm"
           style={
             feedback.type === "success"
-              ? { background: "#22C55E12", color: C.success, border: "1px solid #22C55E30" }
-              : { background: "#EF444412", color: C.danger,  border: "1px solid #EF444430" }
+              ? { background: "rgba(47,179,68,0.06)", color: C.success, border: "1px solid rgba(47,179,68,0.20)" }
+              : { background: "rgba(214,57,57,0.06)", color: C.danger,  border: "1px solid rgba(214,57,57,0.20)" }
           }
         >
           {feedback.type === "success" ? <CheckCircle size={14} /> : <AlertCircle size={14} />}
@@ -476,7 +476,7 @@ export function PriceListTab({ lang }: { lang: Lang }) {
           { label: t("plActiveItems", lang), value: items.filter((i) => i.is_active).length },
           { label: t("plCategories", lang),  value: categories.length },
         ].map((m) => (
-          <div key={m.label} className="rounded-xl px-4 py-3 flex items-center justify-between"
+          <div key={m.label} className="rounded-lg px-4 py-3 flex items-center justify-between"
             style={{ background: C.surface, border: `1px solid ${C.border}` }}>
             <span className="text-xs" style={{ color: C.muted }}>{m.label}</span>
             <span className="text-xl font-black" style={{ color: C.action }}>{m.value}</span>
@@ -535,7 +535,7 @@ export function PriceListTab({ lang }: { lang: Lang }) {
       </div>
 
       {/* Table */}
-      <div className="rounded-2xl overflow-hidden" style={{ border: `1px solid ${C.border}` }}>
+      <div className="rounded-lg overflow-hidden" style={{ border: `1px solid ${C.border}` }}>
         {loading ? (
           <div className="flex justify-center py-16">
             <Loader2 size={24} className="animate-spin" style={{ color: C.action }} />

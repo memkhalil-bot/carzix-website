@@ -3,11 +3,12 @@ import { Loader2, AlertTriangle } from "lucide-react";
 import { C } from "./theme";
 import type { Lang } from "./theme";
 
+// Gentelella table pattern: compact density, light surface-2 th, thin row dividers
 export function Th({ children, lang }: { children: ReactNode; lang: Lang }) {
   return (
     <th
-      className={`px-4 py-3 text-xs font-semibold uppercase tracking-wider ${lang === "ar" ? "text-right" : "text-left"}`}
-      style={{ color: C.muted, background: C.surface2, borderBottom: `1px solid ${C.border}` }}
+      className={`px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.3px] ${lang === "ar" ? "text-right" : "text-left"}`}
+      style={{ color: C.mutedDim, background: C.surface2, borderBottom: `1px solid ${C.border}` }}
     >
       {children}
     </th>
@@ -17,8 +18,8 @@ export function Th({ children, lang }: { children: ReactNode; lang: Lang }) {
 export function Td({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
     <td
-      className={`px-4 py-3 text-sm ${className}`}
-      style={{ color: C.text, borderBottom: `1px solid ${C.border}` }}
+      className={`px-4 py-2 text-sm align-middle ${className}`}
+      style={{ color: C.muted, borderBottom: `1px solid ${C.borderLight}` }}
     >
       {children}
     </td>
@@ -27,7 +28,7 @@ export function Td({ children, className = "" }: { children: ReactNode; classNam
 
 export function TableWrap({ children }: { children: ReactNode }) {
   return (
-    <div className="rounded-xl overflow-hidden" style={{ border: `1px solid ${C.border}` }}>
+    <div className="rounded-lg overflow-hidden" style={{ border: `1px solid ${C.border}`, background: C.surface, boxShadow: C.shadow }}>
       <div className="overflow-x-auto">
         <table className="w-full border-collapse">{children}</table>
       </div>
@@ -38,8 +39,8 @@ export function TableWrap({ children }: { children: ReactNode }) {
 export function EmptyState({ message }: { message: string }) {
   return (
     <div
-      className="flex items-center justify-center py-16 px-6 rounded-xl text-sm text-center"
-      style={{ background: C.surface, border: `1px dashed ${C.border}`, color: C.muted }}
+      className="flex items-center justify-center py-14 px-6 rounded-lg text-sm text-center"
+      style={{ background: C.surface, border: `1px dashed ${C.border}`, color: C.mutedDim }}
     >
       {message}
     </div>
@@ -48,8 +49,8 @@ export function EmptyState({ message }: { message: string }) {
 
 export function LoadingState() {
   return (
-    <div className="flex justify-center py-16">
-      <Loader2 size={28} style={{ color: C.action }} className="animate-spin" />
+    <div className="flex justify-center py-14">
+      <Loader2 size={26} style={{ color: C.action }} className="animate-spin" />
     </div>
   );
 }
@@ -57,10 +58,10 @@ export function LoadingState() {
 export function ErrorState({ message }: { message: string }) {
   return (
     <div
-      className="flex items-center gap-3 py-5 px-6 rounded-xl text-sm"
-      style={{ background: "#EF444412", border: `1px solid #EF444440`, color: C.danger }}
+      className="flex items-center gap-3 py-4 px-5 rounded-lg text-sm"
+      style={{ background: "rgba(214,57,57,0.06)", border: `1px solid rgba(214,57,57,0.20)`, color: C.danger }}
     >
-      <AlertTriangle size={18} className="shrink-0" />
+      <AlertTriangle size={16} className="shrink-0" />
       <span>{message}</span>
     </div>
   );

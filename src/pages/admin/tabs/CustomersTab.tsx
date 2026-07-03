@@ -17,11 +17,11 @@ function PhaseBadge({ phase }: { phase: number }) {
 
 const PIPELINE_STAGES = [
   { key: "lead",   label: { ar: "محتمل",   en: "Lead" },   color: C.muted,   bg: C.surface2 },
-  { key: "quoted", label: { ar: "مسعّر",   en: "Quoted" }, color: C.warning, bg: "#D4AF3712" },
-  { key: "active", label: { ar: "نشط",     en: "Active" }, color: C.success, bg: "#22C55E12" },
+  { key: "quoted", label: { ar: "مسعّر",   en: "Quoted" }, color: C.warning, bg: "rgba(212,175,55,0.06)" },
+  { key: "active", label: { ar: "نشط",     en: "Active" }, color: C.success, bg: "rgba(47,179,68,0.06)" },
 ];
 
-const LOST_STAGE = { key: "lost", label: { ar: "خاسر", en: "Lost" }, color: C.danger, bg: "#EF444412" };
+const LOST_STAGE = { key: "lost", label: { ar: "خاسر", en: "Lost" }, color: C.danger, bg: "rgba(214,57,57,0.06)" };
 
 const CRM_FIELDS = [
   { icon: UserCircle, label: { ar: "اسم جهة الاتصال",     en: "Contact Name" } },

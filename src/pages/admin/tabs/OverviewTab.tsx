@@ -117,42 +117,42 @@ export function OverviewTab({
         <div className="flex flex-wrap gap-3">
           {overdueCount > 0 && (
             <div
-              className="flex items-center gap-2.5 px-4 py-2.5 rounded-xl flex-1 min-w-[160px] cursor-pointer"
-              style={{ background: "#EF444412", border: "1px solid #EF444430" }}
+              className="flex items-center gap-2.5 px-4 py-2.5 rounded-lg flex-1 min-w-[160px] cursor-pointer"
+              style={{ background: "rgba(214,57,57,0.06)", border: "1px solid rgba(214,57,57,0.20)" }}
               onClick={() => onNavigate?.("requests")}
               role="button"
               tabIndex={0}
             >
               <AlertCircle size={14} style={{ color: C.danger, flexShrink: 0 }} />
-              <span className="text-xs font-bold" style={{ color: C.danger }}>
+              <span className="text-xs font-semibold" style={{ color: "#b52424" }}>
                 {overdueCount} {t("overdueFollowUps", lang)}
               </span>
             </div>
           )}
           {dueTodayCount > 0 && (
             <div
-              className="flex items-center gap-2.5 px-4 py-2.5 rounded-xl flex-1 min-w-[160px] cursor-pointer"
-              style={{ background: "#D4AF3712", border: "1px solid #D4AF3730" }}
+              className="flex items-center gap-2.5 px-4 py-2.5 rounded-lg flex-1 min-w-[160px] cursor-pointer"
+              style={{ background: "rgba(245,159,0,0.08)", border: "1px solid rgba(245,159,0,0.25)" }}
               onClick={() => onNavigate?.("requests")}
               role="button"
               tabIndex={0}
             >
               <CalendarClock size={14} style={{ color: C.warning, flexShrink: 0 }} />
-              <span className="text-xs font-bold" style={{ color: C.warning }}>
+              <span className="text-xs font-semibold" style={{ color: "#8a5900" }}>
                 {dueTodayCount} {t("followUpsDueToday", lang)}
               </span>
             </div>
           )}
           {noFollowUpCount > 0 && (
             <div
-              className="flex items-center gap-2.5 px-4 py-2.5 rounded-xl flex-1 min-w-[160px] cursor-pointer"
-              style={{ background: C.surface, border: `1px solid ${C.border}` }}
+              className="flex items-center gap-2.5 px-4 py-2.5 rounded-lg flex-1 min-w-[160px] cursor-pointer"
+              style={{ background: C.surface, border: `1px solid ${C.border}`, boxShadow: C.shadow }}
               onClick={() => onNavigate?.("requests")}
               role="button"
               tabIndex={0}
             >
-              <CalendarOff size={14} style={{ color: C.muted, flexShrink: 0 }} />
-              <span className="text-xs font-bold" style={{ color: C.muted }}>
+              <CalendarOff size={14} style={{ color: C.mutedDim, flexShrink: 0 }} />
+              <span className="text-xs font-semibold" style={{ color: C.mutedDim }}>
                 {noFollowUpCount} {t("noFollowUpRequests", lang)}
               </span>
             </div>
@@ -231,10 +231,10 @@ export function OverviewTab({
       </div>
 
       {/* Recent activity */}
-      <div className="grid lg:grid-cols-2 gap-5">
-        <div className="rounded-2xl p-5" style={{ background: C.surface, border: `1px solid ${C.border}` }}>
-          <div className="flex items-center justify-between mb-4">
-            <p className="text-sm font-semibold" style={{ color: C.text }}>{t("latest5Requests", lang)}</p>
+      <div className="grid lg:grid-cols-2 gap-4">
+        <div className="rounded-lg p-4" style={{ background: C.surface, border: `1px solid ${C.border}`, boxShadow: C.shadow }}>
+          <div className="flex items-center justify-between mb-3" style={{ borderBottom: `1px solid ${C.borderLight}`, paddingBottom: 10 }}>
+            <p className="text-[13px] font-semibold" style={{ color: C.text }}>{t("latest5Requests", lang)}</p>
             {onNavigate && (
               <button
                 type="button"
@@ -247,14 +247,14 @@ export function OverviewTab({
             )}
           </div>
           {latest5.length === 0 ? (
-            <p className="text-sm" style={{ color: C.muted }}>{t("noDataYet", lang)}</p>
+            <p className="text-sm py-4 text-center" style={{ color: C.mutedDim }}>{t("noDataYet", lang)}</p>
           ) : (
-            <div className="space-y-3">
+            <div className="divide-y" style={{ borderColor: C.borderLight }}>
               {latest5.map((r) => (
-                <div key={r.id} className="flex items-start justify-between gap-3">
+                <div key={r.id} className="flex items-center justify-between gap-3 py-2">
                   <div className="min-w-0">
-                    <p className="text-sm font-medium truncate" style={{ color: C.text }}>{r.customer_name}</p>
-                    <p className="text-xs truncate" style={{ color: C.muted }}>{r.product_name ?? "—"}</p>
+                    <p className="text-[13px] font-medium truncate" style={{ color: C.text }}>{r.customer_name}</p>
+                    <p className="text-xs truncate" style={{ color: C.mutedDim }}>{r.product_name ?? "—"}</p>
                   </div>
                   <StatusBadge color={statusBadgeColor(r.status)}>
                     {t(PIPELINE_STAGES.find((s) => s.key === normalizedRequestStatus(r.status))!.labelKey, lang)}
@@ -265,19 +265,19 @@ export function OverviewTab({
           )}
         </div>
 
-        <div className="rounded-2xl p-5" style={{ background: C.surface, border: `1px solid ${C.border}` }}>
-          <div className="flex items-center justify-between mb-4">
-            <p className="text-sm font-semibold" style={{ color: C.text }}>{t("recentQuotations", lang)}</p>
+        <div className="rounded-lg p-4" style={{ background: C.surface, border: `1px solid ${C.border}`, boxShadow: C.shadow }}>
+          <div className="flex items-center justify-between mb-3" style={{ borderBottom: `1px solid ${C.borderLight}`, paddingBottom: 10 }}>
+            <p className="text-[13px] font-semibold" style={{ color: C.text }}>{t("recentQuotations", lang)}</p>
             <span
-              className="text-[10px] font-bold uppercase tracking-wider px-2 py-1 rounded"
-              style={{ background: C.actionDim, color: C.action, border: `1px solid ${C.action}44` }}
+              className="text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded"
+              style={{ background: C.actionDim, color: C.action, border: `1px solid rgba(15,76,117,0.20)` }}
             >
               {t("comingPhase2", lang)}
             </span>
           </div>
-          <div className="flex flex-col items-center justify-center py-8">
-            <FileText size={28} style={{ color: C.border, marginBottom: 10 }} />
-            <p className="text-sm" style={{ color: C.muted }}>{t("noQuotationsYet", lang)}</p>
+          <div className="flex flex-col items-center justify-center py-6">
+            <FileText size={24} style={{ color: C.border, marginBottom: 8 }} />
+            <p className="text-sm" style={{ color: C.mutedDim }}>{t("noQuotationsYet", lang)}</p>
             <p className="text-xs mt-1" style={{ color: C.mutedDim }}>
               {lang === "ar"
                 ? "تظهر عروض الأسعار هنا عند إنشائها في المرحلة 2."

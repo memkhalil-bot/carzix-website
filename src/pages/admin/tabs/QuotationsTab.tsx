@@ -162,11 +162,11 @@ export function QuotationsTab({ lang, onCreateNew, onOpen }: QuotationsTabProps)
 
       {feedback && (
         <div
-          className="px-4 py-2.5 rounded-xl text-sm"
+          className="px-4 py-2.5 rounded-lg text-sm"
           style={
             feedback.type === "success"
-              ? { background: "#22C55E12", color: C.success, border: "1px solid #22C55E30" }
-              : { background: "#EF444412", color: C.danger, border: "1px solid #EF444430" }
+              ? { background: "rgba(47,179,68,0.06)", color: C.success, border: "1px solid rgba(47,179,68,0.20)" }
+              : { background: "rgba(214,57,57,0.06)", color: C.danger, border: "1px solid rgba(214,57,57,0.20)" }
           }
         >
           {feedback.message}
@@ -201,7 +201,7 @@ export function QuotationsTab({ lang, onCreateNew, onOpen }: QuotationsTabProps)
         <div className="space-y-2">
           {/* Desktop table header */}
           <div
-            className="hidden sm:grid text-xs font-bold uppercase tracking-wider px-4 py-2.5 rounded-xl"
+            className="hidden sm:grid text-xs font-bold uppercase tracking-wider px-4 py-2.5 rounded-lg"
             style={{
               gridTemplateColumns: "1fr 1.2fr 140px 110px 90px 96px",
               color: C.mutedDim,
@@ -220,7 +220,7 @@ export function QuotationsTab({ lang, onCreateNew, onOpen }: QuotationsTabProps)
           {filtered.map((q) => (
             <div
               key={q.id}
-              className="rounded-xl"
+              className="rounded-lg"
               style={{ background: C.surface, border: `1px solid ${C.border}` }}
             >
               {/* Desktop row */}

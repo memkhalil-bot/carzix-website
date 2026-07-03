@@ -53,6 +53,7 @@ const NAV_GROUPS: { titleKey: keyof typeof T; ids: TabId[] }[] = [
 
 const PLACEHOLDER_TABS = new Set<TabId>(["customers", "finance"]);
 
+// Gentelella nav-link pattern: 32px min-height, icon 50% opacity, active = full opacity + primary tint
 function NavButton({
   id, lang, active, onClick,
 }: { id: TabId; lang: Lang; active: boolean; onClick: () => void }) {
@@ -62,32 +63,38 @@ function NavButton({
   return (
     <button
       onClick={onClick}
-      className={`relative w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors duration-150 ${isRTL ? "flex-row-reverse text-right" : "text-left"}`}
+      className={`relative w-full flex items-center gap-2.5 px-3 py-1.5 rounded text-[13px] transition-colors duration-100 min-h-[32px] mb-px ${isRTL ? "flex-row-reverse text-right" : "text-left"}`}
       style={
         active
-          ? { background: C.actionDim, color: C.text }
-          : { color: isPlaceholder ? C.mutedDim : C.muted, border: "1px solid transparent" }
+          ? { background: C.sidebarActive, color: C.sidebarTextActive, fontWeight: 500 }
+          : { color: isPlaceholder ? "rgba(123,143,163,0.45)" : C.sidebarText }
       }
-      onMouseEnter={(e) => { if (!active) e.currentTarget.style.background = C.surface2; }}
-      onMouseLeave={(e) => { if (!active) e.currentTarget.style.background = "transparent"; }}
+      onMouseEnter={(e) => {
+        if (!active) {
+          e.currentTarget.style.background = C.sidebarHover;
+          e.currentTarget.style.color = C.sidebarTextHover;
+        }
+      }}
+      onMouseLeave={(e) => {
+        if (!active) {
+          e.currentTarget.style.background = "transparent";
+          e.currentTarget.style.color = isPlaceholder ? "rgba(123,143,163,0.45)" : C.sidebarText;
+        }
+      }}
     >
+      {/* Active rail indicator */}
       {active && (
         <span
-          className="absolute top-1.5 bottom-1.5 w-[3px] rounded-full"
-          style={{ background: C.goldHi, [isRTL ? "right" : "left"]: 0 }}
+          className="absolute top-1 bottom-1 w-0.5 rounded-full"
+          style={{ background: C.action, [isRTL ? "right" : "left"]: 0 }}
         />
       )}
-      <span
-        className="flex items-center justify-center w-7 h-7 rounded-md shrink-0 transition-colors duration-150"
-        style={active ? { background: C.brand, color: "#000000" } : { background: "transparent", color: isPlaceholder ? C.mutedDim : C.mutedDim }}
-      >
-        <Icon size={15} />
-      </span>
-      <span className={active ? "font-semibold" : ""}>{t(NAV_LABEL_KEYS[id], lang)}</span>
+      <Icon size={16} className="shrink-0" style={{ opacity: active ? 0.85 : 0.5 }} />
+      <span>{t(NAV_LABEL_KEYS[id], lang)}</span>
       {isPlaceholder && !active && (
         <span
-          className="ml-auto shrink-0 text-[9px] font-bold tracking-widest uppercase px-1.5 py-0.5 rounded"
-          style={{ color: C.mutedDim, background: C.surface2, border: `1px solid ${C.border}` }}
+          className="ms-auto shrink-0 text-[9px] font-semibold tracking-wider uppercase px-1.5 py-0.5 rounded"
+          style={{ color: "rgba(123,143,163,0.5)", background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.06)" }}
         >
           {lang === "ar" ? "قريباً" : "Soon"}
         </span>
@@ -99,16 +106,16 @@ function NavButton({
 function SidebarNav({ lang, tab, setTab }: { lang: Lang; tab: TabId; setTab: (id: TabId) => void }) {
   const isRTL = lang === "ar";
   return (
-    <nav className="flex-1 p-3 space-y-4 overflow-y-auto">
+    <nav className="flex-1 py-2 overflow-y-auto" style={{ scrollbarWidth: "thin", scrollbarColor: "rgba(255,255,255,0.08) transparent" }}>
       {NAV_GROUPS.map((group) => (
-        <div key={group.titleKey}>
+        <div key={group.titleKey} className="px-2 mb-2">
           <p
-            className={`text-[9.5px] font-bold uppercase tracking-widest mb-1.5 px-3 ${isRTL ? "text-right" : "text-left"}`}
-            style={{ color: C.mutedDim }}
+            className={`text-[10px] font-semibold uppercase tracking-[0.5px] py-4 pb-1 px-3 ${isRTL ? "text-right" : "text-left"}`}
+            style={{ color: "rgba(123,143,163,0.5)" }}
           >
             {t(group.titleKey, lang)}
           </p>
-          <div className="space-y-0.5">
+          <div>
             {group.ids.map((id) => (
               <NavButton key={id} id={id} lang={lang} active={tab === id} onClick={() => setTab(id)} />
             ))}
@@ -122,19 +129,19 @@ function SidebarNav({ lang, tab, setTab }: { lang: Lang; tab: TabId; setTab: (id
 function SidebarLogo({ lang }: { lang: Lang }) {
   const isRTL = lang === "ar";
   return (
-    <div className="p-5" style={{ borderBottom: `1px solid ${C.border}` }}>
-      <div className={`flex items-center gap-2.5 ${isRTL ? "flex-row-reverse" : ""}`}>
-        <div
-          className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
-          style={{ background: C.brand, boxShadow: `0 0 0 1px ${C.goldHi}55` }}
-        >
-          <span className="text-black font-black text-xs">CZ</span>
-        </div>
-        <span className="font-black tracking-widest text-sm uppercase" style={{ color: C.text }}>CARZIX</span>
+    <div
+      className="flex items-center gap-2.5 px-4 shrink-0"
+      style={{ height: 56, borderBottom: `1px solid ${C.sidebarBorder}`, flexDirection: isRTL ? "row-reverse" : "row" }}
+    >
+      <div
+        className="w-7 h-7 rounded-md flex items-center justify-center shrink-0"
+        style={{ background: C.brand }}
+      >
+        <span className="text-black font-black text-[11px]">CZ</span>
       </div>
-      <p className="text-xs mt-1.5 tracking-wider" style={{ color: C.muted }}>
-        {t("adminPanel", lang)}
-      </p>
+      <span className="font-semibold text-[15px] tracking-[-0.2px]" style={{ color: "#ffffff", letterSpacing: "-0.2px" }}>
+        CARZIX
+      </span>
     </div>
   );
 }
@@ -142,15 +149,15 @@ function SidebarLogo({ lang }: { lang: Lang }) {
 function SidebarLogout({ lang, onLogout }: { lang: Lang; onLogout: () => void }) {
   const isRTL = lang === "ar";
   return (
-    <div className="p-3" style={{ borderTop: `1px solid ${C.border}` }}>
+    <div className="p-2 shrink-0" style={{ borderTop: `1px solid ${C.sidebarBorder}` }}>
       <button
         onClick={onLogout}
-        className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${isRTL ? "flex-row-reverse text-right" : "text-left"}`}
-        style={{ color: C.muted }}
-        onMouseEnter={(e) => { e.currentTarget.style.color = "#FCA5A5"; e.currentTarget.style.background = C.surface2; }}
-        onMouseLeave={(e) => { e.currentTarget.style.color = C.muted; e.currentTarget.style.background = "transparent"; }}
+        className={`w-full flex items-center gap-2.5 px-3 py-2 rounded text-[13px] transition-colors ${isRTL ? "flex-row-reverse text-right" : "text-left"}`}
+        style={{ color: C.sidebarText }}
+        onMouseEnter={(e) => { e.currentTarget.style.color = "#fca5a5"; e.currentTarget.style.background = C.sidebarHover; }}
+        onMouseLeave={(e) => { e.currentTarget.style.color = C.sidebarText; e.currentTarget.style.background = "transparent"; }}
       >
-        <LogOut size={16} /> {t("logout", lang)}
+        <LogOut size={16} style={{ opacity: 0.5 }} /> {t("logout", lang)}
       </button>
     </div>
   );
@@ -165,8 +172,6 @@ interface AdminSidebarProps {
 }
 
 export function AdminSidebar({ lang, tab, setTab, onLogout, variant = "desktop" }: AdminSidebarProps) {
-  const isRTL = lang === "ar";
-
   if (variant === "mobile") {
     return (
       <div className="flex flex-col h-full" style={{ background: C.sidebar }}>
@@ -177,14 +182,17 @@ export function AdminSidebar({ lang, tab, setTab, onLogout, variant = "desktop" 
     );
   }
 
+  // RTL fix: rely on dir="rtl" on the flex parent to push sidebar right.
+  // The parent AdminLayout sets dir={isRTL ? "rtl" : "ltr"} on the outer flex container.
+  // With dir="rtl", flex-start is on the RIGHT, so the first DOM child (this aside) appears
+  // on the right side — exactly where Arabic sidebar belongs. No manual `order` needed.
   return (
     <aside
       className="hidden lg:flex flex-col w-64 shrink-0"
       style={{
         background: C.sidebar,
-        borderRight: isRTL ? "none" : `1px solid ${C.border}`,
-        borderLeft:  isRTL ? `1px solid ${C.border}` : "none",
-        order: isRTL ? 1 : 0,
+        // Separator border on the inner edge (between sidebar and content)
+        borderInlineEnd: `1px solid ${C.sidebarBorder}`,
       }}
     >
       <SidebarLogo lang={lang} />

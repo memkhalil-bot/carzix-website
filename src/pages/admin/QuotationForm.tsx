@@ -825,8 +825,8 @@ export function QuotationForm({
             className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm"
             style={
               feedback.type === "success"
-                ? { background: "#22C55E12", color: C.success, border: "1px solid #22C55E30" }
-                : { background: "#EF444412", color: C.danger, border: "1px solid #EF444430" }
+                ? { background: "#22C55E12", color: C.success, border: "1px solid rgba(47,179,68,0.20)" }
+                : { background: "rgba(214,57,57,0.06)", color: C.danger, border: "1px solid rgba(214,57,57,0.20)" }
             }
           >
             {feedback.type === "success" ? <CheckCircle size={14} /> : <AlertCircle size={14} />}

@@ -169,15 +169,15 @@ export function ClientsTab({ lang }: { lang: Lang }) {
                 <button onClick={() => toggleActive(c.id, c.active)}
                   className="px-3 py-1.5 rounded text-xs font-medium"
                   style={{
-                    background: c.active ? "#EF444415" : "#22C55E15",
+                    background: c.active ? "rgba(214,57,57,0.08)" : "rgba(47,179,68,0.08)",
                     color:      c.active ? C.danger     : C.success,
-                    border:     `1px solid ${c.active ? "#EF444430" : "#22C55E30"}`,
+                    border:     `1px solid ${c.active ? "rgba(214,57,57,0.20)" : "rgba(47,179,68,0.20)"}`,
                   }}>
                   {c.active ? t("hide", lang) : t("show", lang)}
                 </button>
                 <button onClick={() => setDeleteTarget(c.id)}
                   className="p-1.5 rounded text-xs ml-auto"
-                  style={{ color: C.danger, background: "#EF444415", border: "1px solid #EF444430" }}>
+                  style={{ color: C.danger, background: "rgba(214,57,57,0.08)", border: "1px solid rgba(214,57,57,0.20)" }}>
                   <Trash2 size={13} />
                 </button>
               </div>
@@ -215,15 +215,15 @@ export function ClientsTab({ lang }: { lang: Lang }) {
                     <button onClick={() => toggleActive(c.id, c.active)}
                       className="px-3 py-1.5 rounded text-xs font-medium"
                       style={{
-                        background: c.active ? "#EF444415" : "#22C55E15",
+                        background: c.active ? "rgba(214,57,57,0.08)" : "rgba(47,179,68,0.08)",
                         color:      c.active ? C.danger     : C.success,
-                        border:     `1px solid ${c.active ? "#EF444430" : "#22C55E30"}`,
+                        border:     `1px solid ${c.active ? "rgba(214,57,57,0.20)" : "rgba(47,179,68,0.20)"}`,
                       }}>
                       {c.active ? t("hide", lang) : t("show", lang)}
                     </button>
                     <button onClick={() => setDeleteTarget(c.id)}
                       className="p-1.5 rounded text-xs"
-                      style={{ color: C.danger, background: "#EF444415", border: "1px solid #EF444430" }}
+                      style={{ color: C.danger, background: "rgba(214,57,57,0.08)", border: "1px solid rgba(214,57,57,0.20)" }}
                       title={t("delete", lang)}>
                       <Trash2 size={13} />
                     </button>

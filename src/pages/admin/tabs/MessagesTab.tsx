@@ -48,7 +48,7 @@ export function MessagesTab({ lang }: { lang: Lang }) {
       ) : (
         <div className="space-y-3">
           {messages.map((m) => (
-            <div key={m.id} className="rounded-xl" style={{ background: C.surface, border: `1px solid ${m.status === "read" ? C.border : C.action + "44"}` }}>
+            <div key={m.id} className="rounded-lg" style={{ background: C.surface, border: `1px solid ${m.status === "read" ? C.border : C.action + "44"}` }}>
               <button className="w-full flex items-center justify-between gap-4 p-4 text-left" onClick={() => setExpanded(expanded === m.id ? null : m.id)}>
                 <div className="flex items-center gap-4 min-w-0">
                   <div className="min-w-0">
@@ -70,7 +70,7 @@ export function MessagesTab({ lang }: { lang: Lang }) {
                     {m.status !== "read" && (
                       <button onClick={() => markRead(m.id)}
                         className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium"
-                        style={{ background: "#22C55E15", color: C.success, border: "1px solid #22C55E30" }}>
+                        style={{ background: "rgba(47,179,68,0.08)", color: C.success, border: "1px solid rgba(47,179,68,0.20)" }}>
                         <Check size={12} /> {t("markRead", lang)}
                       </button>
                     )}
@@ -81,7 +81,7 @@ export function MessagesTab({ lang }: { lang: Lang }) {
                     </a>
                     <button onClick={() => setDeleteTarget(m.id)}
                       className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium"
-                      style={{ background: "#EF444415", color: C.danger, border: "1px solid #EF444430" }}>
+                      style={{ background: "rgba(214,57,57,0.08)", color: C.danger, border: "1px solid rgba(214,57,57,0.20)" }}>
                       <Trash2 size={12} /> {t("delete", lang)}
                     </button>
                   </div>

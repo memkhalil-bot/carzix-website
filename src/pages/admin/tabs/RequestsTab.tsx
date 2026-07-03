@@ -288,7 +288,7 @@ export function RequestsTab({ lang, onCreateQuotation }: { lang: Lang; onCreateQ
       {/* DEBUG MARKER — remove after production verification */}
       <div
         style={{
-          background: "#D4AF3722",
+          background: "rgba(212,175,55,0.08)",
           border: "2px solid #D4AF37",
           borderRadius: 8,
           padding: "10px 16px",
@@ -338,8 +338,8 @@ export function RequestsTab({ lang, onCreateQuotation }: { lang: Lang; onCreateQ
       {feedback && (
         <div className="mb-4 px-3 py-2 rounded-lg text-sm" style={
           feedback.type === "success"
-            ? { background: "#22C55E15", color: C.success, border: "1px solid #22C55E30" }
-            : { background: "#EF444415", color: C.danger, border: "1px solid #EF444430" }
+            ? { background: "rgba(47,179,68,0.08)", color: C.success, border: "1px solid rgba(47,179,68,0.20)" }
+            : { background: "rgba(214,57,57,0.08)", color: C.danger, border: "1px solid rgba(214,57,57,0.20)" }
         }>
           {feedback.message}
         </div>
@@ -394,7 +394,7 @@ export function RequestsTab({ lang, onCreateQuotation }: { lang: Lang; onCreateQ
       ) : (
         <div className="space-y-3">
           {filtered.map((r) => (
-            <div key={r.id} className="rounded-xl"
+            <div key={r.id} className="rounded-lg"
               style={{ background: C.surface, border: `1px solid ${normalizedRequestStatus(r.status) === "new" ? C.action + "44" : C.border}` }}>
               <button className="w-full flex items-center justify-between gap-4 p-4 text-left" onClick={() => setExpanded(expanded === r.id ? null : r.id)}>
                 <div className="flex items-center gap-4 min-w-0 flex-wrap">
@@ -512,17 +512,17 @@ export function RequestsTab({ lang, onCreateQuotation }: { lang: Lang; onCreateQ
                           </button>
                           <button onClick={() => updateStatus(r.id, "quoted")} disabled={current === "quoted"}
                             className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium disabled:opacity-40"
-                            style={{ background: "#D4AF3715", color: C.warning, border: "1px solid #D4AF3730" }}>
+                            style={{ background: "#D4AF3715", color: C.warning, border: "1px solid rgba(212,175,55,0.20)" }}>
                             <Check size={12} /> {t("markQuoted", lang)}
                           </button>
                           <button onClick={() => updateStatus(r.id, "won")} disabled={current === "won"}
                             className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium disabled:opacity-40"
-                            style={{ background: "#22C55E15", color: C.success, border: "1px solid #22C55E30" }}>
+                            style={{ background: "rgba(47,179,68,0.08)", color: C.success, border: "1px solid rgba(47,179,68,0.20)" }}>
                             <Check size={12} /> {t("markWon", lang)}
                           </button>
                           <button onClick={() => updateStatus(r.id, "lost")} disabled={current === "lost"}
                             className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium disabled:opacity-40"
-                            style={{ background: "#EF444415", color: C.danger, border: "1px solid #EF444430" }}>
+                            style={{ background: "rgba(214,57,57,0.08)", color: C.danger, border: "1px solid rgba(214,57,57,0.20)" }}>
                             <X size={12} /> {t("markLost", lang)}
                           </button>
                           <button onClick={() => updateStatus(r.id, "new")} disabled={current === "new"}
