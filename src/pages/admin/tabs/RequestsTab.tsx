@@ -285,6 +285,28 @@ export function RequestsTab({ lang }: { lang: Lang }) {
 
   return (
     <div>
+      {/* DEBUG MARKER — remove after production verification */}
+      <div
+        style={{
+          background: "#D4AF3722",
+          border: "2px solid #D4AF37",
+          borderRadius: 8,
+          padding: "10px 16px",
+          marginBottom: 16,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 8,
+        }}
+      >
+        <span style={{ color: "#E5C158", fontWeight: 700, fontSize: 14 }}>
+          {lang === "ar" ? "واجهة الطلبات v33 مفعلة" : "Requests UI v33 active"}
+        </span>
+        <span style={{ color: "#D4AF37", fontSize: 12, opacity: 0.8 }}>
+          {lang === "ar" ? "✓ تم دمج PR #33 بنجاح" : "✓ PR #33 merged"}
+        </span>
+      </div>
+
       <SectionHeader
         title={t("quoteReqs", lang)}
         count={filtered.length}
