@@ -1,9 +1,12 @@
 -- ============================================================
 -- Phase 2: Quotations module
 -- Apply in Supabase Dashboard → SQL Editor
+-- Safe to re-run: tables use IF NOT EXISTS; policies are
+-- dropped before creation; trigger function is CREATE OR REPLACE.
 -- ============================================================
 
--- Quotations table
+-- ── Tables ───────────────────────────────────────────────────
+
 create table if not exists public.quotations (
   id               uuid          primary key default gen_random_uuid(),
   quotation_number text          unique not null,
@@ -14,8 +17,10 @@ create table if not exists public.quotations (
   phone            text,
   city             text,
   business_type    text,
-  language         text          not null default 'en',
-  status           text          not null default 'draft',
+  language         text          not null default 'en'
+                                 check (language in ('en', 'ar')),
+  status           text          not null default 'draft'
+                                 check (status in ('draft', 'generated', 'sent', 'accepted', 'rejected', 'expired')),
   subtotal         numeric       not null default 0,
   discount_amount  numeric       not null default 0,
   total_amount     numeric       not null default 0,
@@ -30,7 +35,6 @@ create table if not exists public.quotations (
   updated_at       timestamptz   not null default now()
 );
 
--- Quotation items table
 create table if not exists public.quotation_items (
   id               uuid          primary key default gen_random_uuid(),
   quotation_id     uuid          not null references public.quotations(id) on delete cascade,
@@ -44,11 +48,35 @@ create table if not exists public.quotation_items (
   created_at       timestamptz   not null default now()
 );
 
--- Row Level Security
+-- ── updated_at trigger ───────────────────────────────────────
+
+create or replace function public.set_updated_at()
+  returns trigger
+  language plpgsql
+as $$
+begin
+  new.updated_at = now();
+  return new;
+end;
+$$;
+
+drop trigger if exists quotations_set_updated_at on public.quotations;
+
+create trigger quotations_set_updated_at
+  before update on public.quotations
+  for each row
+  execute procedure public.set_updated_at();
+
+-- ── Row Level Security ────────────────────────────────────────
+
 alter table public.quotations      enable row level security;
 alter table public.quotation_items enable row level security;
 
--- Authenticated users (admins) can do anything
+-- ── Policies (drop first so re-runs are safe) ─────────────────
+
+drop policy if exists "authenticated_full_access_quotations"       on public.quotations;
+drop policy if exists "authenticated_full_access_quotation_items"  on public.quotation_items;
+
 create policy "authenticated_full_access_quotations"
   on public.quotations
   for all
@@ -63,5 +91,5 @@ create policy "authenticated_full_access_quotation_items"
   using (true)
   with check (true);
 
--- No anon policies → anon is denied by default under RLS
--- (public.quotations and public.quotation_items are admin-only)
+-- No anon policies → anon is denied by default under RLS.
+-- public.quotations and public.quotation_items are admin-only.
