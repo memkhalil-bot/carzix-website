@@ -214,7 +214,7 @@ export function ProductModal({ lang, editProduct, onClose, onSaved }: ProductMod
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >
       <div
-        className="relative w-full max-w-2xl my-8 mx-4 rounded-2xl shadow-2xl"
+        className="relative w-full max-w-2xl my-8 mx-4 rounded-lg shadow-2xl"
         style={{ background: C.surface, border: `1px solid ${C.border}` }}
       >
         <div className="flex items-center justify-between px-6 py-4" style={{ borderBottom: `1px solid ${C.border}` }}>
@@ -273,7 +273,7 @@ export function ProductModal({ lang, editProduct, onClose, onSaved }: ProductMod
               }}
             />
             {form.image_url.trim() ? (
-              <div className="relative rounded-xl overflow-hidden" style={{ border: `1px solid ${C.border}` }}>
+              <div className="relative rounded-lg overflow-hidden" style={{ border: `1px solid ${C.border}` }}>
                 <img
                   src={form.image_url.trim()}
                   alt="preview"
@@ -298,7 +298,7 @@ export function ProductModal({ lang, editProduct, onClose, onSaved }: ProductMod
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
                 disabled={uploading}
-                className="w-full flex flex-col items-center justify-center gap-2 rounded-xl py-10 transition-colors"
+                className="w-full flex flex-col items-center justify-center gap-2 rounded-lg py-10 transition-colors"
                 style={{
                   background: C.surface2,
                   border: `2px dashed ${uploading ? C.action : C.border}`,

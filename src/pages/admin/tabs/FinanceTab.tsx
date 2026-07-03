@@ -33,8 +33,8 @@ const MODULES = [
     icon: Building,
     titleKey: "factoryPayables" as const,
     color: C.danger,
-    bg: "#EF444412",
-    border: "#EF444430",
+    bg: "rgba(214,57,57,0.06)",
+    border: "rgba(214,57,57,0.20)",
     fields: [
       { ar: "اسم المورد / المصنع", en: "Supplier / Factory name" },
       { ar: "رقم الفاتورة", en: "Invoice reference" },
@@ -62,8 +62,8 @@ const MODULES = [
     icon: Receipt,
     titleKey: "expensesLabel" as const,
     color: C.warning,
-    bg: "#D4AF3712",
-    border: "#D4AF3730",
+    bg: "rgba(212,175,55,0.06)",
+    border: "rgba(212,175,55,0.20)",
     fields: [
       { ar: "التاريخ", en: "Date" },
       { ar: "الفئة (8 أنواع)", en: "Category (8 types)" },
@@ -76,8 +76,8 @@ const MODULES = [
     icon: TrendingUp,
     titleKey: "profitSummary" as const,
     color: C.success,
-    bg: "#22C55E12",
-    border: "#22C55E30",
+    bg: "rgba(47,179,68,0.06)",
+    border: "rgba(47,179,68,0.20)",
     fields: [
       { ar: "إيرادات العروض المقبولة", en: "Accepted quotation revenue" },
       { ar: "تكلفة البضاعة", en: "Cost of goods" },

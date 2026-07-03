@@ -77,7 +77,7 @@ export function SalesDetailsModal({ lang, request, onClose, onSaved }: SalesDeta
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >
       <div
-        className="relative w-full max-w-lg my-8 mx-4 rounded-2xl shadow-2xl"
+        className="relative w-full max-w-lg my-8 mx-4 rounded-lg shadow-2xl"
         style={{ background: C.surface, border: `1px solid ${C.border}` }}
       >
         <div className="flex items-center justify-between px-6 py-4" style={{ borderBottom: `1px solid ${C.border}` }}>
@@ -129,7 +129,7 @@ export function SalesDetailsModal({ lang, request, onClose, onSaved }: SalesDeta
           )}
 
           {error && (
-            <p className="text-sm px-3 py-2 rounded-lg" style={{ color: C.danger, background: "#EF444410", border: "1px solid #EF444430" }}>
+            <p className="text-sm px-3 py-2 rounded-lg" style={{ color: C.danger, background: "rgba(214,57,57,0.06)", border: "1px solid rgba(214,57,57,0.20)" }}>
               {error}
             </p>
           )}

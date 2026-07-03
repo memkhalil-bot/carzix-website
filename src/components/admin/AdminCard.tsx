@@ -17,8 +17,8 @@ const PADDING: Record<NonNullable<AdminCardProps["padding"]>, string> = {
 export function AdminCard({ children, className = "", style, padding = "md" }: AdminCardProps) {
   return (
     <div
-      className={`rounded-2xl ${PADDING[padding]} ${className}`}
-      style={{ background: C.surface, border: `1px solid ${C.border}`, ...style }}
+      className={`rounded-lg ${PADDING[padding]} ${className}`}
+      style={{ background: C.surface, border: `1px solid ${C.border}`, boxShadow: C.shadow, ...style }}
     >
       {children}
     </div>

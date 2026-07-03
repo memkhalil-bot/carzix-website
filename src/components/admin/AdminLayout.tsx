@@ -24,25 +24,29 @@ export function AdminLayout({
   const sideKey = isRTL ? "right" : "left";
 
   return (
+    // dir="rtl" on the flex container causes flex items to lay out right-to-left.
+    // AdminSidebar is first in DOM → with dir="rtl" it appears on the RIGHT side.
+    // With dir="ltr" (English) it appears on the LEFT. No manual order/transform needed.
     <div className="min-h-screen flex" style={{ background: C.bg, color: C.text }} dir={isRTL ? "rtl" : "ltr"}>
       <AdminSidebar lang={lang} tab={tab} setTab={setTab} onLogout={onLogout} />
 
-      {/* Mobile drawer + backdrop */}
+      {/* Mobile backdrop */}
       <div
         className="lg:hidden fixed inset-0 z-50 transition-opacity duration-200"
         style={{
-          background: "rgba(0,0,0,0.6)",
+          background: "rgba(15,23,42,0.4)",
+          backdropFilter: "blur(2px)",
           opacity: mobileOpen ? 1 : 0,
           pointerEvents: mobileOpen ? "auto" : "none",
         }}
         onClick={() => setMobileOpen(false)}
       />
+      {/* Mobile drawer */}
       <div
-        className="lg:hidden fixed top-0 bottom-0 z-50 w-72 max-w-[85vw] transition-transform duration-300 ease-in-out"
+        className="lg:hidden fixed top-0 bottom-0 z-50 w-64 max-w-[85vw] transition-transform duration-300 ease-in-out"
         style={{
           [sideKey]: 0,
           transform: mobileOpen ? "translateX(0)" : isRTL ? "translateX(100%)" : "translateX(-100%)",
-          borderInlineEnd: `1px solid ${C.border}`,
         }}
       >
         <AdminSidebar
@@ -65,7 +69,7 @@ export function AdminLayout({
           userEmail={userEmail}
         />
 
-        <main className="flex-1 overflow-y-auto p-4 sm:p-5 lg:p-7">
+        <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-6">
           <div className="max-w-screen-2xl mx-auto w-full">{children}</div>
         </main>
       </div>

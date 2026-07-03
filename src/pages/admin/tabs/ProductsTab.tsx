@@ -160,9 +160,9 @@ export function ProductsTab({ lang }: { lang: Lang }) {
                 <button onClick={() => toggleStatus(p.id, p.status ?? null)}
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium"
                   style={{
-                    background: p.status === "active" ? "#EF444415" : "#22C55E15",
+                    background: p.status === "active" ? "rgba(214,57,57,0.08)" : "rgba(47,179,68,0.08)",
                     color:      p.status === "active" ? C.danger     : C.success,
-                    border:     `1px solid ${p.status === "active" ? "#EF444430" : "#22C55E30"}`,
+                    border:     `1px solid ${p.status === "active" ? "rgba(214,57,57,0.20)" : "rgba(47,179,68,0.20)"}`,
                   }}>
                   {p.status === "active"
                     ? <><X size={12} /> {t("deactivate", lang)}</>
@@ -170,7 +170,7 @@ export function ProductsTab({ lang }: { lang: Lang }) {
                 </button>
                 <button onClick={() => setDeleteTarget(p.id)}
                   className="p-1.5 rounded text-xs ml-auto"
-                  style={{ color: C.danger, background: "#EF444415", border: "1px solid #EF444430" }}>
+                  style={{ color: C.danger, background: "rgba(214,57,57,0.08)", border: "1px solid rgba(214,57,57,0.20)" }}>
                   <Trash2 size={13} />
                 </button>
               </div>
@@ -247,9 +247,9 @@ export function ProductsTab({ lang }: { lang: Lang }) {
                     <button onClick={() => toggleStatus(p.id, p.status ?? null)}
                       className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium"
                       style={{
-                        background: p.status === "active" ? "#EF444415" : "#22C55E15",
+                        background: p.status === "active" ? "rgba(214,57,57,0.08)" : "rgba(47,179,68,0.08)",
                         color:      p.status === "active" ? C.danger     : C.success,
-                        border:     `1px solid ${p.status === "active" ? "#EF444430" : "#22C55E30"}`,
+                        border:     `1px solid ${p.status === "active" ? "rgba(214,57,57,0.20)" : "rgba(47,179,68,0.20)"}`,
                       }}>
                       {p.status === "active"
                         ? <><X size={12} /> {t("deactivate", lang)}</>
@@ -257,7 +257,7 @@ export function ProductsTab({ lang }: { lang: Lang }) {
                     </button>
                     <button onClick={() => setDeleteTarget(p.id)}
                       className="p-1.5 rounded text-xs"
-                      style={{ color: C.danger, background: "#EF444415", border: "1px solid #EF444430" }}
+                      style={{ color: C.danger, background: "rgba(214,57,57,0.08)", border: "1px solid rgba(214,57,57,0.20)" }}
                       title={t("delete", lang)}>
                       <Trash2 size={13} />
                     </button>
