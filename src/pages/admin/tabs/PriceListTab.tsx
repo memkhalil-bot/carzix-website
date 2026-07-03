@@ -9,7 +9,7 @@ import type { PriceListItem } from "@/lib/types";
 import { C } from "@/components/admin/theme";
 import type { Lang } from "@/components/admin/theme";
 import { t } from "@/components/admin/i18n";
-import { SectionHeader } from "@/components/admin/SectionHeader";
+import { PageHeader } from "@/components/admin/SectionHeader";
 import { inputStyle, LabelEl } from "@/components/admin/formControls";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -430,10 +430,9 @@ export function PriceListTab({ lang }: { lang: Lang }) {
       )}
 
       {/* Header */}
-      <SectionHeader
+      <PageHeader
+        pretitle={lang === "ar" ? "الكتالوج" : "Catalog"}
         title={t("plTitle", lang)}
-        subtitle={t("plSubtitle", lang)}
-        icon={<Tag size={15} />}
         actions={
           <div className="flex items-center gap-2">
             <button

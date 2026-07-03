@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback, useRef } from "react";
-import type { ReactNode } from "react";
+import type { ReactNode, CSSProperties } from "react";
 import { Check, X, ChevronDown, Download, Calendar, AlertCircle, ClipboardList, Copy, Mail, MessageCircle, FileText, Archive, Users2 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import type { ProductRequest } from "@/lib/types";
@@ -8,7 +8,7 @@ import type { Lang } from "@/components/admin/theme";
 import { t } from "@/components/admin/i18n";
 import { StatusBadge } from "@/components/admin/StatusBadge";
 import { EmptyState, LoadingState, ErrorState } from "@/components/admin/AdminTable";
-import { SectionHeader } from "@/components/admin/SectionHeader";
+import { PageHeader } from "@/components/admin/SectionHeader";
 import { Toolbar, ToolbarChip } from "@/components/admin/Toolbar";
 import { inputStyle } from "@/components/admin/formControls";
 import { normalizedRequestStatus, statusBadgeColor } from "../requestStatus";
@@ -191,6 +191,7 @@ function FollowUpIndicator({ r, lang }: { r: ProductRequest; lang: Lang }) {
 }
 
 export function RequestsTab({ lang, onCreateQuotation }: { lang: Lang; onCreateQuotation?: (request: ProductRequest) => void }) {
+  const isAr = lang === "ar";
   const [requests, setRequests] = useState<ProductRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -281,12 +282,161 @@ export function RequestsTab({ lang, onCreateQuotation }: { lang: Lang; onCreateQ
 
   const inp = inputStyle();
 
+  // Gentelella table header style
+  const thSt: CSSProperties = {
+    padding: "8px 14px",
+    textAlign: isAr ? "right" : "left",
+    fontSize: 11,
+    fontWeight: 700,
+    letterSpacing: ".05em",
+    textTransform: "uppercase",
+    color: C.mutedDim,
+    whiteSpace: "nowrap",
+    borderBottom: `1px solid ${C.border}`,
+    background: C.surface2,
+  };
+
+  const tdSt: CSSProperties = {
+    padding: "9px 14px",
+    fontSize: 13,
+    verticalAlign: "middle",
+    borderBottom: `1px solid ${C.borderLight}`,
+  };
+
+  // Expanded detail row content (shared between desktop table and mobile cards)
+  function DetailPanel({ r }: { r: ProductRequest }) {
+    const current = normalizedRequestStatus(r.status);
+    return (
+      <div>
+        <div className="grid sm:grid-cols-2 gap-3 mb-3">
+          <CopyableField label={t("fullName", lang)} value={r.customer_name} copyLabel={t("copyName", lang)} onCopy={() => handleCopy(r.customer_name)} />
+          <CopyableField label={t("email", lang)} value={r.email} copyLabel={t("copyEmail", lang)} valueColor={C.action} onCopy={() => handleCopy(r.email)}
+            extraActions={
+              <a href={`mailto:${r.email}`} onClick={(e) => e.stopPropagation()} title={t("sendEmail", lang)} aria-label={t("sendEmail", lang)}
+                className="inline-flex items-center justify-center w-6 h-6 rounded shrink-0"
+                style={{ color: C.muted, background: C.surface, border: `1px solid ${C.border}` }}>
+                <Mail size={12} />
+              </a>
+            }
+          />
+          {r.phone && (
+            <CopyableField label={t("phone", lang)} value={r.phone} copyLabel={t("copyPhone", lang)} onCopy={() => handleCopy(r.phone!)}
+              extraActions={
+                <a href={toWhatsAppLink(r.phone)} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} title={t("openWhatsapp", lang)} aria-label={t("openWhatsapp", lang)}
+                  className="inline-flex items-center justify-center w-6 h-6 rounded shrink-0"
+                  style={{ color: C.success, background: C.surface, border: `1px solid ${C.border}` }}>
+                  <MessageCircle size={12} />
+                </a>
+              }
+            />
+          )}
+          {r.company_name && <CopyableField label={t("companyName", lang)} value={r.company_name} copyLabel={t("copyCompany", lang)} onCopy={() => handleCopy(r.company_name!)} />}
+          {r.city && <CopyableField label={t("city", lang)} value={r.city} copyLabel={t("copyCity", lang)} onCopy={() => handleCopy(r.city!)} />}
+          {r.business_type && (
+            <div>
+              <p className="text-xs mb-1" style={{ color: C.muted }}>{t("businessType", lang)}</p>
+              <p className="text-sm" style={{ color: C.text, userSelect: "text" }}>{r.business_type}</p>
+            </div>
+          )}
+          {r.notes && (
+            <div className="sm:col-span-2">
+              <p className="text-xs mb-1" style={{ color: C.muted }}>{t("notes", lang)}</p>
+              <p className="text-sm leading-relaxed" style={{ color: C.text, userSelect: "text" }}>{r.notes}</p>
+            </div>
+          )}
+          {normalizedRequestStatus(r.status) === "lost" && r.lost_reason && (
+            <div className="sm:col-span-2">
+              <p className="text-xs mb-1" style={{ color: C.danger }}>{t("lostReason", lang)}</p>
+              <p className="text-sm leading-relaxed" style={{ color: C.text, userSelect: "text" }}>{r.lost_reason}</p>
+            </div>
+          )}
+          {r.internal_notes && (
+            <div className="sm:col-span-2">
+              <p className="text-xs mb-1" style={{ color: C.muted }}>{t("internalNotes", lang)}</p>
+              <p className="text-sm leading-relaxed" style={{ color: C.text, userSelect: "text" }}>{r.internal_notes}</p>
+            </div>
+          )}
+          {(r.estimated_value != null || r.quoted_value != null) && (
+            <div className="sm:col-span-2 flex gap-4">
+              {r.estimated_value != null && (
+                <div>
+                  <p className="text-xs mb-1" style={{ color: C.muted }}>{t("estimatedValue", lang)}</p>
+                  <p className="text-sm font-semibold" style={{ color: C.text }}>{formatMoney(r.estimated_value)}</p>
+                </div>
+              )}
+              {r.quoted_value != null && (
+                <div>
+                  <p className="text-xs mb-1" style={{ color: C.muted }}>{t("quotedValue", lang)}</p>
+                  <p className="text-sm font-semibold" style={{ color: C.warning }}>{formatMoney(r.quoted_value)}</p>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button onClick={() => updateStatus(r.id, "contacted")} disabled={current === "contacted"}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium disabled:opacity-40"
+            style={{ background: "#1565A015", color: C.info, border: "1px solid #1565A030" }}>
+            <Check size={12} /> {t("markContacted", lang)}
+          </button>
+          <button onClick={() => updateStatus(r.id, "quoted")} disabled={current === "quoted"}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium disabled:opacity-40"
+            style={{ background: "#D4AF3715", color: C.warning, border: "1px solid rgba(212,175,55,0.20)" }}>
+            <Check size={12} /> {t("markQuoted", lang)}
+          </button>
+          <button onClick={() => updateStatus(r.id, "won")} disabled={current === "won"}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium disabled:opacity-40"
+            style={{ background: "rgba(47,179,68,0.08)", color: C.success, border: "1px solid rgba(47,179,68,0.20)" }}>
+            <Check size={12} /> {t("markWon", lang)}
+          </button>
+          <button onClick={() => updateStatus(r.id, "lost")} disabled={current === "lost"}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium disabled:opacity-40"
+            style={{ background: "rgba(214,57,57,0.08)", color: C.danger, border: "1px solid rgba(214,57,57,0.20)" }}>
+            <X size={12} /> {t("markLost", lang)}
+          </button>
+          <button onClick={() => updateStatus(r.id, "new")} disabled={current === "new"}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium disabled:opacity-40"
+            style={{ background: C.surface, color: C.muted, border: `1px solid ${C.border}` }}>
+            {t("reopenReq", lang)}
+          </button>
+          <a href={`mailto:${r.email}`}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium"
+            style={{ background: C.surface, color: C.muted, border: `1px solid ${C.border}` }}>
+            {t("replyEmail", lang)}
+          </a>
+          <button onClick={() => setSalesDetailsRequest(r)}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium"
+            style={{ background: C.actionDim, color: C.actionHi, border: `1px solid ${C.action}55` }}>
+            <ClipboardList size={12} /> {t("salesDetails", lang)}
+          </button>
+          <button
+            onClick={() => onCreateQuotation ? onCreateQuotation(r) : showFeedback("success", t("quotationComingSoon", lang))}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-semibold"
+            style={{ background: C.goldDim, color: C.goldHi, border: `1px solid ${C.goldBorder}` }}>
+            <FileText size={12} /> {t("createQuotation", lang)}
+          </button>
+          <button
+            onClick={() => showFeedback("success", t("convertComingSoon", lang))}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium"
+            style={{ background: C.actionDim, color: C.action, border: `1px solid ${C.action}44` }}>
+            <Users2 size={12} /> {t("convertToCustomer", lang)}
+          </button>
+          <button
+            onClick={() => showFeedback("success", t("archiveComingSoon", lang))}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium"
+            style={{ background: C.surface, color: C.muted, border: `1px solid ${C.border}` }}>
+            <Archive size={12} /> {t("archiveRequest", lang)}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div>
-      <SectionHeader
+      <PageHeader
+        pretitle={isAr ? "المبيعات" : "Sales"}
         title={t("quoteReqs", lang)}
-        count={filtered.length}
-        icon={<ClipboardList size={15} />}
         actions={
           <button onClick={() => exportRequestsCsv(filtered)} disabled={filtered.length === 0}
             className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-semibold transition-colors disabled:opacity-40"
@@ -296,6 +446,7 @@ export function RequestsTab({ lang, onCreateQuotation }: { lang: Lang; onCreateQ
         }
       />
 
+      {/* Compact stat strip */}
       {!loading && requests.length > 0 && (
         <div
           className="grid rounded-lg overflow-hidden mb-4"
@@ -319,14 +470,14 @@ export function RequestsTab({ lang, onCreateQuotation }: { lang: Lang; onCreateQ
               className="px-3 py-3 text-center"
               style={{ borderInlineEnd: i < 5 ? `1px solid ${C.borderLight}` : "none" }}
             >
-              <p className="text-[20px] font-bold tabular-nums leading-none mb-1" style={{ color: s.color }}>{s.value}</p>
+              <p className="text-[20px] font-bold tabular-nums leading-none mb-0.5" style={{ color: s.color }}>{s.value}</p>
               <p className="text-[10px] uppercase tracking-[0.4px] font-medium" style={{ color: C.mutedDim }}>{s.label}</p>
             </div>
           ))}
         </div>
       )}
 
-      {loadError && <div className="mb-5"><ErrorState message={t("loadError", lang)} /></div>}
+      {loadError && <div className="mb-4"><ErrorState message={t("loadError", lang)} /></div>}
 
       {feedback && (
         <div className="mb-4 px-3 py-2 rounded-lg text-sm" style={
@@ -338,7 +489,7 @@ export function RequestsTab({ lang, onCreateQuotation }: { lang: Lang; onCreateQ
         </div>
       )}
 
-      {/* Status chips — primary filter */}
+      {/* Status chips */}
       <Toolbar className="!mb-3 flex-wrap">
         {STATUS_CHIP_CONFIG.map((s) => {
           const count = s.key === "all" ? requests.length : statusCounts[s.key as keyof typeof statusCounts];
@@ -385,184 +536,128 @@ export function RequestsTab({ lang, onCreateQuotation }: { lang: Lang; onCreateQ
       ) : filtered.length === 0 ? (
         <EmptyState message={t("noResultsFound", lang)} />
       ) : (
-        <div className="space-y-3">
-          {filtered.map((r) => (
-            <div key={r.id} className="rounded-lg"
-              style={{ background: C.surface, border: `1px solid ${normalizedRequestStatus(r.status) === "new" ? C.action + "44" : C.border}` }}>
-              <button className="w-full flex items-center justify-between gap-4 p-4 text-left" onClick={() => setExpanded(expanded === r.id ? null : r.id)}>
-                <div className="flex items-center gap-4 min-w-0 flex-wrap">
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold" style={{ color: C.text }}>{r.customer_name}</p>
-                    <p className="text-xs" style={{ color: C.muted }}>
-                      {r.product_name ?? t("noProduct", lang)} · {t("qty", lang)}: {r.quantity ?? 1}
-                    </p>
-                  </div>
-                  <StatusBadge color={statusBadgeColor(r.status)}>{statusLabel(r.status, lang)}</StatusBadge>
-                  <FollowUpIndicator r={r} lang={lang} />
-                  {r.estimated_value != null && (
-                    <span className="text-xs" style={{ color: C.muted }}>{t("estimatedValue", lang)}: {formatMoney(r.estimated_value)}</span>
-                  )}
-                  {r.quoted_value != null && (
-                    <span className="text-xs font-medium" style={{ color: C.warning }}>{t("quotedValue", lang)}: {formatMoney(r.quoted_value)}</span>
-                  )}
-                </div>
-                <div className="flex items-center gap-3 shrink-0">
-                  <span className="text-xs" style={{ color: C.muted }}>{new Date(r.created_at).toLocaleDateString()}</span>
-                  <ChevronDown size={16} style={{ color: C.muted, transform: expanded === r.id ? "rotate(180deg)" : "rotate(0deg)", transition: "transform 0.2s" }} />
-                </div>
-              </button>
-
-              {expanded === r.id && (
-                <div className="px-4 pb-4 space-y-3" style={{ borderTop: `1px solid ${C.border}` }}>
-                  <div className="grid sm:grid-cols-2 gap-3 pt-3">
-                    <CopyableField
-                      label={t("fullName", lang)}
-                      value={r.customer_name}
-                      copyLabel={t("copyName", lang)}
-                      onCopy={() => handleCopy(r.customer_name)}
-                    />
-                    <CopyableField
-                      label={t("email", lang)}
-                      value={r.email}
-                      copyLabel={t("copyEmail", lang)}
-                      valueColor={C.action}
-                      onCopy={() => handleCopy(r.email)}
-                      extraActions={
-                        <a href={`mailto:${r.email}`} onClick={(e) => e.stopPropagation()}
-                          title={t("sendEmail", lang)} aria-label={t("sendEmail", lang)}
-                          className="inline-flex items-center justify-center w-6 h-6 rounded shrink-0 transition-colors"
-                          style={{ color: C.muted, background: C.surface2, border: `1px solid ${C.border}` }}>
-                          <Mail size={12} />
-                        </a>
-                      }
-                    />
-                    {r.phone && (
-                      <CopyableField
-                        label={t("phone", lang)}
-                        value={r.phone}
-                        copyLabel={t("copyPhone", lang)}
-                        onCopy={() => handleCopy(r.phone!)}
-                        extraActions={
-                          <a href={toWhatsAppLink(r.phone)} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}
-                            title={t("openWhatsapp", lang)} aria-label={t("openWhatsapp", lang)}
-                            className="inline-flex items-center justify-center w-6 h-6 rounded shrink-0 transition-colors"
-                            style={{ color: C.success, background: C.surface2, border: `1px solid ${C.border}` }}>
-                            <MessageCircle size={12} />
-                          </a>
-                        }
-                      />
-                    )}
-                    {r.company_name && (
-                      <CopyableField
-                        label={t("companyName", lang)}
-                        value={r.company_name}
-                        copyLabel={t("copyCompany", lang)}
-                        onCopy={() => handleCopy(r.company_name!)}
-                      />
-                    )}
-                    {r.city && (
-                      <CopyableField
-                        label={t("city", lang)}
-                        value={r.city}
-                        copyLabel={t("copyCity", lang)}
-                        onCopy={() => handleCopy(r.city!)}
-                      />
-                    )}
-                    {r.business_type && (
-                      <div>
-                        <p className="text-xs mb-1" style={{ color: C.muted }}>{t("businessType", lang)}</p>
-                        <p className="text-sm" style={{ color: C.text, userSelect: "text" }}>{r.business_type}</p>
-                      </div>
-                    )}
-                    {r.notes && (
-                      <div className="sm:col-span-2">
-                        <p className="text-xs mb-1" style={{ color: C.muted }}>{t("notes", lang)}</p>
-                        <p className="text-sm leading-relaxed" style={{ color: C.text, userSelect: "text" }}>{r.notes}</p>
-                      </div>
-                    )}
-                    {normalizedRequestStatus(r.status) === "lost" && r.lost_reason && (
-                      <div className="sm:col-span-2">
-                        <p className="text-xs mb-1" style={{ color: C.danger }}>{t("lostReason", lang)}</p>
-                        <p className="text-sm leading-relaxed" style={{ color: C.text, userSelect: "text" }}>{r.lost_reason}</p>
-                      </div>
-                    )}
-                    {r.internal_notes && (
-                      <div className="sm:col-span-2">
-                        <p className="text-xs mb-1" style={{ color: C.muted }}>{t("internalNotes", lang)}</p>
-                        <p className="text-sm leading-relaxed" style={{ color: C.text, userSelect: "text" }}>{r.internal_notes}</p>
-                      </div>
-                    )}
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    {(() => {
-                      const current = normalizedRequestStatus(r.status);
-                      return (
-                        <>
-                          <button onClick={() => updateStatus(r.id, "contacted")} disabled={current === "contacted"}
-                            className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium disabled:opacity-40"
-                            style={{ background: "#1565A015", color: C.info, border: "1px solid #1565A030" }}>
-                            <Check size={12} /> {t("markContacted", lang)}
-                          </button>
-                          <button onClick={() => updateStatus(r.id, "quoted")} disabled={current === "quoted"}
-                            className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium disabled:opacity-40"
-                            style={{ background: "#D4AF3715", color: C.warning, border: "1px solid rgba(212,175,55,0.20)" }}>
-                            <Check size={12} /> {t("markQuoted", lang)}
-                          </button>
-                          <button onClick={() => updateStatus(r.id, "won")} disabled={current === "won"}
-                            className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium disabled:opacity-40"
-                            style={{ background: "rgba(47,179,68,0.08)", color: C.success, border: "1px solid rgba(47,179,68,0.20)" }}>
-                            <Check size={12} /> {t("markWon", lang)}
-                          </button>
-                          <button onClick={() => updateStatus(r.id, "lost")} disabled={current === "lost"}
-                            className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium disabled:opacity-40"
-                            style={{ background: "rgba(214,57,57,0.08)", color: C.danger, border: "1px solid rgba(214,57,57,0.20)" }}>
-                            <X size={12} /> {t("markLost", lang)}
-                          </button>
-                          <button onClick={() => updateStatus(r.id, "new")} disabled={current === "new"}
-                            className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium disabled:opacity-40"
-                            style={{ background: C.surface2, color: C.muted, border: `1px solid ${C.border}` }}>
-                            {t("reopenReq", lang)}
-                          </button>
-                        </>
-                      );
-                    })()}
-                    <a href={`mailto:${r.email}`}
-                      className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium"
-                      style={{ background: C.surface2, color: C.muted, border: `1px solid ${C.border}` }}>
-                      {t("replyEmail", lang)}
-                    </a>
-                    <button onClick={() => setSalesDetailsRequest(r)}
-                      className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium"
-                      style={{ background: C.actionDim, color: C.actionHi, border: `1px solid ${C.action}55` }}>
-                      <ClipboardList size={12} /> {t("salesDetails", lang)}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={(e) => { e.stopPropagation(); onCreateQuotation ? onCreateQuotation(r) : showFeedback("success", t("quotationComingSoon", lang)); }}
-                      className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-semibold"
-                      style={{ background: C.goldDim, color: C.goldHi, border: `1px solid ${C.goldBorder}` }}>
-                      <FileText size={12} /> {t("createQuotation", lang)}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={(e) => { e.stopPropagation(); showFeedback("success", t("convertComingSoon", lang)); }}
-                      className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium"
-                      style={{ background: C.actionDim, color: C.action, border: `1px solid ${C.action}44` }}>
-                      <Users2 size={12} /> {t("convertToCustomer", lang)}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={(e) => { e.stopPropagation(); showFeedback("success", t("archiveComingSoon", lang)); }}
-                      className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium"
-                      style={{ background: C.surface2, color: C.muted, border: `1px solid ${C.border}` }}>
-                      <Archive size={12} /> {t("archiveRequest", lang)}
-                    </button>
-                  </div>
-                </div>
-              )}
+        <>
+          {/* ── Desktop: Gentelella compact table ── */}
+          <div className="hidden sm:block rounded-lg overflow-hidden" style={{ border: `1px solid ${C.border}`, boxShadow: C.shadow }}>
+            <div style={{ overflowX: "auto" }}>
+              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13, background: C.surface }}>
+                <thead>
+                  <tr>
+                    <th style={thSt}>{isAr ? "العميل" : "Customer"}</th>
+                    <th style={thSt}>{t("companyName", lang)}</th>
+                    <th style={thSt}>{isAr ? "المنتج" : "Product"}</th>
+                    <th style={thSt}>{t("status", lang)}</th>
+                    <th style={thSt}>{t("nextFollowUp", lang)}</th>
+                    <th style={thSt}>{isAr ? "التاريخ" : "Date"}</th>
+                    <th style={{ ...thSt, textAlign: "center", width: 128 }}>{t("actions", lang)}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filtered.flatMap((r) => {
+                    const isExp = expanded === r.id;
+                    const isNew = normalizedRequestStatus(r.status) === "new";
+                    const rowBg = isNew ? `${C.action}04` : "transparent";
+                    return [
+                      <tr
+                        key={r.id}
+                        onClick={() => setExpanded(isExp ? null : r.id)}
+                        style={{ borderBottom: `1px solid ${C.borderLight}`, cursor: "pointer", background: isExp ? C.surface2 : rowBg }}
+                        onMouseEnter={(e) => { if (!isExp) e.currentTarget.style.background = C.surface2; }}
+                        onMouseLeave={(e) => { if (!isExp) e.currentTarget.style.background = rowBg; }}
+                      >
+                        <td style={tdSt}>
+                          <div className="font-semibold" style={{ color: C.text, fontSize: 13 }}>{r.customer_name}</div>
+                          <div style={{ color: C.mutedDim, fontSize: 11 }}>{r.email}</div>
+                        </td>
+                        <td style={{ ...tdSt, color: C.muted }}>{r.company_name ?? "—"}</td>
+                        <td style={tdSt}>
+                          <div style={{ color: C.muted }}>{r.product_name ?? t("noProduct", lang)}</div>
+                          {r.quantity != null && <div style={{ color: C.mutedDim, fontSize: 11 }}>×{r.quantity}</div>}
+                        </td>
+                        <td style={tdSt}>
+                          <StatusBadge color={statusBadgeColor(r.status)}>{statusLabel(r.status, lang)}</StatusBadge>
+                        </td>
+                        <td style={tdSt}>
+                          <FollowUpIndicator r={r} lang={lang} />
+                        </td>
+                        <td style={{ ...tdSt, color: C.mutedDim, fontSize: 12, whiteSpace: "nowrap" }}>
+                          {new Date(r.created_at).toLocaleDateString()}
+                        </td>
+                        <td style={{ ...tdSt, textAlign: "center" }} onClick={(e) => e.stopPropagation()}>
+                          <div className="flex items-center justify-center gap-1">
+                            {r.phone && (
+                              <a href={toWhatsAppLink(r.phone)} target="_blank" rel="noopener noreferrer"
+                                title={t("openWhatsapp", lang)}
+                                className="inline-flex items-center justify-center w-7 h-7 rounded"
+                                style={{ color: "#25D366", border: "1px solid rgba(37,211,102,0.25)", background: "rgba(37,211,102,0.06)" }}>
+                                <MessageCircle size={13} />
+                              </a>
+                            )}
+                            <button
+                              onClick={() => onCreateQuotation ? onCreateQuotation(r) : showFeedback("success", t("quotationComingSoon", lang))}
+                              title={t("createQuotation", lang)}
+                              className="inline-flex items-center justify-center w-7 h-7 rounded"
+                              style={{ color: C.goldHi, border: `1px solid ${C.goldBorder}`, background: C.goldDim }}>
+                              <FileText size={13} />
+                            </button>
+                            <button
+                              onClick={() => setSalesDetailsRequest(r)}
+                              title={t("salesDetails", lang)}
+                              className="inline-flex items-center justify-center w-7 h-7 rounded"
+                              style={{ color: C.action, border: `1px solid ${C.action}33`, background: C.actionDim }}>
+                              <ClipboardList size={13} />
+                            </button>
+                            <ChevronDown size={14} style={{ color: C.mutedDim, flexShrink: 0, transform: isExp ? "rotate(180deg)" : "none", transition: "transform 0.15s" }} />
+                          </div>
+                        </td>
+                      </tr>,
+                      ...(isExp ? [
+                        <tr key={`${r.id}-det`}>
+                          <td colSpan={7} style={{ padding: "16px 20px", background: C.surface2, borderBottom: `1px solid ${C.border}` }}>
+                            <DetailPanel r={r} />
+                          </td>
+                        </tr>
+                      ] : [])
+                    ];
+                  })}
+                </tbody>
+              </table>
             </div>
-          ))}
-        </div>
+            <div className="px-4 py-2.5 text-xs" style={{ color: C.mutedDim, borderTop: `1px solid ${C.borderLight}`, background: C.surface }}>
+              {filtered.length} {isAr ? "نتيجة" : "results"}{filtered.length < requests.length && ` / ${requests.length} ${isAr ? "إجمالي" : "total"}`}
+            </div>
+          </div>
+
+          {/* ── Mobile: accordion cards ── */}
+          <div className="sm:hidden space-y-3">
+            {filtered.map((r) => (
+              <div key={r.id} className="rounded-lg"
+                style={{ background: C.surface, border: `1px solid ${normalizedRequestStatus(r.status) === "new" ? C.action + "44" : C.border}` }}>
+                <button className="w-full flex items-center justify-between gap-4 p-4 text-left" onClick={() => setExpanded(expanded === r.id ? null : r.id)}>
+                  <div className="flex items-center gap-3 min-w-0 flex-wrap">
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold" style={{ color: C.text }}>{r.customer_name}</p>
+                      <p className="text-xs" style={{ color: C.muted }}>
+                        {r.product_name ?? t("noProduct", lang)} · {t("qty", lang)}: {r.quantity ?? 1}
+                      </p>
+                    </div>
+                    <StatusBadge color={statusBadgeColor(r.status)}>{statusLabel(r.status, lang)}</StatusBadge>
+                    <FollowUpIndicator r={r} lang={lang} />
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="text-xs" style={{ color: C.muted }}>{new Date(r.created_at).toLocaleDateString()}</span>
+                    <ChevronDown size={16} style={{ color: C.muted, transform: expanded === r.id ? "rotate(180deg)" : "rotate(0deg)", transition: "transform 0.2s" }} />
+                  </div>
+                </button>
+                {expanded === r.id && (
+                  <div className="px-4 pb-4 pt-3 space-y-3" style={{ borderTop: `1px solid ${C.border}` }}>
+                    <DetailPanel r={r} />
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </>
       )}
 
       {salesDetailsRequest && (

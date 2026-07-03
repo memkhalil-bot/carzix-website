@@ -1,16 +1,14 @@
 import { useEffect, useState, useCallback } from "react";
 import type React from "react";
-import { Plus, RefreshCw, Trash2, Building2 } from "lucide-react";
+import { Plus, RefreshCw, Trash2 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import type { Client } from "@/lib/types";
 import { C } from "@/components/admin/theme";
 import type { Lang } from "@/components/admin/theme";
 import { t } from "@/components/admin/i18n";
 import { StatusBadge } from "@/components/admin/StatusBadge";
-import { MetricCard } from "@/components/admin/MetricCard";
-import { BentoGrid } from "@/components/admin/BentoGrid";
 import { Th, Td, TableWrap, EmptyState, LoadingState } from "@/components/admin/AdminTable";
-import { SectionHeader } from "@/components/admin/SectionHeader";
+import { PageHeader } from "@/components/admin/SectionHeader";
 import { AdminCard } from "@/components/admin/AdminCard";
 import { ConfirmModal } from "@/components/admin/ConfirmModal";
 import { inputStyle, LabelEl } from "@/components/admin/formControls";
@@ -65,12 +63,13 @@ export function ClientsTab({ lang }: { lang: Lang }) {
   const activeCount = clients.filter((c) => c.active).length;
   const hiddenCount = clients.length - activeCount;
 
+  const isAr = lang === "ar";
+
   return (
-    <div>
-      <SectionHeader
+    <div className="space-y-4">
+      <PageHeader
+        pretitle={isAr ? "العملاء" : "Clients"}
         title={t("clientsSlider", lang)}
-        count={clients.length}
-        icon={<Building2 size={15} />}
         actions={
           <>
             <button onClick={() => setShowAdd((v) => !v)}
@@ -88,12 +87,29 @@ export function ClientsTab({ lang }: { lang: Lang }) {
       />
 
       {!loading && clients.length > 0 && (
-        <div className="mb-5">
-          <BentoGrid>
-            <MetricCard label={t("totalClients", lang)} value={clients.length} accent={C.brand} icon={<Building2 size={16} />} size="hero" />
-            <MetricCard label={t("activeClients", lang)} value={activeCount} accent={C.success} icon={<Building2 size={16} />} />
-            <MetricCard label={t("hiddenClients", lang)} value={hiddenCount} accent={C.muted} icon={<Building2 size={16} />} />
-          </BentoGrid>
+        <div
+          className="grid rounded-lg overflow-hidden"
+          style={{
+            gridTemplateColumns: "repeat(3, minmax(0,1fr))",
+            background: C.surface,
+            border: `1px solid ${C.border}`,
+            boxShadow: C.shadow,
+          }}
+        >
+          {[
+            { label: t("totalClients", lang),  value: clients.length, color: C.brand },
+            { label: t("activeClients", lang),  value: activeCount,    color: C.success },
+            { label: t("hiddenClients", lang),  value: hiddenCount,    color: C.mutedDim },
+          ].map((s, i) => (
+            <div
+              key={s.label}
+              className="px-3 py-3 text-center"
+              style={{ borderInlineEnd: i < 2 ? `1px solid ${C.borderLight}` : "none" }}
+            >
+              <p className="text-[18px] font-bold tabular-nums leading-none mb-1" style={{ color: s.color }}>{s.value}</p>
+              <p className="text-[10px] uppercase tracking-[0.4px] font-medium" style={{ color: C.mutedDim }}>{s.label}</p>
+            </div>
+          ))}
         </div>
       )}
 
