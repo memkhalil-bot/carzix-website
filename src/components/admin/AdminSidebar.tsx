@@ -63,11 +63,11 @@ function NavButton({
   return (
     <button
       onClick={onClick}
-      className={`relative w-full flex items-center gap-2.5 px-3 py-1.5 rounded text-[13px] transition-colors duration-100 min-h-[32px] mb-px ${isRTL ? "flex-row-reverse text-right" : "text-left"}`}
+      className={`relative w-full flex items-center gap-2 px-2.5 py-1 rounded text-[12.5px] transition-colors duration-100 min-h-[28px] mb-px ${isRTL ? "flex-row-reverse text-right" : "text-left"}`}
       style={
         active
-          ? { background: C.sidebarActive, color: C.sidebarTextActive, fontWeight: 500 }
-          : { color: isPlaceholder ? "rgba(123,143,163,0.45)" : C.sidebarText }
+          ? { background: "rgba(255,255,255,0.07)", color: "#ffffff", fontWeight: 500 }
+          : { color: isPlaceholder ? "rgba(123,143,163,0.35)" : C.sidebarText }
       }
       onMouseEnter={(e) => {
         if (!active) {
@@ -78,7 +78,7 @@ function NavButton({
       onMouseLeave={(e) => {
         if (!active) {
           e.currentTarget.style.background = "transparent";
-          e.currentTarget.style.color = isPlaceholder ? "rgba(123,143,163,0.45)" : C.sidebarText;
+          e.currentTarget.style.color = isPlaceholder ? "rgba(123,143,163,0.35)" : C.sidebarText;
         }
       }}
     >
@@ -86,17 +86,17 @@ function NavButton({
       {active && (
         <span
           className="absolute top-1 bottom-1 w-0.5 rounded-full"
-          style={{ background: C.action, [isRTL ? "right" : "left"]: 0 }}
+          style={{ background: C.brand, [isRTL ? "right" : "left"]: 0 }}
         />
       )}
-      <Icon size={16} className="shrink-0" style={{ opacity: active ? 0.85 : 0.5 }} />
+      <Icon size={14} className="shrink-0" style={{ opacity: active ? 1 : 0.45 }} />
       <span>{t(NAV_LABEL_KEYS[id], lang)}</span>
       {isPlaceholder && !active && (
         <span
-          className="ms-auto shrink-0 text-[9px] font-semibold tracking-wider uppercase px-1.5 py-0.5 rounded"
-          style={{ color: "rgba(123,143,163,0.5)", background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.06)" }}
+          className="ms-auto shrink-0 text-[9px] font-medium tracking-wider uppercase px-1 py-0.5 rounded"
+          style={{ color: "rgba(123,143,163,0.4)", background: "rgba(255,255,255,0.03)" }}
         >
-          {lang === "ar" ? "قريباً" : "Soon"}
+          {lang === "ar" ? "قريباً" : "soon"}
         </span>
       )}
     </button>
@@ -106,12 +106,12 @@ function NavButton({
 function SidebarNav({ lang, tab, setTab }: { lang: Lang; tab: TabId; setTab: (id: TabId) => void }) {
   const isRTL = lang === "ar";
   return (
-    <nav className="flex-1 py-2 overflow-y-auto" style={{ scrollbarWidth: "thin", scrollbarColor: "rgba(255,255,255,0.08) transparent" }}>
+    <nav className="flex-1 py-1 overflow-y-auto" style={{ scrollbarWidth: "thin", scrollbarColor: "rgba(255,255,255,0.06) transparent" }}>
       {NAV_GROUPS.map((group) => (
-        <div key={group.titleKey} className="px-2 mb-2">
+        <div key={group.titleKey} className="px-1.5 mb-1">
           <p
-            className={`text-[10px] font-semibold uppercase tracking-[0.5px] py-4 pb-1 px-3 ${isRTL ? "text-right" : "text-left"}`}
-            style={{ color: "rgba(123,143,163,0.5)" }}
+            className={`text-[9.5px] font-semibold uppercase tracking-[0.6px] pt-3 pb-0.5 px-2.5 ${isRTL ? "text-right" : "text-left"}`}
+            style={{ color: "rgba(123,143,163,0.4)" }}
           >
             {t(group.titleKey, lang)}
           </p>
@@ -130,16 +130,16 @@ function SidebarLogo({ lang }: { lang: Lang }) {
   const isRTL = lang === "ar";
   return (
     <div
-      className="flex items-center gap-2.5 px-4 shrink-0"
-      style={{ height: 56, borderBottom: `1px solid ${C.sidebarBorder}`, flexDirection: isRTL ? "row-reverse" : "row" }}
+      className="flex items-center gap-2 px-3 shrink-0"
+      style={{ height: 48, borderBottom: `1px solid ${C.sidebarBorder}`, flexDirection: isRTL ? "row-reverse" : "row" }}
     >
       <div
-        className="w-7 h-7 rounded-md flex items-center justify-center shrink-0"
+        className="w-6 h-6 rounded flex items-center justify-center shrink-0"
         style={{ background: C.brand }}
       >
-        <span className="text-black font-black text-[11px]">CZ</span>
+        <span className="text-black font-black text-[10px]">CZ</span>
       </div>
-      <span className="font-semibold text-[15px] tracking-[-0.2px]" style={{ color: "#ffffff", letterSpacing: "-0.2px" }}>
+      <span className="font-bold text-[13px] tracking-[0.3px]" style={{ color: "#ffffff" }}>
         CARZIX
       </span>
     </div>
@@ -149,15 +149,15 @@ function SidebarLogo({ lang }: { lang: Lang }) {
 function SidebarLogout({ lang, onLogout }: { lang: Lang; onLogout: () => void }) {
   const isRTL = lang === "ar";
   return (
-    <div className="p-2 shrink-0" style={{ borderTop: `1px solid ${C.sidebarBorder}` }}>
+    <div className="p-1.5 shrink-0" style={{ borderTop: `1px solid ${C.sidebarBorder}` }}>
       <button
         onClick={onLogout}
-        className={`w-full flex items-center gap-2.5 px-3 py-2 rounded text-[13px] transition-colors ${isRTL ? "flex-row-reverse text-right" : "text-left"}`}
+        className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded text-[12px] transition-colors ${isRTL ? "flex-row-reverse text-right" : "text-left"}`}
         style={{ color: C.sidebarText }}
         onMouseEnter={(e) => { e.currentTarget.style.color = "#fca5a5"; e.currentTarget.style.background = C.sidebarHover; }}
         onMouseLeave={(e) => { e.currentTarget.style.color = C.sidebarText; e.currentTarget.style.background = "transparent"; }}
       >
-        <LogOut size={16} style={{ opacity: 0.5 }} /> {t("logout", lang)}
+        <LogOut size={13} style={{ opacity: 0.45 }} /> {t("logout", lang)}
       </button>
     </div>
   );
@@ -188,7 +188,7 @@ export function AdminSidebar({ lang, tab, setTab, onLogout, variant = "desktop" 
   // on the right side — exactly where Arabic sidebar belongs. No manual `order` needed.
   return (
     <aside
-      className="hidden lg:flex flex-col w-64 shrink-0"
+      className="hidden lg:flex flex-col w-52 shrink-0"
       style={{
         background: C.sidebar,
         // Separator border on the inner edge (between sidebar and content)

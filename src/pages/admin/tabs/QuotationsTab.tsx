@@ -1,7 +1,6 @@
 import { useEffect, useState, useCallback } from "react";
 import {
   FileText, Plus, Printer, Trash2,
-  ClipboardList, CheckCircle, Send, Clock, XCircle,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import type { Quotation } from "@/lib/types";
@@ -9,8 +8,6 @@ import { C } from "@/components/admin/theme";
 import type { Lang } from "@/components/admin/theme";
 import { t } from "@/components/admin/i18n";
 import { SectionHeader } from "@/components/admin/SectionHeader";
-import { BentoGrid } from "@/components/admin/BentoGrid";
-import { MetricCard } from "@/components/admin/MetricCard";
 import { StatusBadge } from "@/components/admin/StatusBadge";
 import type { BadgeColor } from "@/components/admin/StatusBadge";
 import { LoadingState, EmptyState } from "@/components/admin/AdminTable";
@@ -122,7 +119,7 @@ export function QuotationsTab({ lang, onCreateNew, onOpen }: QuotationsTabProps)
   ];
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <SectionHeader
         title={t("quotations", lang)}
         count={filtered.length}
@@ -139,25 +136,32 @@ export function QuotationsTab({ lang, onCreateNew, onOpen }: QuotationsTabProps)
       />
 
       {!loading && quotations.length > 0 && (
-        <BentoGrid>
-          <MetricCard
-            label={t("totalQuotations", lang)}
-            value={counts.all}
-            accent={C.brand}
-            icon={<ClipboardList size={16} />}
-            size="hero"
-          />
-          <MetricCard label={t("statusDraft", lang)}    value={counts.draft}    accent={C.muted}   icon={<Clock size={16} />} />
-          <MetricCard label={t("statusSent", lang)}     value={counts.sent}     accent={C.info}    icon={<Send size={16} />} />
-          <MetricCard label={t("statusAccepted", lang)} value={counts.accepted} accent={C.success} icon={<CheckCircle size={16} />} />
-          <MetricCard label={t("statusRejected", lang)} value={counts.rejected} accent={C.danger}  icon={<XCircle size={16} />} />
-          <MetricCard
-            label={t("acceptedValue", lang)}
-            value={fmtQAR(acceptedValue)}
-            accent={C.success}
-            size="hero"
-          />
-        </BentoGrid>
+        <div
+          className="grid rounded-lg overflow-hidden"
+          style={{
+            gridTemplateColumns: "repeat(5, minmax(0,1fr))",
+            background: C.surface,
+            border: `1px solid ${C.border}`,
+            boxShadow: C.shadow,
+          }}
+        >
+          {[
+            { label: t("totalQuotations", lang),  value: counts.all,              color: C.text },
+            { label: t("statusDraft", lang),       value: counts.draft,            color: C.muted },
+            { label: t("statusSent", lang),        value: counts.sent,             color: C.info },
+            { label: t("statusAccepted", lang),    value: counts.accepted,         color: C.success },
+            { label: t("acceptedValue", lang),     value: fmtQAR(acceptedValue),   color: C.brand },
+          ].map((s, i) => (
+            <div
+              key={s.label}
+              className="px-3 py-3 text-center"
+              style={{ borderInlineEnd: i < 4 ? `1px solid ${C.borderLight}` : "none" }}
+            >
+              <p className="text-[18px] font-bold tabular-nums leading-none mb-1" style={{ color: s.color }}>{s.value}</p>
+              <p className="text-[10px] uppercase tracking-[0.4px] font-medium" style={{ color: C.mutedDim }}>{s.label}</p>
+            </div>
+          ))}
+        </div>
       )}
 
       {feedback && (

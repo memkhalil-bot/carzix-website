@@ -1,59 +1,54 @@
 import { useEffect, useState } from "react";
-import { Loader2, ClipboardList, Inbox, PhoneCall, FileText, Trophy, XCircle, Package, Star, CalendarClock, AlertCircle, CalendarOff, Wallet, CircleDollarSign, Percent, Gauge, Users2, TrendingUp, Clock, Send, CheckCircle, Receipt, Building } from "lucide-react";
+import { Loader2, AlertCircle, CalendarClock, CalendarOff, ClipboardList, FileText, Trophy, PhoneCall, Inbox } from "lucide-react";
 import { supabase } from "@/lib/supabase";
-import type { ProductRequest } from "@/lib/types";
+import type { Quotation, ProductRequest } from "@/lib/types";
 import { C } from "@/components/admin/theme";
 import type { Lang } from "@/components/admin/theme";
 import { t } from "@/components/admin/i18n";
-import { MetricCard } from "@/components/admin/MetricCard";
-import { BentoGrid } from "@/components/admin/BentoGrid";
-import { StatusBadge, type BadgeColor } from "@/components/admin/StatusBadge";
-import { SectionHeader } from "@/components/admin/SectionHeader";
+import { StatusBadge, StatusDot } from "@/components/admin/StatusBadge";
+import type { BadgeColor } from "@/components/admin/StatusBadge";
 import { ErrorState } from "@/components/admin/AdminTable";
+import { PageHeader } from "@/components/admin/SectionHeader";
 import { normalizedRequestStatus, statusBadgeColor } from "../requestStatus";
 import { isDueToday, isOverdue, hasNoFollowUp } from "../followUp";
 import type { TabId } from "@/components/admin/AdminSidebar";
 
-function PhaseBadge({ phase }: { phase: number }) {
+function sum(vals: (number | null)[]): number {
+  return vals.reduce((a: number, v) => a + (v ?? 0), 0);
+}
+
+function fmtMoney(v: number): string {
+  return `QAR ${v.toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
+}
+
+function relDate(iso: string, lang: Lang): string {
+  return new Date(iso).toLocaleDateString(lang === "ar" ? "ar-SA" : "en-GB", { day: "numeric", month: "short" });
+}
+
+function statusLabel(status: string | null | undefined, lang: Lang): string {
+  const keyMap = { new: "newBadge", contacted: "contacted", quoted: "quoted", won: "won", lost: "lost" } as const;
+  return t(keyMap[normalizedRequestStatus(status)], lang);
+}
+
+const QUOT_STATUS_COLOR: Record<string, BadgeColor> = {
+  accepted: "green", sent: "blue", generated: "blue", rejected: "red", expired: "yellow", draft: "gray",
+};
+
+function PanelCard({ title, action, onAction, children }: {
+  title: string; action?: string; onAction?: () => void; children: React.ReactNode;
+}) {
   return (
-    <span
-      className="px-2.5 py-1 rounded text-xs font-bold tracking-wider uppercase"
-      style={{ background: C.actionDim, color: C.action, border: `1px solid ${C.action}55` }}
-    >
-      Phase {phase}
-    </span>
+    <div className="rounded-lg flex flex-col" style={{ background: C.surface, border: `1px solid ${C.border}`, boxShadow: C.shadow }}>
+      <div className="flex items-center justify-between px-4 py-2.5 shrink-0" style={{ borderBottom: `1px solid ${C.borderLight}` }}>
+        <p className="text-[11px] font-semibold uppercase tracking-[0.5px]" style={{ color: C.mutedDim }}>{title}</p>
+        {action && onAction && (
+          <button onClick={onAction} className="text-[11px] font-medium hover:underline" style={{ color: C.action }}>{action}</button>
+        )}
+      </div>
+      <div className="flex-1">{children}</div>
+    </div>
   );
 }
-
-function sum(values: (number | null)[]): number {
-  return values.reduce((acc: number, v) => acc + (v ?? 0), 0);
-}
-
-function formatMoney(value: number): string {
-  return `QAR ${value.toLocaleString()}`;
-}
-
-function mostRequestedProduct(requests: ProductRequest[]): { name: string; count: number } | null {
-  const counts = new Map<string, number>();
-  for (const r of requests) {
-    if (!r.product_name) continue;
-    counts.set(r.product_name, (counts.get(r.product_name) ?? 0) + 1);
-  }
-  let best: { name: string; count: number } | null = null;
-  for (const [name, count] of counts) {
-    if (!best || count > best.count) best = { name, count };
-  }
-  return best;
-}
-
-const PIPELINE_STAGES: { key: "new" | "contacted" | "quoted" | "won" | "lost"; labelKey: "newBadge" | "contacted" | "quoted" | "won" | "lost"; color: BadgeColor }[] = [
-  { key: "new",       labelKey: "newBadge",  color: "yellow" },
-  { key: "contacted", labelKey: "contacted", color: "blue" },
-  { key: "quoted",    labelKey: "quoted",    color: "yellow" },
-  { key: "won",       labelKey: "won",       color: "green" },
-  { key: "lost",      labelKey: "lost",      color: "red" },
-];
-
 
 export function OverviewTab({
   lang,
@@ -68,222 +63,215 @@ export function OverviewTab({
   error?: boolean;
   onNavigate?: (tab: TabId) => void;
 }) {
-  const [activeProducts, setActiveProducts] = useState<number | null>(null);
+  const [quotations, setQuotations] = useState<Quotation[]>([]);
 
   useEffect(() => {
     supabase
-      .from("products")
-      .select("id", { count: "exact", head: true })
-      .eq("status", "active")
-      .then(({ count }) => setActiveProducts(count ?? 0));
+      .from("quotations")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(8)
+      .then(({ data }) => setQuotations(data ?? []));
   }, []);
-
-  const total = requests.length;
-  const byStatus = { new: 0, contacted: 0, quoted: 0, won: 0, lost: 0 };
-  for (const r of requests) byStatus[normalizedRequestStatus(r.status)]++;
-  const latest5 = requests.slice(0, 5);
-  const topProduct = mostRequestedProduct(requests);
-
-  const dueTodayCount = requests.filter((r) => isDueToday(r.next_follow_up_at)).length;
-  const overdueCount = requests.filter((r) => isOverdue(r.next_follow_up_at, r.status)).length;
-  const noFollowUpCount = requests.filter((r) => hasNoFollowUp(r.next_follow_up_at, r.status)).length;
-
-  const estimatedPipelineValue = sum(
-    requests.filter((r) => normalizedRequestStatus(r.status) !== "lost").map((r) => r.estimated_value)
-  );
-  const quotedPipelineValue = sum(
-    requests.filter((r) => {
-      const s = normalizedRequestStatus(r.status);
-      return s === "quoted" || s === "won";
-    }).map((r) => r.quoted_value)
-  );
-  const wonValue = sum(requests.filter((r) => normalizedRequestStatus(r.status) === "won").map((r) => r.quoted_value));
-  const conversionRate = total > 0 ? (byStatus.won / total) * 100 : 0;
 
   if (loading) {
     return (
       <div className="flex justify-center py-16">
-        <Loader2 size={28} style={{ color: C.action }} className="animate-spin" />
+        <Loader2 size={24} style={{ color: C.action }} className="animate-spin" />
       </div>
     );
   }
 
+  const total = requests.length;
+  const byStatus = { new: 0, contacted: 0, quoted: 0, won: 0, lost: 0 };
+  for (const r of requests) byStatus[normalizedRequestStatus(r.status)]++;
+
+  const overdueCount  = requests.filter((r) => isOverdue(r.next_follow_up_at, r.status)).length;
+  const dueTodayCount = requests.filter((r) => isDueToday(r.next_follow_up_at)).length;
+  const noFollowUp    = requests.filter((r) => hasNoFollowUp(r.next_follow_up_at, r.status)).length;
+
+  const wonValue = sum(requests.filter((r) => normalizedRequestStatus(r.status) === "won").map((r) => r.quoted_value));
+  const convRate = total > 0 ? Math.round((byStatus.won / total) * 100) : 0;
+
+  const recentRequests = requests.slice(0, 8);
+  const recentQuots = quotations.slice(0, 6);
+  const isAr = lang === "ar";
+
   return (
-    <div className="space-y-7">
+    <div className="space-y-4" dir={isAr ? "rtl" : "ltr"}>
       {error && <ErrorState message={t("loadError", lang)} />}
 
-      {/* Alerts strip — only shown when there are actionable items */}
-      {(overdueCount > 0 || dueTodayCount > 0 || noFollowUpCount > 0) && (
-        <div className="flex flex-wrap gap-3">
+      <PageHeader
+        pretitle={isAr ? "لوحة التحكم" : "Dashboard"}
+        title={t("overview", lang)}
+      />
+
+      {/* compact stat strip */}
+      <div
+        className="grid rounded-lg overflow-hidden"
+        style={{
+          gridTemplateColumns: "repeat(6, minmax(0,1fr))",
+          background: C.surface,
+          border: `1px solid ${C.border}`,
+          boxShadow: C.shadow,
+        }}
+      >
+        {[
+          { label: isAr ? "الكل" : "All",     value: total,             color: C.text },
+          { label: t("newBadge", lang),        value: byStatus.new,       color: C.warning },
+          { label: t("contacted", lang),       value: byStatus.contacted, color: C.info },
+          { label: t("quoted", lang),          value: byStatus.quoted,    color: C.brand },
+          { label: t("won", lang),             value: byStatus.won,       color: C.success },
+          { label: t("lost", lang),            value: byStatus.lost,      color: C.danger },
+        ].map((s, i) => (
+          <div
+            key={s.label}
+            className="px-3 py-3 text-center"
+            style={{ borderInlineEnd: i < 5 ? `1px solid ${C.borderLight}` : "none" }}
+          >
+            <p className="text-[22px] font-bold tabular-nums leading-none mb-1" style={{ color: s.color }}>{s.value}</p>
+            <p className="text-[10px] uppercase tracking-[0.4px] font-medium" style={{ color: C.mutedDim }}>{s.label}</p>
+          </div>
+        ))}
+      </div>
+
+      {/* alerts */}
+      {(overdueCount > 0 || dueTodayCount > 0 || noFollowUp > 0) && (
+        <div className="flex gap-2 flex-wrap">
           {overdueCount > 0 && (
-            <div
-              className="flex items-center gap-2.5 px-4 py-2.5 rounded-lg flex-1 min-w-[160px] cursor-pointer"
-              style={{ background: "rgba(214,57,57,0.06)", border: "1px solid rgba(214,57,57,0.20)" }}
+            <button
+              className="flex items-center gap-2 px-3 py-2 rounded-lg text-[12px] font-semibold"
+              style={{ background: C.danger + "0d", border: `1px solid ${C.danger}22`, color: C.danger }}
               onClick={() => onNavigate?.("requests")}
-              role="button"
-              tabIndex={0}
             >
-              <AlertCircle size={14} style={{ color: C.danger, flexShrink: 0 }} />
-              <span className="text-xs font-semibold" style={{ color: "#b52424" }}>
-                {overdueCount} {t("overdueFollowUps", lang)}
-              </span>
-            </div>
+              <AlertCircle size={13} /> {overdueCount} {t("overdueFollowUps", lang)}
+            </button>
           )}
           {dueTodayCount > 0 && (
-            <div
-              className="flex items-center gap-2.5 px-4 py-2.5 rounded-lg flex-1 min-w-[160px] cursor-pointer"
-              style={{ background: "rgba(245,159,0,0.08)", border: "1px solid rgba(245,159,0,0.25)" }}
+            <button
+              className="flex items-center gap-2 px-3 py-2 rounded-lg text-[12px] font-semibold"
+              style={{ background: C.warning + "0d", border: `1px solid ${C.warning}22`, color: "#7a4a00" }}
               onClick={() => onNavigate?.("requests")}
-              role="button"
-              tabIndex={0}
             >
-              <CalendarClock size={14} style={{ color: C.warning, flexShrink: 0 }} />
-              <span className="text-xs font-semibold" style={{ color: "#8a5900" }}>
-                {dueTodayCount} {t("followUpsDueToday", lang)}
-              </span>
-            </div>
+              <CalendarClock size={13} style={{ color: C.warning }} /> {dueTodayCount} {t("followUpsDueToday", lang)}
+            </button>
           )}
-          {noFollowUpCount > 0 && (
-            <div
-              className="flex items-center gap-2.5 px-4 py-2.5 rounded-lg flex-1 min-w-[160px] cursor-pointer"
-              style={{ background: C.surface, border: `1px solid ${C.border}`, boxShadow: C.shadow }}
+          {noFollowUp > 0 && (
+            <button
+              className="flex items-center gap-2 px-3 py-2 rounded-lg text-[12px] font-medium"
+              style={{ background: C.surface2, border: `1px solid ${C.border}`, color: C.mutedDim }}
               onClick={() => onNavigate?.("requests")}
-              role="button"
-              tabIndex={0}
             >
-              <CalendarOff size={14} style={{ color: C.mutedDim, flexShrink: 0 }} />
-              <span className="text-xs font-semibold" style={{ color: C.mutedDim }}>
-                {noFollowUpCount} {t("noFollowUpRequests", lang)}
-              </span>
-            </div>
+              <CalendarOff size={13} /> {noFollowUp} {t("noFollowUpRequests", lang)}
+            </button>
           )}
         </div>
       )}
 
-      {/* Pipeline summary */}
-      <div>
-        <SectionHeader title={t("pipelineSummary", lang)} icon={<Gauge size={15} />} />
-        <BentoGrid>
-          <MetricCard label={t("totalRequests", lang)}     value={total}              accent={C.brand}   icon={<ClipboardList size={16} />} size="hero" />
-          <MetricCard label={t("newRequests", lang)}       value={byStatus.new}       accent={C.warning} icon={<Inbox size={16} />} />
-          <MetricCard label={t("contactedRequests", lang)} value={byStatus.contacted} accent={C.info}    icon={<PhoneCall size={16} />} />
-          <MetricCard label={t("quotedRequests", lang)}    value={byStatus.quoted}    accent={C.warning} icon={<FileText size={16} />} />
-          <MetricCard label={t("wonRequests", lang)}       value={byStatus.won}       accent={C.success} icon={<Trophy size={16} />} />
-          <MetricCard label={t("lostRequests", lang)}      value={byStatus.lost}      accent={C.danger}  icon={<XCircle size={16} />} />
-          <MetricCard
-            label={t("activeProducts", lang)}
-            value={activeProducts ?? "…"}
-            accent={C.action}
-            icon={<Package size={16} />}
-          />
-          <MetricCard
-            label={t("mostRequestedProduct", lang)}
-            value={topProduct ? topProduct.name : "—"}
-            sub={topProduct ? `${topProduct.count} ${t("productReqs", lang)}` : undefined}
-            accent={C.action}
-            icon={<Star size={16} />}
-          />
-        </BentoGrid>
-      </div>
-
-      {/* Follow-ups & Performance */}
-      <div>
-        <SectionHeader title={lang === "ar" ? "المتابعة والأداء" : "Follow-ups & Performance"} icon={<Users2 size={15} />} />
-        <BentoGrid>
-          <MetricCard label={t("conversionRate", lang)}     value={`${conversionRate.toFixed(1)}%`} accent={C.success} icon={<Percent size={16} />} size="hero" />
-          <MetricCard label={t("followUpsDueToday", lang)}  value={dueTodayCount}    accent={C.warning} icon={<CalendarClock size={16} />} />
-          <MetricCard label={t("overdueFollowUps", lang)}   value={overdueCount}     accent={C.danger}  icon={<AlertCircle size={16} />} />
-          <MetricCard label={t("noFollowUpRequests", lang)} value={noFollowUpCount}  accent={C.muted}   icon={<CalendarOff size={16} />} />
-          <MetricCard label={t("estPipelineValue", lang)}    value={formatMoney(estimatedPipelineValue)} accent={C.action}  icon={<Wallet size={16} />} />
-          <MetricCard label={t("quotedPipelineValue", lang)} value={formatMoney(quotedPipelineValue)}    accent={C.warning} icon={<CircleDollarSign size={16} />} />
-          <MetricCard label={t("wonValueLabel", lang)}       value={formatMoney(wonValue)}               accent={C.success} icon={<Trophy size={16} />} />
-        </BentoGrid>
-      </div>
-
-      {/* Quotations summary — Phase 2 placeholder */}
-      <div>
-        <SectionHeader
-          title={t("quotationsSummary", lang)}
-          icon={<FileText size={15} />}
-          actions={<PhaseBadge phase={2} />}
-        />
-        <BentoGrid>
-          <MetricCard label={t("draftQuotations", lang)}    value={0} accent={C.warning} icon={<Clock size={16} />}           sub={t("comingPhase2", lang)} />
-          <MetricCard label={t("sentQuotations", lang)}     value={0} accent={C.info}    icon={<Send size={16} />}            sub={t("comingPhase2", lang)} />
-          <MetricCard label={t("acceptedQuotations", lang)} value={0} accent={C.success} icon={<CheckCircle size={16} />}    sub={t("comingPhase2", lang)} />
-          <MetricCard label={t("acceptedValue", lang)}      value="QAR 0" accent={C.brand} icon={<CircleDollarSign size={16} />} size="hero" sub={t("comingPhase2", lang)} />
-        </BentoGrid>
-      </div>
-
-      {/* Finance summary — Phase 4 placeholder */}
-      <div>
-        <SectionHeader
-          title={t("financeSummaryLabel", lang)}
-          icon={<Wallet size={15} />}
-          actions={<PhaseBadge phase={4} />}
-        />
-        <BentoGrid>
-          <MetricCard label={t("expensesTotal", lang)}  value="QAR 0" accent={C.warning} icon={<Receipt size={16} />}          sub={t("comingPhase4", lang)} size="hero" />
-          <MetricCard label={t("totalPayables", lang)}  value="QAR 0" accent={C.danger}  icon={<Building size={16} />}         sub={t("comingPhase4", lang)} />
-          <MetricCard label={t("revenueLabel", lang)}   value="QAR 0" accent={C.success} icon={<CircleDollarSign size={16} />} sub={t("comingPhase4", lang)} />
-          <MetricCard label={t("profitLabel", lang)}    value="QAR 0" accent={C.brand}   icon={<TrendingUp size={16} />}       sub={t("comingPhase4", lang)} />
-        </BentoGrid>
-      </div>
-
-      {/* Recent activity */}
+      {/* two-column operational panels */}
       <div className="grid lg:grid-cols-2 gap-4">
-        <div className="rounded-lg p-4" style={{ background: C.surface, border: `1px solid ${C.border}`, boxShadow: C.shadow }}>
-          <div className="flex items-center justify-between mb-3" style={{ borderBottom: `1px solid ${C.borderLight}`, paddingBottom: 10 }}>
-            <p className="text-[13px] font-semibold" style={{ color: C.text }}>{t("latest5Requests", lang)}</p>
-            {onNavigate && (
-              <button
-                type="button"
-                onClick={() => onNavigate("requests")}
-                className="text-xs font-medium hover:underline"
-                style={{ color: C.action }}
-              >
-                {t("viewRequests", lang)}
-              </button>
-            )}
-          </div>
-          {latest5.length === 0 ? (
-            <p className="text-sm py-4 text-center" style={{ color: C.mutedDim }}>{t("noDataYet", lang)}</p>
+
+        {/* Recent Quote Requests table */}
+        <PanelCard
+          title={isAr ? "آخر طلبات الأسعار" : "Recent Quote Requests"}
+          action={isAr ? "عرض الكل" : "View All"}
+          onAction={() => onNavigate?.("requests")}
+        >
+          {recentRequests.length === 0 ? (
+            <p className="text-xs text-center py-8" style={{ color: C.mutedDim }}>{t("noDataYet", lang)}</p>
           ) : (
+            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
+              <thead>
+                <tr style={{ background: C.surface2 }}>
+                  <th className="px-4 py-2 font-semibold uppercase tracking-wider text-[10px]" style={{ color: C.mutedDim, textAlign: isAr ? "right" : "left" }}>{isAr ? "العميل" : "Customer"}</th>
+                  <th className="px-3 py-2 font-semibold uppercase tracking-wider text-[10px]" style={{ color: C.mutedDim, textAlign: isAr ? "right" : "left" }}>{isAr ? "المنتج" : "Product"}</th>
+                  <th className="px-3 py-2 text-center font-semibold uppercase tracking-wider text-[10px]" style={{ color: C.mutedDim }}>{isAr ? "الحالة" : "Status"}</th>
+                  <th className="px-3 py-2 font-semibold uppercase tracking-wider text-[10px]" style={{ color: C.mutedDim, textAlign: isAr ? "left" : "right" }}>{isAr ? "التاريخ" : "Date"}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {recentRequests.map((r, i) => (
+                  <tr key={r.id} style={{ borderTop: `1px solid ${C.borderLight}`, background: i % 2 === 1 ? C.surface2 + "55" : "transparent" }}>
+                    <td className="px-4 py-2 font-medium truncate max-w-[120px]" style={{ color: C.text, textAlign: isAr ? "right" : "left" }}>{r.customer_name}</td>
+                    <td className="px-3 py-2 truncate max-w-[110px]" style={{ color: C.muted, textAlign: isAr ? "right" : "left" }}>{r.product_name ?? "—"}</td>
+                    <td className="px-3 py-2 text-center">
+                      <StatusBadge color={statusBadgeColor(r.status)}>{statusLabel(r.status, lang)}</StatusBadge>
+                    </td>
+                    <td className="px-3 py-2 whitespace-nowrap" style={{ color: C.mutedDim, textAlign: isAr ? "left" : "right" }}>{relDate(r.created_at, lang)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </PanelCard>
+
+        {/* Right column */}
+        <div className="space-y-4">
+
+          {/* Win rate + won value */}
+          <div className="grid grid-cols-2 gap-3">
+            {[
+              { label: isAr ? "نسبة التحويل" : "Win Rate",  value: `${convRate}%`,     color: C.success },
+              { label: isAr ? "قيمة المكاسب" : "Won Value", value: fmtMoney(wonValue), color: C.brand },
+            ].map((k) => (
+              <div key={k.label} className="rounded-lg px-4 py-3" style={{ background: C.surface, border: `1px solid ${C.border}`, boxShadow: C.shadow }}>
+                <p className="text-[18px] font-bold tabular-nums leading-none mb-1" style={{ color: k.color }}>{k.value}</p>
+                <p className="text-[10px] uppercase tracking-[0.4px]" style={{ color: C.mutedDim }}>{k.label}</p>
+              </div>
+            ))}
+          </div>
+
+          {/* Pipeline stages */}
+          <PanelCard title={isAr ? "مسار المبيعات" : "Pipeline"}>
             <div className="divide-y" style={{ borderColor: C.borderLight }}>
-              {latest5.map((r) => (
-                <div key={r.id} className="flex items-center justify-between gap-3 py-2">
-                  <div className="min-w-0">
-                    <p className="text-[13px] font-medium truncate" style={{ color: C.text }}>{r.customer_name}</p>
-                    <p className="text-xs truncate" style={{ color: C.mutedDim }}>{r.product_name ?? "—"}</p>
+              {[
+                { icon: <Inbox size={12} />,         label: t("newBadge", lang),  count: byStatus.new,       color: C.warning },
+                { icon: <PhoneCall size={12} />,     label: t("contacted", lang), count: byStatus.contacted, color: C.info },
+                { icon: <FileText size={12} />,      label: t("quoted", lang),    count: byStatus.quoted,    color: C.brand },
+                { icon: <Trophy size={12} />,        label: t("won", lang),       count: byStatus.won,       color: C.success },
+                { icon: <ClipboardList size={12} />, label: t("lost", lang),      count: byStatus.lost,      color: C.danger },
+              ].map((s) => (
+                <div key={s.label} className="flex items-center justify-between px-4 py-2">
+                  <div className="flex items-center gap-2">
+                    <span style={{ color: s.color }}>{s.icon}</span>
+                    <span className="text-[12px]" style={{ color: C.text }}>{s.label}</span>
                   </div>
-                  <StatusBadge color={statusBadgeColor(r.status)}>
-                    {t(PIPELINE_STAGES.find((s) => s.key === normalizedRequestStatus(r.status))!.labelKey, lang)}
-                  </StatusBadge>
+                  <span className="text-[13px] font-bold tabular-nums" style={{ color: s.color }}>{s.count}</span>
                 </div>
               ))}
             </div>
-          )}
-        </div>
+          </PanelCard>
 
-        <div className="rounded-lg p-4" style={{ background: C.surface, border: `1px solid ${C.border}`, boxShadow: C.shadow }}>
-          <div className="flex items-center justify-between mb-3" style={{ borderBottom: `1px solid ${C.borderLight}`, paddingBottom: 10 }}>
-            <p className="text-[13px] font-semibold" style={{ color: C.text }}>{t("recentQuotations", lang)}</p>
-            <span
-              className="text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded"
-              style={{ background: C.actionDim, color: C.action, border: `1px solid rgba(15,76,117,0.20)` }}
-            >
-              {t("comingPhase2", lang)}
-            </span>
-          </div>
-          <div className="flex flex-col items-center justify-center py-6">
-            <FileText size={24} style={{ color: C.border, marginBottom: 8 }} />
-            <p className="text-sm" style={{ color: C.mutedDim }}>{t("noQuotationsYet", lang)}</p>
-            <p className="text-xs mt-1" style={{ color: C.mutedDim }}>
-              {lang === "ar"
-                ? "تظهر عروض الأسعار هنا عند إنشائها في المرحلة 2."
-                : "Quotations will appear here once created in Phase 2."}
-            </p>
-          </div>
+          {/* Recent Quotations */}
+          <PanelCard
+            title={isAr ? "آخر عروض الأسعار" : "Recent Quotations"}
+            action={isAr ? "عرض الكل" : "View All"}
+            onAction={() => onNavigate?.("quotations")}
+          >
+            {recentQuots.length === 0 ? (
+              <div className="py-5 text-center">
+                <FileText size={18} style={{ color: C.border, margin: "0 auto 4px" }} />
+                <p className="text-xs" style={{ color: C.mutedDim }}>{t("noQuotationsYet", lang)}</p>
+              </div>
+            ) : (
+              <div className="divide-y" style={{ borderColor: C.borderLight }}>
+                {recentQuots.map((q) => (
+                  <div key={q.id} className="flex items-center justify-between gap-3 px-4 py-2">
+                    <div className="min-w-0">
+                      <p className="text-[12px] font-semibold truncate" style={{ color: C.text }}>{q.customer_name}</p>
+                      <p className="text-[10px]" style={{ color: C.mutedDim }}>{q.quotation_number}</p>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="text-[11px] font-bold tabular-nums" style={{ color: C.brand }}>
+                        {`QAR ${(q.total_amount ?? 0).toLocaleString("en-US", { maximumFractionDigits: 0 })}`}
+                      </span>
+                      <StatusDot color={QUOT_STATUS_COLOR[q.status] ?? "gray"}>{q.status}</StatusDot>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </PanelCard>
         </div>
       </div>
     </div>
