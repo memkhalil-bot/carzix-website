@@ -12,6 +12,10 @@ import { ClientsTab } from "./tabs/ClientsTab";
 import { MessagesTab } from "./tabs/MessagesTab";
 import { RequestsTab } from "./tabs/RequestsTab";
 import { SystemTab } from "./tabs/SystemTab";
+import { QuotationsTab } from "./tabs/QuotationsTab";
+import { PriceListTab } from "./tabs/PriceListTab";
+import { CustomersTab } from "./tabs/CustomersTab";
+import { FinanceTab } from "./tabs/FinanceTab";
 
 export default function AdminDashboard() {
   const [, setLocation] = useLocation();
@@ -74,13 +78,17 @@ export default function AdminDashboard() {
       onLogout={handleLogout}
       userEmail={userEmail}
     >
-      {tab === "overview" && <OverviewTab lang={lang} requests={overviewRequests} loading={overviewLoading} error={overviewError} />}
-      {tab === "analytics" && <AnalyticsTab lang={lang} />}
-      {tab === "requests" && <RequestsTab lang={lang} />}
-      {tab === "products"  && <ProductsTab lang={lang} />}
-      {tab === "clients"   && <ClientsTab lang={lang} />}
-      {tab === "messages"  && <MessagesTab lang={lang} />}
-      {tab === "system"    && <SystemTab lang={lang} />}
+      {tab === "overview"        && <OverviewTab lang={lang} requests={overviewRequests} loading={overviewLoading} error={overviewError} onNavigate={setTab} />}
+      {tab === "analytics"       && <AnalyticsTab lang={lang} />}
+      {tab === "requests"        && <RequestsTab lang={lang} />}
+      {tab === "quotations"      && <QuotationsTab lang={lang} />}
+      {tab === "products"        && <ProductsTab lang={lang} />}
+      {tab === "price_list"      && <PriceListTab lang={lang} />}
+      {tab === "customers"       && <CustomersTab lang={lang} />}
+      {tab === "public_clients"  && <ClientsTab lang={lang} />}
+      {tab === "finance"         && <FinanceTab lang={lang} />}
+      {tab === "messages"        && <MessagesTab lang={lang} />}
+      {tab === "system"          && <SystemTab lang={lang} />}
     </AdminLayout>
   );
 }

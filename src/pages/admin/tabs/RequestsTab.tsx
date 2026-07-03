@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import type { ReactNode } from "react";
-import { Check, X, ChevronDown, Download, Calendar, AlertCircle, ClipboardList, Copy, Mail, MessageCircle, FileText } from "lucide-react";
+import { Check, X, ChevronDown, Download, Calendar, AlertCircle, ClipboardList, Copy, Mail, MessageCircle, FileText, Archive, Users2 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import type { ProductRequest } from "@/lib/types";
 import { C } from "@/components/admin/theme";
@@ -527,6 +527,20 @@ export function RequestsTab({ lang }: { lang: Lang }) {
                       className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-semibold"
                       style={{ background: C.goldDim, color: C.goldHi, border: `1px solid ${C.goldBorder}` }}>
                       <FileText size={12} /> {t("createQuotation", lang)}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => { e.stopPropagation(); showFeedback("success", t("convertComingSoon", lang)); }}
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium"
+                      style={{ background: C.actionDim, color: C.action, border: `1px solid ${C.action}44` }}>
+                      <Users2 size={12} /> {t("convertToCustomer", lang)}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => { e.stopPropagation(); showFeedback("success", t("archiveComingSoon", lang)); }}
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium"
+                      style={{ background: C.surface2, color: C.muted, border: `1px solid ${C.border}` }}>
+                      <Archive size={12} /> {t("archiveRequest", lang)}
                     </button>
                   </div>
                 </div>

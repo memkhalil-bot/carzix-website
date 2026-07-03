@@ -1,43 +1,64 @@
 import {
-  LayoutDashboard, Package, Users, MessageSquare, ClipboardList, Settings, LogOut, BarChart3,
+  LayoutDashboard, Package, MessageSquare, ClipboardList, Settings, LogOut, BarChart3,
+  FileText, Tag, Users2, Building2, Wallet,
 } from "lucide-react";
 import { C } from "./theme";
 import type { Lang } from "./theme";
 import { t, T } from "./i18n";
 
-export const NAV_IDS = ["overview", "analytics", "requests", "products", "clients", "messages", "system"] as const;
+export const NAV_IDS = [
+  "overview", "requests", "quotations",
+  "products", "price_list",
+  "customers", "public_clients",
+  "finance",
+  "analytics", "messages", "system",
+] as const;
 export type TabId = typeof NAV_IDS[number];
 
 const NAV_ICONS: Record<TabId, React.ElementType> = {
-  overview:  LayoutDashboard,
-  analytics: BarChart3,
-  requests:  ClipboardList,
-  products:  Package,
-  clients:   Users,
-  messages:  MessageSquare,
-  system:    Settings,
+  overview:       LayoutDashboard,
+  requests:       ClipboardList,
+  quotations:     FileText,
+  products:       Package,
+  price_list:     Tag,
+  customers:      Users2,
+  public_clients: Building2,
+  finance:        Wallet,
+  analytics:      BarChart3,
+  messages:       MessageSquare,
+  system:         Settings,
 };
 
 const NAV_LABEL_KEYS: Record<TabId, keyof typeof T> = {
-  overview:  "overview",
-  analytics: "analyticsTab",
-  requests:  "requests",
-  products:  "products",
-  clients:   "clients",
-  messages:  "messages",
-  system:    "system",
+  overview:       "overview",
+  requests:       "requests",
+  quotations:     "quotations",
+  products:       "products",
+  price_list:     "price_list",
+  customers:      "customers",
+  public_clients: "public_clients",
+  finance:        "finance",
+  analytics:      "analyticsTab",
+  messages:       "messages",
+  system:         "system",
 };
 
 const NAV_GROUPS: { titleKey: keyof typeof T; ids: TabId[] }[] = [
-  { titleKey: "navWorkspace", ids: ["overview", "analytics", "requests", "products"] },
-  { titleKey: "navMore",      ids: ["clients", "messages", "system"] },
+  { titleKey: "navSales",     ids: ["overview", "requests", "quotations"] },
+  { titleKey: "navCatalog",   ids: ["products", "price_list"] },
+  { titleKey: "navCustomers", ids: ["customers", "public_clients"] },
+  { titleKey: "navFinance",   ids: ["finance"] },
+  { titleKey: "navAdmin",     ids: ["analytics", "messages", "system"] },
 ];
+
+const PLACEHOLDER_TABS = new Set<TabId>(["quotations", "price_list", "customers", "finance"]);
 
 function NavButton({
   id, lang, active, onClick,
 }: { id: TabId; lang: Lang; active: boolean; onClick: () => void }) {
   const Icon = NAV_ICONS[id];
   const isRTL = lang === "ar";
+  const isPlaceholder = PLACEHOLDER_TABS.has(id);
   return (
     <button
       onClick={onClick}
@@ -45,7 +66,7 @@ function NavButton({
       style={
         active
           ? { background: C.actionDim, color: C.text }
-          : { color: C.muted, border: "1px solid transparent" }
+          : { color: isPlaceholder ? C.mutedDim : C.muted, border: "1px solid transparent" }
       }
       onMouseEnter={(e) => { if (!active) e.currentTarget.style.background = C.surface2; }}
       onMouseLeave={(e) => { if (!active) e.currentTarget.style.background = "transparent"; }}
@@ -58,11 +79,19 @@ function NavButton({
       )}
       <span
         className="flex items-center justify-center w-7 h-7 rounded-md shrink-0 transition-colors duration-150"
-        style={active ? { background: C.brand, color: "#000000" } : { background: "transparent", color: C.mutedDim }}
+        style={active ? { background: C.brand, color: "#000000" } : { background: "transparent", color: isPlaceholder ? C.mutedDim : C.mutedDim }}
       >
         <Icon size={15} />
       </span>
       <span className={active ? "font-semibold" : ""}>{t(NAV_LABEL_KEYS[id], lang)}</span>
+      {isPlaceholder && !active && (
+        <span
+          className="ml-auto shrink-0 text-[9px] font-bold tracking-widest uppercase px-1.5 py-0.5 rounded"
+          style={{ color: C.mutedDim, background: C.surface2, border: `1px solid ${C.border}` }}
+        >
+          {lang === "ar" ? "قريباً" : "Soon"}
+        </span>
+      )}
     </button>
   );
 }
@@ -70,11 +99,11 @@ function NavButton({
 function SidebarNav({ lang, tab, setTab }: { lang: Lang; tab: TabId; setTab: (id: TabId) => void }) {
   const isRTL = lang === "ar";
   return (
-    <nav className="flex-1 p-3 space-y-5 overflow-y-auto">
+    <nav className="flex-1 p-3 space-y-4 overflow-y-auto">
       {NAV_GROUPS.map((group) => (
         <div key={group.titleKey}>
           <p
-            className={`text-[10px] font-bold uppercase tracking-widest mb-2 px-3 ${isRTL ? "text-right" : "text-left"}`}
+            className={`text-[9.5px] font-bold uppercase tracking-widest mb-1.5 px-3 ${isRTL ? "text-right" : "text-left"}`}
             style={{ color: C.mutedDim }}
           >
             {t(group.titleKey, lang)}
