@@ -344,6 +344,57 @@ export type Database = {
         };
         Relationships: [];
       };
+      inventory: {
+        Row: {
+          id: string;
+          created_at: string;
+          updated_at: string;
+          product_name: string;
+          product_name_ar: string | null;
+          sku: string | null;
+          category: string | null;
+          unit: string | null;
+          quantity_in_stock: number;
+          minimum_stock: number;
+          cost_price: number | null;
+          selling_price: number | null;
+          is_active: boolean;
+          notes: string | null;
+          price_list_id: string | null;
+        };
+        Insert: {
+          id?: string;
+          product_name: string;
+          product_name_ar?: string | null;
+          sku?: string | null;
+          category?: string | null;
+          unit?: string | null;
+          quantity_in_stock?: number;
+          minimum_stock?: number;
+          cost_price?: number | null;
+          selling_price?: number | null;
+          is_active?: boolean;
+          notes?: string | null;
+          price_list_id?: string | null;
+        };
+        Update: {
+          id?: string;
+          updated_at?: string;
+          product_name?: string;
+          product_name_ar?: string | null;
+          sku?: string | null;
+          category?: string | null;
+          unit?: string | null;
+          quantity_in_stock?: number;
+          minimum_stock?: number;
+          cost_price?: number | null;
+          selling_price?: number | null;
+          is_active?: boolean;
+          notes?: string | null;
+          price_list_id?: string | null;
+        };
+        Relationships: [];
+      };
       analytics_events: {
         Row: {
           id: string;
