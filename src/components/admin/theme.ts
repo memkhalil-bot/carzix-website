@@ -10,14 +10,14 @@ export const C = {
   surface:   "#ffffff",  // Gentelella --bg-surface (card bg)
   surface2:  "#f9fafb",  // Gentelella --bg-surface-secondary (table th, toolbar)
 
-  // ── Sidebar — stays dark (enterprise ERP DNA) ─────────────
-  sidebar:           "#1a2332",
-  sidebarHover:      "rgba(255,255,255,0.04)",
-  sidebarActive:     "rgba(15,76,117,0.12)",
-  sidebarBorder:     "rgba(255,255,255,0.06)",
-  sidebarText:       "#7b8fa3",
-  sidebarTextHover:  "#c5d0dc",
-  sidebarTextActive: "#ffffff",
+  // ── Sidebar — light theme ─────────────────────────────────
+  sidebar:           "#ffffff",
+  sidebarHover:      "rgba(15,76,117,0.05)",
+  sidebarActive:     "rgba(15,76,117,0.08)",
+  sidebarBorder:     "#e6e7eb",
+  sidebarText:       "#626d7d",
+  sidebarTextHover:  "#1e2633",
+  sidebarTextActive: "#0F4C75",
 
   // ── Borders ───────────────────────────────────────────────
   border:      "#e6e7eb",  // Gentelella --border-color

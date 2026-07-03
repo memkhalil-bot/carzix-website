@@ -1,6 +1,6 @@
 import {
   LayoutDashboard, Package, MessageSquare, ClipboardList, Settings, LogOut, BarChart3,
-  FileText, Tag, Users2, Building2, Wallet,
+  FileText, Tag, Users2, Building2, Wallet, Boxes,
 } from "lucide-react";
 import { C } from "./theme";
 import type { Lang } from "./theme";
@@ -8,7 +8,7 @@ import { t, T } from "./i18n";
 
 export const NAV_IDS = [
   "overview", "requests", "quotations",
-  "products", "price_list",
+  "products", "price_list", "inventory",
   "customers", "public_clients",
   "finance",
   "analytics", "messages", "system",
@@ -21,6 +21,7 @@ const NAV_ICONS: Record<TabId, React.ElementType> = {
   quotations:     FileText,
   products:       Package,
   price_list:     Tag,
+  inventory:      Boxes,
   customers:      Users2,
   public_clients: Building2,
   finance:        Wallet,
@@ -35,6 +36,7 @@ const NAV_LABEL_KEYS: Record<TabId, keyof typeof T> = {
   quotations:     "quotations",
   products:       "products",
   price_list:     "price_list",
+  inventory:      "inventory",
   customers:      "customers",
   public_clients: "public_clients",
   finance:        "finance",
@@ -45,7 +47,7 @@ const NAV_LABEL_KEYS: Record<TabId, keyof typeof T> = {
 
 const NAV_GROUPS: { titleKey: keyof typeof T; ids: TabId[] }[] = [
   { titleKey: "navSales",     ids: ["overview", "requests", "quotations"] },
-  { titleKey: "navCatalog",   ids: ["products", "price_list"] },
+  { titleKey: "navCatalog",   ids: ["products", "price_list", "inventory"] },
   { titleKey: "navCustomers", ids: ["customers", "public_clients"] },
   { titleKey: "navFinance",   ids: ["finance"] },
   { titleKey: "navAdmin",     ids: ["analytics", "messages", "system"] },
@@ -66,8 +68,8 @@ function NavButton({
       className={`relative w-full flex items-center gap-2 px-2.5 py-1 rounded text-[12.5px] transition-colors duration-100 min-h-[28px] mb-px ${isRTL ? "flex-row-reverse text-right" : "text-left"}`}
       style={
         active
-          ? { background: "rgba(255,255,255,0.07)", color: "#ffffff", fontWeight: 500 }
-          : { color: isPlaceholder ? "rgba(123,143,163,0.35)" : C.sidebarText }
+          ? { background: C.sidebarActive, color: C.sidebarTextActive, fontWeight: 600 }
+          : { color: isPlaceholder ? `${C.sidebarText}66` : C.sidebarText }
       }
       onMouseEnter={(e) => {
         if (!active) {
@@ -78,7 +80,7 @@ function NavButton({
       onMouseLeave={(e) => {
         if (!active) {
           e.currentTarget.style.background = "transparent";
-          e.currentTarget.style.color = isPlaceholder ? "rgba(123,143,163,0.35)" : C.sidebarText;
+          e.currentTarget.style.color = isPlaceholder ? `${C.sidebarText}66` : C.sidebarText;
         }
       }}
     >
@@ -94,7 +96,7 @@ function NavButton({
       {isPlaceholder && !active && (
         <span
           className="ms-auto shrink-0 text-[9px] font-medium tracking-wider uppercase px-1 py-0.5 rounded"
-          style={{ color: "rgba(123,143,163,0.4)", background: "rgba(255,255,255,0.03)" }}
+          style={{ color: C.mutedDim, background: "rgba(30,38,51,0.06)" }}
         >
           {lang === "ar" ? "قريباً" : "soon"}
         </span>
@@ -106,12 +108,12 @@ function NavButton({
 function SidebarNav({ lang, tab, setTab }: { lang: Lang; tab: TabId; setTab: (id: TabId) => void }) {
   const isRTL = lang === "ar";
   return (
-    <nav className="flex-1 py-1 overflow-y-auto" style={{ scrollbarWidth: "thin", scrollbarColor: "rgba(255,255,255,0.06) transparent" }}>
+    <nav className="flex-1 py-1 overflow-y-auto" style={{ scrollbarWidth: "thin", scrollbarColor: "rgba(30,38,51,0.12) transparent" }}>
       {NAV_GROUPS.map((group) => (
         <div key={group.titleKey} className="px-1.5 mb-1">
           <p
             className={`text-[9.5px] font-semibold uppercase tracking-[0.6px] pt-3 pb-0.5 px-2.5 ${isRTL ? "text-right" : "text-left"}`}
-            style={{ color: "rgba(123,143,163,0.4)" }}
+            style={{ color: "#b0b8c4" }}
           >
             {t(group.titleKey, lang)}
           </p>
@@ -139,7 +141,7 @@ function SidebarLogo({ lang }: { lang: Lang }) {
       >
         <span className="text-black font-black text-[10px]">CZ</span>
       </div>
-      <span className="font-bold text-[13px] tracking-[0.3px]" style={{ color: "#ffffff" }}>
+      <span className="font-bold text-[13px] tracking-[0.3px]" style={{ color: C.text }}>
         CARZIX
       </span>
     </div>

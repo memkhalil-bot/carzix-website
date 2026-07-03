@@ -16,6 +16,7 @@ import { QuotationsTab } from "./tabs/QuotationsTab";
 import { PriceListTab } from "./tabs/PriceListTab";
 import { CustomersTab } from "./tabs/CustomersTab";
 import { FinanceTab } from "./tabs/FinanceTab";
+import { InventoryTab } from "./tabs/InventoryTab";
 import { QuotationForm } from "./QuotationForm";
 
 type QuotationFormState =
@@ -112,6 +113,7 @@ export default function AdminDashboard() {
       )}
       {tab === "products"        && <ProductsTab lang={lang} />}
       {tab === "price_list"      && <PriceListTab lang={lang} />}
+      {tab === "inventory"       && <InventoryTab lang={lang} />}
       {tab === "customers"       && <CustomersTab lang={lang} />}
       {tab === "public_clients"  && <ClientsTab lang={lang} />}
       {tab === "finance"         && <FinanceTab lang={lang} />}
