@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Loader2, ClipboardList, Inbox, PhoneCall, FileText, Trophy, XCircle, Package, Star, CalendarClock, AlertCircle, CalendarOff, Wallet, CircleDollarSign, Percent, BarChart3, Gauge, Users2 } from "lucide-react";
+import { Loader2, ClipboardList, Inbox, PhoneCall, FileText, Trophy, XCircle, Package, Star, CalendarClock, AlertCircle, CalendarOff, Wallet, CircleDollarSign, Percent, Gauge, Users2, TrendingUp, Clock, Send, CheckCircle, Receipt, Building } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import type { ProductRequest } from "@/lib/types";
 import { C } from "@/components/admin/theme";
@@ -12,6 +12,18 @@ import { SectionHeader } from "@/components/admin/SectionHeader";
 import { ErrorState } from "@/components/admin/AdminTable";
 import { normalizedRequestStatus, statusBadgeColor } from "../requestStatus";
 import { isDueToday, isOverdue, hasNoFollowUp } from "../followUp";
+import type { TabId } from "@/components/admin/AdminSidebar";
+
+function PhaseBadge({ phase }: { phase: number }) {
+  return (
+    <span
+      className="px-2.5 py-1 rounded text-xs font-bold tracking-wider uppercase"
+      style={{ background: C.actionDim, color: C.action, border: `1px solid ${C.action}55` }}
+    >
+      Phase {phase}
+    </span>
+  );
+}
 
 function sum(values: (number | null)[]): number {
   return values.reduce((acc: number, v) => acc + (v ?? 0), 0);
@@ -42,11 +54,20 @@ const PIPELINE_STAGES: { key: "new" | "contacted" | "quoted" | "won" | "lost"; l
   { key: "lost",      labelKey: "lost",      color: "red" },
 ];
 
-const PIPELINE_BAR_COLOR: Record<string, string> = {
-  new: C.warning, contacted: C.info, quoted: C.warning, won: C.success, lost: C.danger,
-};
 
-export function OverviewTab({ lang, requests, loading, error }: { lang: Lang; requests: ProductRequest[]; loading: boolean; error?: boolean }) {
+export function OverviewTab({
+  lang,
+  requests,
+  loading,
+  error,
+  onNavigate,
+}: {
+  lang: Lang;
+  requests: ProductRequest[];
+  loading: boolean;
+  error?: boolean;
+  onNavigate?: (tab: TabId) => void;
+}) {
   const [activeProducts, setActiveProducts] = useState<number | null>(null);
 
   useEffect(() => {
@@ -89,16 +110,57 @@ export function OverviewTab({ lang, requests, loading, error }: { lang: Lang; re
 
   return (
     <div className="space-y-7">
-      <div
-        className="flex items-center gap-3 rounded-2xl p-4"
-        style={{ background: C.surface, border: `1px solid ${C.border}` }}
-      >
-        <BarChart3 size={16} style={{ color: C.action }} />
-        <p className="text-sm" style={{ color: C.muted }}>{t("analyticsNote", lang)}</p>
-      </div>
-
       {error && <ErrorState message={t("loadError", lang)} />}
 
+      {/* Alerts strip — only shown when there are actionable items */}
+      {(overdueCount > 0 || dueTodayCount > 0 || noFollowUpCount > 0) && (
+        <div className="flex flex-wrap gap-3">
+          {overdueCount > 0 && (
+            <div
+              className="flex items-center gap-2.5 px-4 py-2.5 rounded-xl flex-1 min-w-[160px] cursor-pointer"
+              style={{ background: "#EF444412", border: "1px solid #EF444430" }}
+              onClick={() => onNavigate?.("requests")}
+              role="button"
+              tabIndex={0}
+            >
+              <AlertCircle size={14} style={{ color: C.danger, flexShrink: 0 }} />
+              <span className="text-xs font-bold" style={{ color: C.danger }}>
+                {overdueCount} {t("overdueFollowUps", lang)}
+              </span>
+            </div>
+          )}
+          {dueTodayCount > 0 && (
+            <div
+              className="flex items-center gap-2.5 px-4 py-2.5 rounded-xl flex-1 min-w-[160px] cursor-pointer"
+              style={{ background: "#D4AF3712", border: "1px solid #D4AF3730" }}
+              onClick={() => onNavigate?.("requests")}
+              role="button"
+              tabIndex={0}
+            >
+              <CalendarClock size={14} style={{ color: C.warning, flexShrink: 0 }} />
+              <span className="text-xs font-bold" style={{ color: C.warning }}>
+                {dueTodayCount} {t("followUpsDueToday", lang)}
+              </span>
+            </div>
+          )}
+          {noFollowUpCount > 0 && (
+            <div
+              className="flex items-center gap-2.5 px-4 py-2.5 rounded-xl flex-1 min-w-[160px] cursor-pointer"
+              style={{ background: C.surface, border: `1px solid ${C.border}` }}
+              onClick={() => onNavigate?.("requests")}
+              role="button"
+              tabIndex={0}
+            >
+              <CalendarOff size={14} style={{ color: C.muted, flexShrink: 0 }} />
+              <span className="text-xs font-bold" style={{ color: C.muted }}>
+                {noFollowUpCount} {t("noFollowUpRequests", lang)}
+              </span>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Pipeline summary */}
       <div>
         <SectionHeader title={t("pipelineSummary", lang)} icon={<Gauge size={15} />} />
         <BentoGrid>
@@ -124,6 +186,7 @@ export function OverviewTab({ lang, requests, loading, error }: { lang: Lang; re
         </BentoGrid>
       </div>
 
+      {/* Follow-ups & Performance */}
       <div>
         <SectionHeader title={lang === "ar" ? "المتابعة والأداء" : "Follow-ups & Performance"} icon={<Users2 size={15} />} />
         <BentoGrid>
@@ -133,13 +196,56 @@ export function OverviewTab({ lang, requests, loading, error }: { lang: Lang; re
           <MetricCard label={t("noFollowUpRequests", lang)} value={noFollowUpCount}  accent={C.muted}   icon={<CalendarOff size={16} />} />
           <MetricCard label={t("estPipelineValue", lang)}    value={formatMoney(estimatedPipelineValue)} accent={C.action}  icon={<Wallet size={16} />} />
           <MetricCard label={t("quotedPipelineValue", lang)} value={formatMoney(quotedPipelineValue)}    accent={C.warning} icon={<CircleDollarSign size={16} />} />
-          <MetricCard label={t("wonValueLabel", lang)}       value={formatMoney(wonValue)}                accent={C.success} icon={<Trophy size={16} />} />
+          <MetricCard label={t("wonValueLabel", lang)}       value={formatMoney(wonValue)}               accent={C.success} icon={<Trophy size={16} />} />
         </BentoGrid>
       </div>
 
+      {/* Quotations summary — Phase 2 placeholder */}
+      <div>
+        <SectionHeader
+          title={t("quotationsSummary", lang)}
+          icon={<FileText size={15} />}
+          actions={<PhaseBadge phase={2} />}
+        />
+        <BentoGrid>
+          <MetricCard label={t("draftQuotations", lang)}    value={0} accent={C.warning} icon={<Clock size={16} />}           sub={t("comingPhase2", lang)} />
+          <MetricCard label={t("sentQuotations", lang)}     value={0} accent={C.info}    icon={<Send size={16} />}            sub={t("comingPhase2", lang)} />
+          <MetricCard label={t("acceptedQuotations", lang)} value={0} accent={C.success} icon={<CheckCircle size={16} />}    sub={t("comingPhase2", lang)} />
+          <MetricCard label={t("acceptedValue", lang)}      value="QAR 0" accent={C.brand} icon={<CircleDollarSign size={16} />} size="hero" sub={t("comingPhase2", lang)} />
+        </BentoGrid>
+      </div>
+
+      {/* Finance summary — Phase 4 placeholder */}
+      <div>
+        <SectionHeader
+          title={t("financeSummaryLabel", lang)}
+          icon={<Wallet size={15} />}
+          actions={<PhaseBadge phase={4} />}
+        />
+        <BentoGrid>
+          <MetricCard label={t("expensesTotal", lang)}  value="QAR 0" accent={C.warning} icon={<Receipt size={16} />}          sub={t("comingPhase4", lang)} size="hero" />
+          <MetricCard label={t("totalPayables", lang)}  value="QAR 0" accent={C.danger}  icon={<Building size={16} />}         sub={t("comingPhase4", lang)} />
+          <MetricCard label={t("revenueLabel", lang)}   value="QAR 0" accent={C.success} icon={<CircleDollarSign size={16} />} sub={t("comingPhase4", lang)} />
+          <MetricCard label={t("profitLabel", lang)}    value="QAR 0" accent={C.brand}   icon={<TrendingUp size={16} />}       sub={t("comingPhase4", lang)} />
+        </BentoGrid>
+      </div>
+
+      {/* Recent activity */}
       <div className="grid lg:grid-cols-2 gap-5">
         <div className="rounded-2xl p-5" style={{ background: C.surface, border: `1px solid ${C.border}` }}>
-          <p className="text-sm font-semibold mb-4" style={{ color: C.text }}>{t("latest5Requests", lang)}</p>
+          <div className="flex items-center justify-between mb-4">
+            <p className="text-sm font-semibold" style={{ color: C.text }}>{t("latest5Requests", lang)}</p>
+            {onNavigate && (
+              <button
+                type="button"
+                onClick={() => onNavigate("requests")}
+                className="text-xs font-medium hover:underline"
+                style={{ color: C.action }}
+              >
+                {t("viewRequests", lang)}
+              </button>
+            )}
+          </div>
           {latest5.length === 0 ? (
             <p className="text-sm" style={{ color: C.muted }}>{t("noDataYet", lang)}</p>
           ) : (
@@ -160,34 +266,24 @@ export function OverviewTab({ lang, requests, loading, error }: { lang: Lang; re
         </div>
 
         <div className="rounded-2xl p-5" style={{ background: C.surface, border: `1px solid ${C.border}` }}>
-          <p className="text-sm font-semibold mb-4" style={{ color: C.text }}>{t("pipelineSummary", lang)}</p>
-          {total === 0 ? (
-            <p className="text-sm" style={{ color: C.muted }}>{t("noDataYet", lang)}</p>
-          ) : (
-            <div className="space-y-3">
-              <div className="flex h-2.5 rounded-full overflow-hidden" style={{ background: C.surface2 }}>
-                {PIPELINE_STAGES.map((s) => {
-                  const count = byStatus[s.key];
-                  if (count === 0) return null;
-                  return (
-                    <div
-                      key={s.key}
-                      style={{ width: `${(count / total) * 100}%`, background: PIPELINE_BAR_COLOR[s.key] }}
-                      title={`${t(s.labelKey, lang)}: ${count}`}
-                    />
-                  );
-                })}
-              </div>
-              <div className="flex flex-wrap gap-x-5 gap-y-2">
-                {PIPELINE_STAGES.map((s) => (
-                  <div key={s.key} className="flex items-center gap-1.5 text-xs" style={{ color: C.muted }}>
-                    <span className="w-2 h-2 rounded-full shrink-0" style={{ background: PIPELINE_BAR_COLOR[s.key] }} />
-                    {t(s.labelKey, lang)} · {byStatus[s.key]}
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
+          <div className="flex items-center justify-between mb-4">
+            <p className="text-sm font-semibold" style={{ color: C.text }}>{t("recentQuotations", lang)}</p>
+            <span
+              className="text-[10px] font-bold uppercase tracking-wider px-2 py-1 rounded"
+              style={{ background: C.actionDim, color: C.action, border: `1px solid ${C.action}44` }}
+            >
+              {t("comingPhase2", lang)}
+            </span>
+          </div>
+          <div className="flex flex-col items-center justify-center py-8">
+            <FileText size={28} style={{ color: C.border, marginBottom: 10 }} />
+            <p className="text-sm" style={{ color: C.muted }}>{t("noQuotationsYet", lang)}</p>
+            <p className="text-xs mt-1" style={{ color: C.mutedDim }}>
+              {lang === "ar"
+                ? "تظهر عروض الأسعار هنا عند إنشائها في المرحلة 2."
+                : "Quotations will appear here once created in Phase 2."}
+            </p>
+          </div>
         </div>
       </div>
     </div>

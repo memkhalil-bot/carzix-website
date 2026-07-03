@@ -219,6 +219,120 @@ export const T = {
   statusAll:           { ar: "الكل",                    en: "All" },
   createQuotation:     { ar: "إنشاء عرض سعر",           en: "Create Quotation" },
   quotationComingSoon: { ar: "سيتم إطلاق هذه الميزة قريباً.", en: "Coming soon — this feature will be available shortly." },
+
+  // === Phase 1: Dashboard IA — new tab header title keys (required for t(tab, lang) in AdminLayout) ===
+  quotations:          { ar: "عروض الأسعار",             en: "Quotations" },
+  price_list:          { ar: "قائمة الأسعار",            en: "Price List" },
+  customers:           { ar: "قاعدة العملاء",            en: "Customers CRM" },
+  public_clients:      { ar: "عملاء الموقع",             en: "Public Clients" },
+  finance:             { ar: "الماليات",                  en: "Finance" },
+
+  // Sidebar nav group labels
+  navSales:            { ar: "المبيعات",                 en: "Sales" },
+  navCatalog:          { ar: "الكتالوج",                 en: "Catalog" },
+  navCustomers:        { ar: "العملاء",                  en: "Customers" },
+  navFinance:          { ar: "الماليات",                 en: "Finance" },
+  navAdmin:            { ar: "الإدارة",                   en: "Admin" },
+
+  // Phase availability labels
+  comingPhase2:        { ar: "يتوفر في المرحلة 2",       en: "Available in Phase 2" },
+  comingPhase3:        { ar: "يتوفر في المرحلة 3",       en: "Available in Phase 3" },
+  comingPhase4:        { ar: "يتوفر في المرحلة 4",       en: "Available in Phase 4" },
+  comingPhase5:        { ar: "يتوفر في المرحلة 5",       en: "Available in Phase 5" },
+
+  // Quotations module (Phase 2)
+  draftQuotations:     { ar: "مسودات",                   en: "Draft" },
+  sentQuotations:      { ar: "مرسلة",                    en: "Sent" },
+  acceptedQuotations:  { ar: "مقبولة",                   en: "Accepted" },
+  rejectedQuotations:  { ar: "مرفوضة",                   en: "Rejected" },
+  noQuotationsYet:     { ar: "لا توجد عروض أسعار بعد.",  en: "No quotations yet." },
+  recentQuotations:    { ar: "آخر عروض الأسعار",          en: "Recent Quotations" },
+  acceptedValue:       { ar: "قيمة المقبولة",             en: "Accepted Value" },
+
+  // Finance module (Phase 4)
+  factoryPayables:     { ar: "مستحقات المصنع",            en: "Factory Payables" },
+  paymentsLabel:       { ar: "المدفوعات",                 en: "Payments" },
+  expensesLabel:       { ar: "المصروفات",                 en: "Expenses" },
+  profitSummary:       { ar: "ملخص الأرباح",              en: "Profit Summary" },
+  revenueLabel:        { ar: "الإيرادات",                 en: "Revenue" },
+  profitLabel:         { ar: "الربح التقديري",            en: "Est. Profit" },
+  totalPayables:       { ar: "إجمالي المستحقات",          en: "Total Payables" },
+  expensesTotal:       { ar: "إجمالي المصروفات",          en: "Total Expenses" },
+
+  // CRM / Requests workflow actions (Phase 1 placeholders)
+  convertToCustomer:   { ar: "تحويل إلى عميل",           en: "Convert to Customer" },
+  archiveRequest:      { ar: "أرشفة",                    en: "Archive" },
+  convertComingSoon:   { ar: "سيتوفر في المرحلة 5 — قاعدة العملاء.", en: "Available in Phase 5 — Customers CRM." },
+  archiveComingSoon:   { ar: "ميزة الأرشفة قادمة قريباً.", en: "Archive feature coming soon." },
+
+  // Overview command center
+  commandCenter:       { ar: "مركز العمليات",             en: "Command Center" },
+  quotationsSummary:   { ar: "عروض الأسعار",              en: "Quotations" },
+  financeSummaryLabel: { ar: "الملخص المالي",             en: "Finance" },
+  viewRequests:        { ar: "عرض الطلبات",               en: "View Requests" },
+
+  // === Phase 2: Quotation Generator ===
+  // Form header / actions
+  newQuotation:        { ar: "عرض سعر جديد",              en: "New Quotation" },
+  saveDraft:           { ar: "حفظ المسودة",               en: "Save Draft" },
+  printQuotation:      { ar: "معاينة الطباعة / PDF",       en: "Print Preview / PDF" },
+  closePrint:          { ar: "إغلاق المعاينة",             en: "Close Preview" },
+  quotSaved:           { ar: "تم حفظ عرض السعر بنجاح.",   en: "Quotation saved successfully." },
+  quotSaveError:       { ar: "فشل حفظ عرض السعر.",        en: "Failed to save quotation." },
+  quotGenerating:      { ar: "جارٍ إنشاء رقم العرض…",    en: "Generating number…" },
+  backToQuotations:    { ar: "← القائمة",                 en: "← List" },
+  fromReqLabel:        { ar: "من طلب",                    en: "From Request" },
+  noItemsError:        { ar: "أضف بنداً واحداً على الأقل.", en: "Add at least one item." },
+
+  // Customer details section
+  customerDetails:     { ar: "بيانات العميل",              en: "Customer Details" },
+  quotLang:            { ar: "لغة العرض",                 en: "Quotation Language" },
+
+  // Items section
+  quotItems:           { ar: "بنود عرض السعر",             en: "Quotation Items" },
+  addLine:             { ar: "إضافة بند",                  en: "Add Line" },
+  removeLine:          { ar: "حذف",                        en: "Remove" },
+  unitPriceQAR:        { ar: "سعر الوحدة (ريال)",          en: "Unit Price (QAR)" },
+  discPct:             { ar: "خصم %",                      en: "Disc. %" },
+  lineTotLabel:        { ar: "إجمالي البند",               en: "Line Total" },
+  subtotalLabel:       { ar: "المجموع الفرعي",             en: "Subtotal" },
+  discountAmtLabel:    { ar: "إجمالي الخصم",              en: "Total Discount" },
+  totalQAR:            { ar: "الإجمالي (ريال)",            en: "Total (QAR)" },
+
+  // Terms section
+  quotTerms:           { ar: "الشروط والأحكام",            en: "Terms & Conditions" },
+  validityDaysLabel:   { ar: "الصلاحية (يوماً)",           en: "Validity (days)" },
+  paymentTermsLabel:   { ar: "شروط الدفع",                en: "Payment Terms" },
+  deliveryTermsLabel:  { ar: "شروط التسليم",              en: "Delivery Terms" },
+
+  // Email draft section
+  emailDraft:          { ar: "مسودة البريد الإلكتروني",   en: "Email Draft" },
+  emailSubjectLabel:   { ar: "عنوان الرسالة",              en: "Subject" },
+  emailBodyLabel:      { ar: "نص الرسالة",                en: "Body" },
+  copySubject:         { ar: "نسخ العنوان",               en: "Copy Subject" },
+  copyBody:            { ar: "نسخ النص",                  en: "Copy Body" },
+
+  // Quotation status labels (short, for form/list)
+  statusDraft:         { ar: "مسودة",                     en: "Draft" },
+  statusGenerated:     { ar: "مُولَّد",                    en: "Generated" },
+  statusSent:          { ar: "مُرسَل",                     en: "Sent" },
+  statusAccepted:      { ar: "مقبول",                     en: "Accepted" },
+  statusRejected:      { ar: "مرفوض",                     en: "Rejected" },
+  statusExpired:       { ar: "منتهي الصلاحية",            en: "Expired" },
+
+  // Quotations list
+  quotationNo:         { ar: "رقم العرض",                 en: "Quotation #" },
+  openQuotation:       { ar: "فتح",                       en: "Open" },
+  deleteQuotation:     { ar: "حذف",                       en: "Delete" },
+  confirmDelQuot:      { ar: "هل تريد حذف هذا العرض؟ لا يمكن التراجع.", en: "Delete this quotation? This cannot be undone." },
+  quotDeleted:         { ar: "تم حذف عرض السعر.",        en: "Quotation deleted." },
+  quotDeleteError:     { ar: "فشل حذف العرض. حاول مرة أخرى.", en: "Failed to delete quotation. Please try again." },
+  searchQuotPlaceholder: { ar: "بحث برقم العرض، الاسم، أو الشركة…", en: "Search quotation number, customer, or company…" },
+  totalQuotations:     { ar: "إجمالي العروض",             en: "Total Quotations" },
+  allQuotStatuses:     { ar: "جميع الحالات",              en: "All Statuses" },
+  linkedToRequest:     { ar: "مرتبط بطلب",                en: "Linked to request" },
+  viewQuotations:      { ar: "عرض عروض الأسعار",          en: "View Quotations" },
+  changeStatus:        { ar: "تغيير الحالة",              en: "Change Status" },
 } as const;
 
 export function t(key: keyof typeof T, lang: Lang): string {

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { supabase } from "@/lib/supabase";
-import type { ProductRequest } from "@/lib/types";
+import type { ProductRequest, Quotation } from "@/lib/types";
 import type { Lang } from "@/components/admin/theme";
 import { AdminLayout } from "@/components/admin/AdminLayout";
 import type { TabId } from "@/components/admin/AdminSidebar";
@@ -12,6 +12,15 @@ import { ClientsTab } from "./tabs/ClientsTab";
 import { MessagesTab } from "./tabs/MessagesTab";
 import { RequestsTab } from "./tabs/RequestsTab";
 import { SystemTab } from "./tabs/SystemTab";
+import { QuotationsTab } from "./tabs/QuotationsTab";
+import { PriceListTab } from "./tabs/PriceListTab";
+import { CustomersTab } from "./tabs/CustomersTab";
+import { FinanceTab } from "./tabs/FinanceTab";
+import { QuotationForm } from "./QuotationForm";
+
+type QuotationFormState =
+  | { mode: "new"; request?: ProductRequest }
+  | { mode: "edit"; quotationId: string };
 
 export default function AdminDashboard() {
   const [, setLocation] = useLocation();
@@ -22,6 +31,7 @@ export default function AdminDashboard() {
   const [overviewLoading, setOverviewLoading] = useState(true);
   const [overviewError, setOverviewError] = useState(false);
   const [userEmail, setUserEmail] = useState<string | null>(null);
+  const [quotationFormState, setQuotationFormState] = useState<QuotationFormState | null>(null);
 
   // Auth guard — verify active Supabase session
   useEffect(() => {
@@ -74,13 +84,39 @@ export default function AdminDashboard() {
       onLogout={handleLogout}
       userEmail={userEmail}
     >
-      {tab === "overview" && <OverviewTab lang={lang} requests={overviewRequests} loading={overviewLoading} error={overviewError} />}
-      {tab === "analytics" && <AnalyticsTab lang={lang} />}
-      {tab === "requests" && <RequestsTab lang={lang} />}
-      {tab === "products"  && <ProductsTab lang={lang} />}
-      {tab === "clients"   && <ClientsTab lang={lang} />}
-      {tab === "messages"  && <MessagesTab lang={lang} />}
-      {tab === "system"    && <SystemTab lang={lang} />}
+      {tab === "overview"        && <OverviewTab lang={lang} requests={overviewRequests} loading={overviewLoading} error={overviewError} onNavigate={setTab} />}
+      {tab === "analytics"       && <AnalyticsTab lang={lang} />}
+      {tab === "requests"        && (
+        <RequestsTab
+          lang={lang}
+          onCreateQuotation={(request) => {
+            setTab("quotations");
+            setQuotationFormState({ mode: "new", request });
+          }}
+        />
+      )}
+      {tab === "quotations" && quotationFormState === null && (
+        <QuotationsTab
+          lang={lang}
+          onCreateNew={() => setQuotationFormState({ mode: "new" })}
+          onOpen={(q: Quotation) => setQuotationFormState({ mode: "edit", quotationId: q.id })}
+        />
+      )}
+      {tab === "quotations" && quotationFormState !== null && (
+        <QuotationForm
+          lang={lang}
+          fromRequest={quotationFormState.mode === "new" ? quotationFormState.request : undefined}
+          quotationId={quotationFormState.mode === "edit" ? quotationFormState.quotationId : undefined}
+          onClose={() => setQuotationFormState(null)}
+        />
+      )}
+      {tab === "products"        && <ProductsTab lang={lang} />}
+      {tab === "price_list"      && <PriceListTab lang={lang} />}
+      {tab === "customers"       && <CustomersTab lang={lang} />}
+      {tab === "public_clients"  && <ClientsTab lang={lang} />}
+      {tab === "finance"         && <FinanceTab lang={lang} />}
+      {tab === "messages"        && <MessagesTab lang={lang} />}
+      {tab === "system"          && <SystemTab lang={lang} />}
     </AdminLayout>
   );
 }
