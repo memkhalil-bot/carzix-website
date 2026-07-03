@@ -9,7 +9,6 @@ import type { PriceListItem } from "@/lib/types";
 import { C } from "@/components/admin/theme";
 import type { Lang } from "@/components/admin/theme";
 import { t } from "@/components/admin/i18n";
-import { PageHeader } from "@/components/admin/SectionHeader";
 import { inputStyle, LabelEl } from "@/components/admin/formControls";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -396,22 +395,21 @@ export function PriceListTab({ lang }: { lang: Lang }) {
   }
 
   const inp = inputStyle();
+  // InApp inventory table header — regular weight, no uppercase
   const thStyle: React.CSSProperties = {
-    padding: "8px 10px",
+    padding: "11px 12px",
     textAlign: "left",
-    fontSize: 10,
-    fontWeight: 700,
-    letterSpacing: ".07em",
-    textTransform: "uppercase",
-    color: C.mutedDim,
+    fontSize: 13,
+    fontWeight: 500,
+    color: C.muted,
     whiteSpace: "nowrap",
     borderBottom: `1px solid ${C.border}`,
     background: C.surface2,
   };
   const tdStyle: React.CSSProperties = {
-    padding: "9px 10px",
-    fontSize: 12,
-    borderBottom: `1px solid ${C.border}`,
+    padding: "11px 12px",
+    fontSize: 13,
+    borderBottom: `1px solid ${C.borderLight}`,
     verticalAlign: "middle",
   };
 
@@ -429,29 +427,24 @@ export function PriceListTab({ lang }: { lang: Lang }) {
         />
       )}
 
-      {/* Header */}
-      <PageHeader
-        pretitle={lang === "ar" ? "الكتالوج" : "Catalog"}
-        title={t("plTitle", lang)}
-        actions={
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => exportToCsv(filtered)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium"
-              style={{ background: C.surface2, color: C.muted, border: `1px solid ${C.border}` }}
-            >
-              <Download size={12} /> {t("plExportCsv", lang)}
-            </button>
-            <button
-              onClick={() => setModalMode("new")}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold"
-              style={{ background: C.action, color: "#ffffff" }}
-            >
-              <Plus size={12} /> {t("plAddItem", lang)}
-            </button>
-          </div>
-        }
-      />
+      {/* Header — InApp inventory style */}
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h1 style={{ fontSize: 22, fontWeight: 500, color: C.text, margin: 0, lineHeight: 1.25 }}>
+            {t("plTitle", lang)}
+          </h1>
+          <p style={{ fontSize: 13, color: C.muted, margin: "4px 0 0" }}>
+            {isRTL ? "إدارة كتالوج الأسعار والمنتجات" : "Manage your product price list"}
+          </p>
+        </div>
+        <button
+          onClick={() => setModalMode("new")}
+          className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold shrink-0"
+          style={{ background: C.action, color: "#ffffff" }}
+        >
+          <Plus size={14} /> {t("plAddItem", lang)}
+        </button>
+      </div>
 
       {/* Feedback */}
       {feedback && (
@@ -468,28 +461,53 @@ export function PriceListTab({ lang }: { lang: Lang }) {
         </div>
       )}
 
-      {/* Metrics strip */}
-      <div className="grid grid-cols-3 gap-3">
+      {/* Metrics — InApp Reports stat-card style */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         {[
-          { label: t("plTotalItems", lang),  value: items.length },
-          { label: t("plActiveItems", lang), value: items.filter((i) => i.is_active).length },
-          { label: t("plCategories", lang),  value: categories.length },
+          {
+            label: t("plTotalItems", lang),
+            value: items.length,
+            sub:   isRTL ? `موزعة على ${categories.length} فئة` : `across ${categories.length} categories`,
+            color: C.text,
+          },
+          {
+            label: t("plActiveItems", lang),
+            value: items.filter((i) => i.is_active).length,
+            sub:   isRTL ? "منتجات مرئية على الموقع" : "visible on the website",
+            color: C.success,
+          },
+          {
+            label: t("plCategories", lang),
+            value: categories.length,
+            sub:   isRTL ? "تصنيف فريد" : "unique categories",
+            color: C.action,
+          },
         ].map((m) => (
-          <div key={m.label} className="rounded-lg px-4 py-3 flex items-center justify-between"
-            style={{ background: C.surface, border: `1px solid ${C.border}` }}>
-            <span className="text-xs" style={{ color: C.muted }}>{m.label}</span>
-            <span className="text-xl font-black" style={{ color: C.action }}>{m.value}</span>
+          <div
+            key={m.label}
+            style={{
+              background: C.surface,
+              border: `1px solid ${C.border}`,
+              borderRadius: 10,
+              padding: "20px",
+              boxShadow: C.shadow,
+            }}
+          >
+            <p style={{ fontSize: 13, fontWeight: 500, color: C.muted, marginBottom: 14 }}>{m.label}</p>
+            <p style={{ fontSize: 28, fontWeight: 700, color: m.color, lineHeight: 1, marginBottom: 6, fontVariantNumeric: "tabular-nums" }}>{m.value}</p>
+            <p style={{ fontSize: 12, color: C.mutedDim, margin: 0 }}>{m.sub}</p>
           </div>
         ))}
       </div>
 
-      {/* Search + filters */}
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative flex-1 min-w-[220px]">
+      {/* Search + filters — InApp inventory toolbar style */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {/* Search — left, fixed max-width like InApp */}
+        <div className="relative" style={{ maxWidth: 260, flex: "0 0 auto", width: "100%" }}>
           <Search size={13} className="absolute top-1/2 -translate-y-1/2 pointer-events-none"
             style={{ color: C.mutedDim, [isRTL ? "right" : "left"]: 10 }} />
           <input
-            style={{ ...inp, paddingLeft: isRTL ? 10 : 30, paddingRight: isRTL ? 30 : 10 }}
+            style={{ ...inp, paddingLeft: isRTL ? 10 : 30, paddingRight: isRTL ? 30 : 10, width: "100%" }}
             placeholder={t("plSearchPlaceholder", lang)}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -502,35 +520,47 @@ export function PriceListTab({ lang }: { lang: Lang }) {
           )}
         </div>
 
-        {/* Status filter */}
-        <div className="flex rounded-lg overflow-hidden" style={{ border: `1px solid ${C.border}` }}>
-          {(["all", "active", "inactive"] as const).map((s) => (
-            <button
-              key={s}
-              onClick={() => setStatusFilter(s)}
-              className="px-3 py-1.5 text-xs font-medium transition-colors"
-              style={{
-                background: statusFilter === s ? C.actionDim : "transparent",
-                color: statusFilter === s ? C.action : C.muted,
-                borderRight: s !== "inactive" ? `1px solid ${C.border}` : "none",
-              }}
-            >
-              {s === "all" ? t("plFilterAll", lang) : s === "active" ? t("plFilterActive", lang) : t("plFilterInactive", lang)}
-            </button>
-          ))}
-        </div>
+        {/* Right cluster: status | category | export */}
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Status filter */}
+          <div className="flex rounded-lg overflow-hidden" style={{ border: `1px solid ${C.border}` }}>
+            {(["all", "active", "inactive"] as const).map((s) => (
+              <button
+                key={s}
+                onClick={() => setStatusFilter(s)}
+                className="px-3 py-1.5 text-xs font-medium transition-colors"
+                style={{
+                  background: statusFilter === s ? C.actionDim : "transparent",
+                  color: statusFilter === s ? C.action : C.muted,
+                  borderRight: s !== "inactive" ? `1px solid ${C.border}` : "none",
+                }}
+              >
+                {s === "all" ? t("plFilterAll", lang) : s === "active" ? t("plFilterActive", lang) : t("plFilterInactive", lang)}
+              </button>
+            ))}
+          </div>
 
-        {/* Category filter */}
-        {categories.length > 0 && (
-          <select
-            style={{ ...inp, maxWidth: 160 }}
-            value={categoryFilter}
-            onChange={(e) => setCategoryFilter(e.target.value)}
+          {/* Category filter */}
+          {categories.length > 0 && (
+            <select
+              style={{ ...inp, maxWidth: 160 }}
+              value={categoryFilter}
+              onChange={(e) => setCategoryFilter(e.target.value)}
+            >
+              <option value="">{t("plAllCategories", lang)}</option>
+              {categories.map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+          )}
+
+          {/* Export — InApp outlined secondary button */}
+          <button
+            onClick={() => exportToCsv(filtered)}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium"
+            style={{ background: "transparent", color: C.muted, border: `1px solid ${C.border}` }}
           >
-            <option value="">{t("plAllCategories", lang)}</option>
-            {categories.map((c) => <option key={c} value={c}>{c}</option>)}
-          </select>
-        )}
+            <Download size={13} /> {t("plExportCsv", lang)}
+          </button>
+        </div>
       </div>
 
       {/* Table */}
@@ -565,7 +595,9 @@ export function PriceListTab({ lang }: { lang: Lang }) {
                 {filtered.map((item, idx) => (
                   <tr
                     key={item.id}
-                    style={{ background: idx % 2 === 0 ? "transparent" : C.surface2 + "55" }}
+                    style={{ background: C.surface }}
+                    onMouseEnter={(e) => { e.currentTarget.style.background = C.surface2; }}
+                    onMouseLeave={(e) => { e.currentTarget.style.background = C.surface; }}
                   >
                     <td style={{ ...tdStyle, textAlign: "center", color: C.mutedDim }}>{idx + 1}</td>
 
