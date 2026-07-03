@@ -5,7 +5,7 @@ import {
   CheckCircle, AlertCircle, Loader2,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
-import type { ProductRequest, Quotation } from "@/lib/types";
+import type { ProductRequest, Quotation, PriceListItem } from "@/lib/types";
 import { C } from "@/components/admin/theme";
 import type { Lang } from "@/components/admin/theme";
 import { t } from "@/components/admin/i18n";
@@ -23,6 +23,7 @@ interface LineItem {
   quantity: number;
   unit_price: number;
   discount_percent: number;
+  price_list_id?: string;
 }
 
 export interface QuotationFormProps {
@@ -485,6 +486,9 @@ export function QuotationForm({
   const [deliveryTerms, setDeliveryTerms] = useState("");
   const [notes, setNotes] = useState("");
 
+  // Price list
+  const [priceListItems, setPriceListItems] = useState<PriceListItem[]>([]);
+
   // UI state
   const [loadingExisting, setLoadingExisting] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -497,6 +501,16 @@ export function QuotationForm({
     setFeedback({ type, message });
     feedbackTimer.current = setTimeout(() => setFeedback(null), 4000);
   }
+
+  // Fetch active price list items for the picker
+  useEffect(() => {
+    supabase
+      .from("price_list")
+      .select("*")
+      .eq("is_active", true)
+      .order("product_name")
+      .then(({ data }) => { if (data) setPriceListItems(data); });
+  }, []);
 
   // Load existing quotation
   useEffect(() => {
@@ -582,6 +596,19 @@ export function QuotationForm({
 
   function updateItem<K extends keyof LineItem>(key: string, field: K, value: LineItem[K]) {
     setItems((prev) => prev.map((i) => i._key === key ? { ...i, [field]: value } : i));
+  }
+
+  function applyPriceListItem(key: string, plId: string) {
+    const pl = priceListItems.find((p) => p.id === plId);
+    if (!pl) {
+      setItems((prev) => prev.map((i) => i._key === key ? { ...i, price_list_id: undefined } : i));
+      return;
+    }
+    const name = quotLang === "ar" && pl.product_name_ar ? pl.product_name_ar : pl.product_name;
+    const price = pl.b2b_price > 0 ? pl.b2b_price : pl.selling_price;
+    setItems((prev) => prev.map((i) =>
+      i._key === key ? { ...i, price_list_id: plId, product_name: name, unit_price: price } : i
+    ));
   }
 
   // Save
@@ -889,6 +916,21 @@ export function QuotationForm({
                   <tr key={item._key} style={{ borderBottom: `1px solid ${C.border}` }}>
                     <td style={{ padding: "8px 6px", color: C.mutedDim, textAlign: "left" }}>{i + 1}</td>
                     <td style={{ padding: "8px 6px" }}>
+                      {priceListItems.length > 0 && (
+                        <select
+                          style={{ ...inputSm, minWidth: 180, marginBottom: 4, color: item.price_list_id ? C.text : C.mutedDim }}
+                          value={item.price_list_id ?? ""}
+                          onChange={(e) => applyPriceListItem(item._key, e.target.value)}
+                        >
+                          <option value="">{lang === "ar" ? "— اختر من قائمة الأسعار —" : "— Pick from Price List —"}</option>
+                          {priceListItems.map((pl) => (
+                            <option key={pl.id} value={pl.id}>
+                              {quotLang === "ar" && pl.product_name_ar ? pl.product_name_ar : pl.product_name}
+                              {pl.size_or_unit ? ` (${pl.size_or_unit})` : ""}
+                            </option>
+                          ))}
+                        </select>
+                      )}
                       <input
                         style={{ ...inputSm, minWidth: 180 }}
                         value={item.product_name}

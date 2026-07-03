@@ -287,6 +287,63 @@ export type Database = {
         };
         Relationships: [];
       };
+      price_list: {
+        Row: {
+          id: string;
+          product_id: string | null;
+          product_name: string;
+          product_name_ar: string | null;
+          category: string | null;
+          size_or_unit: string | null;
+          cost_price: number;
+          selling_price: number;
+          minimum_price: number;
+          b2b_price: number;
+          margin_amount: number;
+          margin_percent: number;
+          currency: string;
+          is_active: boolean;
+          notes: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          product_id?: string | null;
+          product_name: string;
+          product_name_ar?: string | null;
+          category?: string | null;
+          size_or_unit?: string | null;
+          cost_price?: number;
+          selling_price?: number;
+          minimum_price?: number;
+          b2b_price?: number;
+          margin_amount?: number;
+          margin_percent?: number;
+          currency?: string;
+          is_active?: boolean;
+          notes?: string | null;
+        };
+        Update: {
+          id?: string;
+          product_id?: string | null;
+          product_name?: string;
+          product_name_ar?: string | null;
+          category?: string | null;
+          size_or_unit?: string | null;
+          cost_price?: number;
+          selling_price?: number;
+          minimum_price?: number;
+          b2b_price?: number;
+          margin_amount?: number;
+          margin_percent?: number;
+          currency?: string;
+          is_active?: boolean;
+          notes?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       analytics_events: {
         Row: {
           id: string;
@@ -334,3 +391,4 @@ export type ProductRequest = Database["public"]["Tables"]["product_requests"]["R
 export type AnalyticsEventRow = Database["public"]["Tables"]["analytics_events"]["Row"];
 export type Quotation = Database["public"]["Tables"]["quotations"]["Row"];
 export type QuotationItem = Database["public"]["Tables"]["quotation_items"]["Row"];
+export type PriceListItem = Database["public"]["Tables"]["price_list"]["Row"];
