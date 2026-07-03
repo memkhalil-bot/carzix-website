@@ -270,6 +270,69 @@ export const T = {
   quotationsSummary:   { ar: "عروض الأسعار",              en: "Quotations" },
   financeSummaryLabel: { ar: "الملخص المالي",             en: "Finance" },
   viewRequests:        { ar: "عرض الطلبات",               en: "View Requests" },
+
+  // === Phase 2: Quotation Generator ===
+  // Form header / actions
+  newQuotation:        { ar: "عرض سعر جديد",              en: "New Quotation" },
+  saveDraft:           { ar: "حفظ المسودة",               en: "Save Draft" },
+  printQuotation:      { ar: "معاينة الطباعة / PDF",       en: "Print Preview / PDF" },
+  closePrint:          { ar: "إغلاق المعاينة",             en: "Close Preview" },
+  quotSaved:           { ar: "تم حفظ عرض السعر بنجاح.",   en: "Quotation saved successfully." },
+  quotSaveError:       { ar: "فشل حفظ عرض السعر.",        en: "Failed to save quotation." },
+  quotGenerating:      { ar: "جارٍ إنشاء رقم العرض…",    en: "Generating number…" },
+  backToQuotations:    { ar: "← القائمة",                 en: "← List" },
+  fromReqLabel:        { ar: "من طلب",                    en: "From Request" },
+  noItemsError:        { ar: "أضف بنداً واحداً على الأقل.", en: "Add at least one item." },
+
+  // Customer details section
+  customerDetails:     { ar: "بيانات العميل",              en: "Customer Details" },
+  quotLang:            { ar: "لغة العرض",                 en: "Quotation Language" },
+
+  // Items section
+  quotItems:           { ar: "بنود عرض السعر",             en: "Quotation Items" },
+  addLine:             { ar: "إضافة بند",                  en: "Add Line" },
+  removeLine:          { ar: "حذف",                        en: "Remove" },
+  unitPriceQAR:        { ar: "سعر الوحدة (ريال)",          en: "Unit Price (QAR)" },
+  discPct:             { ar: "خصم %",                      en: "Disc. %" },
+  lineTotLabel:        { ar: "إجمالي البند",               en: "Line Total" },
+  subtotalLabel:       { ar: "المجموع الفرعي",             en: "Subtotal" },
+  discountAmtLabel:    { ar: "إجمالي الخصم",              en: "Total Discount" },
+  totalQAR:            { ar: "الإجمالي (ريال)",            en: "Total (QAR)" },
+
+  // Terms section
+  quotTerms:           { ar: "الشروط والأحكام",            en: "Terms & Conditions" },
+  validityDaysLabel:   { ar: "الصلاحية (يوماً)",           en: "Validity (days)" },
+  paymentTermsLabel:   { ar: "شروط الدفع",                en: "Payment Terms" },
+  deliveryTermsLabel:  { ar: "شروط التسليم",              en: "Delivery Terms" },
+
+  // Email draft section
+  emailDraft:          { ar: "مسودة البريد الإلكتروني",   en: "Email Draft" },
+  emailSubjectLabel:   { ar: "عنوان الرسالة",              en: "Subject" },
+  emailBodyLabel:      { ar: "نص الرسالة",                en: "Body" },
+  copySubject:         { ar: "نسخ العنوان",               en: "Copy Subject" },
+  copyBody:            { ar: "نسخ النص",                  en: "Copy Body" },
+
+  // Quotation status labels (short, for form/list)
+  statusDraft:         { ar: "مسودة",                     en: "Draft" },
+  statusGenerated:     { ar: "مُولَّد",                    en: "Generated" },
+  statusSent:          { ar: "مُرسَل",                     en: "Sent" },
+  statusAccepted:      { ar: "مقبول",                     en: "Accepted" },
+  statusRejected:      { ar: "مرفوض",                     en: "Rejected" },
+  statusExpired:       { ar: "منتهي الصلاحية",            en: "Expired" },
+
+  // Quotations list
+  quotationNo:         { ar: "رقم العرض",                 en: "Quotation #" },
+  openQuotation:       { ar: "فتح",                       en: "Open" },
+  deleteQuotation:     { ar: "حذف",                       en: "Delete" },
+  confirmDelQuot:      { ar: "هل تريد حذف هذا العرض؟ لا يمكن التراجع.", en: "Delete this quotation? This cannot be undone." },
+  quotDeleted:         { ar: "تم حذف عرض السعر.",        en: "Quotation deleted." },
+  quotDeleteError:     { ar: "فشل حذف العرض. حاول مرة أخرى.", en: "Failed to delete quotation. Please try again." },
+  searchQuotPlaceholder: { ar: "بحث برقم العرض، الاسم، أو الشركة…", en: "Search quotation number, customer, or company…" },
+  totalQuotations:     { ar: "إجمالي العروض",             en: "Total Quotations" },
+  allQuotStatuses:     { ar: "جميع الحالات",              en: "All Statuses" },
+  linkedToRequest:     { ar: "مرتبط بطلب",                en: "Linked to request" },
+  viewQuotations:      { ar: "عرض عروض الأسعار",          en: "View Quotations" },
+  changeStatus:        { ar: "تغيير الحالة",              en: "Change Status" },
 } as const;
 
 export function t(key: keyof typeof T, lang: Lang): string {

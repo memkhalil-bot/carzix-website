@@ -51,7 +51,7 @@ const NAV_GROUPS: { titleKey: keyof typeof T; ids: TabId[] }[] = [
   { titleKey: "navAdmin",     ids: ["analytics", "messages", "system"] },
 ];
 
-const PLACEHOLDER_TABS = new Set<TabId>(["quotations", "price_list", "customers", "finance"]);
+const PLACEHOLDER_TABS = new Set<TabId>(["price_list", "customers", "finance"]);
 
 function NavButton({
   id, lang, active, onClick,

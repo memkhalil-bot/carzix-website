@@ -192,7 +192,7 @@ function FollowUpIndicator({ r, lang }: { r: ProductRequest; lang: Lang }) {
   );
 }
 
-export function RequestsTab({ lang }: { lang: Lang }) {
+export function RequestsTab({ lang, onCreateQuotation }: { lang: Lang; onCreateQuotation?: (request: ProductRequest) => void }) {
   const [requests, setRequests] = useState<ProductRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -523,7 +523,7 @@ export function RequestsTab({ lang }: { lang: Lang }) {
                     </button>
                     <button
                       type="button"
-                      onClick={(e) => { e.stopPropagation(); showFeedback("success", t("quotationComingSoon", lang)); }}
+                      onClick={(e) => { e.stopPropagation(); onCreateQuotation ? onCreateQuotation(r) : showFeedback("success", t("quotationComingSoon", lang)); }}
                       className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-semibold"
                       style={{ background: C.goldDim, color: C.goldHi, border: `1px solid ${C.goldBorder}` }}>
                       <FileText size={12} /> {t("createQuotation", lang)}
