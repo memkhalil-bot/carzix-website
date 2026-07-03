@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import type { ReactNode } from "react";
-import { Check, X, ChevronDown, Download, Calendar, AlertCircle, ClipboardList, Copy, Mail, MessageCircle } from "lucide-react";
+import { Check, X, ChevronDown, Download, Calendar, AlertCircle, ClipboardList, Copy, Mail, MessageCircle, FileText } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import type { ProductRequest } from "@/lib/types";
 import { C } from "@/components/admin/theme";
@@ -138,6 +138,19 @@ const FOLLOW_UP_FILTERS: { key: FollowUpFilter; labelKey: "followUpAll" | "follo
   { key: "dueToday",   labelKey: "followUpDueToday" },
   { key: "overdue",    labelKey: "followUpOverdue" },
   { key: "noFollowUp", labelKey: "followUpNone" },
+];
+
+const STATUS_CHIP_CONFIG: Array<{
+  key: StatusFilter;
+  labelKey: "statusAll" | "newBadge" | "contacted" | "quoted" | "won" | "lost";
+  accent: string;
+}> = [
+  { key: "all",       labelKey: "statusAll",   accent: C.action },
+  { key: "new",       labelKey: "newBadge",    accent: C.warning },
+  { key: "contacted", labelKey: "contacted",   accent: C.info },
+  { key: "quoted",    labelKey: "quoted",      accent: C.goldHi },
+  { key: "won",       labelKey: "won",         accent: C.success },
+  { key: "lost",      labelKey: "lost",        accent: C.danger },
 ];
 
 function matchesSearch(r: ProductRequest, query: string): boolean {
@@ -310,34 +323,37 @@ export function RequestsTab({ lang }: { lang: Lang }) {
         </div>
       )}
 
-      <Toolbar className="!mb-3">
-        {FOLLOW_UP_FILTERS.map((f) => {
-          const accent = f.key === "overdue" ? C.danger : f.key === "dueToday" ? C.warning : C.action;
+      {/* Status chips — primary filter */}
+      <Toolbar className="!mb-3 flex-wrap">
+        {STATUS_CHIP_CONFIG.map((s) => {
+          const count = s.key === "all" ? requests.length : statusCounts[s.key as keyof typeof statusCounts];
           return (
-            <ToolbarChip key={f.key} active={followUpFilter === f.key} accent={accent} onClick={() => setFollowUpFilter(f.key)}>
-              {t(f.labelKey, lang)} · {followUpCounts[f.key]}
+            <ToolbarChip key={s.key} active={statusFilter === s.key} accent={s.accent} onClick={() => setStatusFilter(s.key)}>
+              {t(s.labelKey, lang)} · {count}
             </ToolbarChip>
           );
         })}
       </Toolbar>
 
+      {/* Search + secondary filters */}
       <Toolbar>
-        <div className="grid sm:grid-cols-4 gap-3 flex-1 w-full">
-          <div className="sm:col-span-2">
+        <div className="grid sm:grid-cols-12 gap-3 flex-1 w-full">
+          <div className="sm:col-span-5">
             <input style={inp} placeholder={t("searchPlaceholder", lang)} value={search} onChange={(e) => setSearch(e.target.value)} />
           </div>
-          <select style={inp} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}>
-            <option value="all">{t("allStatuses", lang)}</option>
-            <option value="new">{t("newBadge", lang)}</option>
-            <option value="contacted">{t("contacted", lang)}</option>
-            <option value="quoted">{t("quoted", lang)}</option>
-            <option value="won">{t("won", lang)}</option>
-            <option value="lost">{t("lost", lang)}</option>
-          </select>
-          <select style={inp} value={businessTypeFilter} onChange={(e) => setBusinessTypeFilter(e.target.value)}>
-            <option value="all">{t("allBusinessTypes", lang)}</option>
-            {businessTypeOptions.map((bt) => <option key={bt} value={bt}>{bt}</option>)}
-          </select>
+          <div className="sm:col-span-4">
+            <select style={inp} value={followUpFilter} onChange={(e) => setFollowUpFilter(e.target.value as FollowUpFilter)}>
+              {FOLLOW_UP_FILTERS.map((f) => (
+                <option key={f.key} value={f.key}>{t(f.labelKey, lang)}{f.key !== "all" ? ` · ${followUpCounts[f.key]}` : ""}</option>
+              ))}
+            </select>
+          </div>
+          <div className="sm:col-span-3">
+            <select style={inp} value={businessTypeFilter} onChange={(e) => setBusinessTypeFilter(e.target.value)}>
+              <option value="all">{t("allBusinessTypes", lang)}</option>
+              {businessTypeOptions.map((bt) => <option key={bt} value={bt}>{bt}</option>)}
+            </select>
+          </div>
         </div>
         {filtersActive && (
           <button onClick={clearFilters} className="px-3 py-1.5 rounded-lg text-xs font-medium shrink-0"
@@ -504,6 +520,13 @@ export function RequestsTab({ lang }: { lang: Lang }) {
                       className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium"
                       style={{ background: C.actionDim, color: C.actionHi, border: `1px solid ${C.action}55` }}>
                       <ClipboardList size={12} /> {t("salesDetails", lang)}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => { e.stopPropagation(); showFeedback("success", t("quotationComingSoon", lang)); }}
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-semibold"
+                      style={{ background: C.goldDim, color: C.goldHi, border: `1px solid ${C.goldBorder}` }}>
+                      <FileText size={12} /> {t("createQuotation", lang)}
                     </button>
                   </div>
                 </div>

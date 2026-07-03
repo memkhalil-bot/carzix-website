@@ -214,6 +214,11 @@ export const T = {
   totalClients:      { ar: "إجمالي العملاء",           en: "Total Clients" },
   activeClients:     { ar: "عملاء نشطون",              en: "Active Clients" },
   hiddenClients:     { ar: "عملاء مخفيون",             en: "Hidden Clients" },
+
+  // Requests workflow
+  statusAll:           { ar: "الكل",                    en: "All" },
+  createQuotation:     { ar: "إنشاء عرض سعر",           en: "Create Quotation" },
+  quotationComingSoon: { ar: "سيتم إطلاق هذه الميزة قريباً.", en: "Coming soon — this feature will be available shortly." },
 } as const;
 
 export function t(key: keyof typeof T, lang: Lang): string {
