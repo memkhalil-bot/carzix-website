@@ -7,7 +7,7 @@ import type { Quotation } from "@/lib/types";
 import { C } from "@/components/admin/theme";
 import type { Lang } from "@/components/admin/theme";
 import { t } from "@/components/admin/i18n";
-import { SectionHeader } from "@/components/admin/SectionHeader";
+import { PageHeader } from "@/components/admin/SectionHeader";
 import { StatusBadge } from "@/components/admin/StatusBadge";
 import type { BadgeColor } from "@/components/admin/StatusBadge";
 import { LoadingState, EmptyState } from "@/components/admin/AdminTable";
@@ -120,10 +120,9 @@ export function QuotationsTab({ lang, onCreateNew, onOpen }: QuotationsTabProps)
 
   return (
     <div className="space-y-4">
-      <SectionHeader
+      <PageHeader
+        pretitle={lang === "ar" ? "المبيعات" : "Sales"}
         title={t("quotations", lang)}
-        count={filtered.length}
-        icon={<FileText size={15} />}
         actions={
           <button
             onClick={onCreateNew}

@@ -1,12 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { BarChart3, Eye, MousePointerClick, Send, MessageCircle, TrendingUp } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { C } from "@/components/admin/theme";
 import type { Lang } from "@/components/admin/theme";
 import { t } from "@/components/admin/i18n";
-import { MetricCard } from "@/components/admin/MetricCard";
-import { BentoGrid } from "@/components/admin/BentoGrid";
-import { SectionHeader } from "@/components/admin/SectionHeader";
+import { PageHeader, SectionHeader } from "@/components/admin/SectionHeader";
 import { Toolbar, ToolbarChip } from "@/components/admin/Toolbar";
 import { TableWrap, Th, Td, EmptyState, LoadingState, ErrorState } from "@/components/admin/AdminTable";
 
@@ -90,12 +87,13 @@ export function AnalyticsTab({ lang }: { lang: Lang }) {
   const topViewed = useMemo(() => topByProduct(rows, "product_view"), [rows]);
   const topRequested = useMemo(() => topByProduct(rows, "quote_submit"), [rows]);
 
+  const isAr = lang === "ar";
+
   return (
-    <div className="space-y-7">
-      <SectionHeader
+    <div className="space-y-4">
+      <PageHeader
+        pretitle={isAr ? "الإدارة" : "Admin"}
         title={t("analyticsTab", lang)}
-        subtitle={t("analyticsSubtitle", lang)}
-        icon={<BarChart3 size={15} />}
       />
 
       <Toolbar>
@@ -112,19 +110,39 @@ export function AnalyticsTab({ lang }: { lang: Lang }) {
 
       {error && <ErrorState message={t("loadError", lang)} />}
 
+      {!loading && (
+        <div
+          className="grid rounded-lg overflow-hidden"
+          style={{
+            gridTemplateColumns: "repeat(5, minmax(0,1fr))",
+            background: C.surface,
+            border: `1px solid ${C.border}`,
+            boxShadow: C.shadow,
+          }}
+        >
+          {[
+            { label: isAr ? "معدل التحويل" : "Conv. Rate", value: `${conversionRate.toFixed(1)}%`, color: C.success },
+            { label: t("productViewsLabel", lang),           value: productViews,                   color: C.info },
+            { label: t("quoteClicksLabel", lang),            value: quoteClicks,                    color: C.warning },
+            { label: t("quoteSubmitsLabel", lang),           value: quoteSubmits,                   color: C.action },
+            { label: t("whatsappClicksLabel", lang),         value: whatsappClicks,                 color: C.success },
+          ].map((s, i) => (
+            <div
+              key={s.label}
+              className="px-3 py-3 text-center"
+              style={{ borderInlineEnd: i < 4 ? `1px solid ${C.borderLight}` : "none" }}
+            >
+              <p className="text-[18px] font-bold tabular-nums leading-none mb-1" style={{ color: s.color }}>{s.value}</p>
+              <p className="text-[10px] uppercase tracking-[0.4px] font-medium" style={{ color: C.mutedDim }}>{s.label}</p>
+            </div>
+          ))}
+        </div>
+      )}
+
       {loading ? (
         <LoadingState />
       ) : (
         <>
-          <BentoGrid>
-            <MetricCard label={t("conversionRate", lang)} value={`${conversionRate.toFixed(1)}%`} accent={C.success} icon={<TrendingUp size={16} />} size="hero" />
-            <MetricCard label={t("totalEvents", lang)} value={rows.length} accent={C.action} icon={<BarChart3 size={16} />} />
-            <MetricCard label={t("productViewsLabel", lang)} value={productViews} accent={C.info} icon={<Eye size={16} />} />
-            <MetricCard label={t("quoteClicksLabel", lang)} value={quoteClicks} accent={C.warning} icon={<MousePointerClick size={16} />} />
-            <MetricCard label={t("quoteSubmitsLabel", lang)} value={quoteSubmits} accent={C.success} icon={<Send size={16} />} />
-            <MetricCard label={t("whatsappClicksLabel", lang)} value={whatsappClicks} accent={C.success} icon={<MessageCircle size={16} />} />
-          </BentoGrid>
-
           <div className="grid lg:grid-cols-2 gap-5">
             <div>
               <SectionHeader title={t("topViewedProducts", lang)} className="mb-3" />
