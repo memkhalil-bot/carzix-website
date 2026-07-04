@@ -494,6 +494,16 @@ export const T = {
   finInvStatusPartPaid:    { ar: "مدفوعة جزئياً",          en: "Partially Paid" },
   finInvStatusCancelled:   { ar: "ملغية",                  en: "Cancelled" },
 
+  // Inventory linking on Sales Invoices
+  finPickFromInventory:    { ar: "اختر من المخزون",          en: "Pick from inventory" },
+  finClearPicker:          { ar: "إلغاء الاختيار",           en: "Clear" },
+  finStockAvailable:       { ar: "متوفر:",                   en: "Available:" },
+  finStockInsufficient:    { ar: "المخزون غير كافٍ",         en: "Insufficient stock" },
+  finItemsLocked:          { ar: "بنود الفاتورة مقفلة — تم خصم المخزون.", en: "Invoice items are locked — stock has been deducted." },
+  finStockDeducted:        { ar: "تم خصم المخزون",           en: "Stock Deducted" },
+  finStockReturned:        { ar: "تم إعادة المخزون",         en: "Stock Returned" },
+  finStockValidating:      { ar: "جارٍ التحقق من المخزون…", en: "Validating stock…" },
+
   // Profit Summary
   finNetRevenue:           { ar: "الإيرادات المحصلة",       en: "Revenue Collected" },
   finPaidToSuppliers:      { ar: "المدفوع للموردين",        en: "Paid to Suppliers" },
