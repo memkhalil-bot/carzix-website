@@ -24,9 +24,9 @@ interface InventoryItem {
   quantity_in_stock: number;
   minimum_stock: number;
   cost_price: number | null;
-  selling_price: number | null;
   is_active: boolean;
   notes: string | null;
+  sold_qty: number;
 }
 
 interface ImportRow {
@@ -39,7 +39,6 @@ interface ImportRow {
   quantity_in_stock: number;
   minimum_stock: number;
   cost_price: number | null;
-  selling_price: number | null;
   notes: string | null;
   errors: string[];
   action: "insert" | "update" | "skip";
@@ -85,7 +84,6 @@ interface FormData {
   quantity_in_stock: string;
   minimum_stock: string;
   cost_price: string;
-  selling_price: string;
   is_active: boolean;
   notes: string;
 }
@@ -99,7 +97,6 @@ const EMPTY_FORM: FormData = {
   quantity_in_stock: "0",
   minimum_stock: "0",
   cost_price: "",
-  selling_price: "",
   is_active: true,
   notes: "",
 };
@@ -114,7 +111,6 @@ function itemToForm(item: InventoryItem): FormData {
     quantity_in_stock: String(item.quantity_in_stock),
     minimum_stock:     String(item.minimum_stock),
     cost_price:        item.cost_price != null ? String(item.cost_price) : "",
-    selling_price:     item.selling_price != null ? String(item.selling_price) : "",
     is_active:         item.is_active,
     notes:             item.notes ?? "",
   };
@@ -138,11 +134,8 @@ function ItemModal({ lang, mode, initial, saving, onSave, onClose }: ItemModalPr
     setForm((prev) => ({ ...prev, [key]: val }));
   }
 
-  const qty  = parseInt(form.quantity_in_stock) || 0;
-  const min  = parseInt(form.minimum_stock)     || 0;
-  const cost    = parseFloat(form.cost_price)    || 0;
-  const selling = parseFloat(form.selling_price) || 0;
-  const margin  = selling > 0 ? ((selling - cost) / selling * 100).toFixed(1) : null;
+  const qty = parseInt(form.quantity_in_stock) || 0;
+  const min = parseInt(form.minimum_stock)     || 0;
 
   const previewStatus: StockStatus = qty <= 0 ? "out_of_stock" : qty <= min ? "low_stock" : "in_stock";
 
@@ -270,7 +263,7 @@ function ItemModal({ lang, mode, initial, saving, onSave, onClose }: ItemModalPr
             </div>
           </div>
 
-          {/* Prices */}
+          {/* Cost Price */}
           <div className="grid grid-cols-2 gap-4">
             <div>
               <LabelEl>{t("invCostPrice", lang)}</LabelEl>
@@ -284,37 +277,16 @@ function ItemModal({ lang, mode, initial, saving, onSave, onClose }: ItemModalPr
                 placeholder="0.00"
               />
             </div>
-            <div>
-              <LabelEl>{t("invSellingPrice", lang)}</LabelEl>
-              <input
-                style={inp}
-                type="number"
-                min={0}
-                step="any"
-                value={form.selling_price}
-                onChange={(e) => set("selling_price", e.target.value)}
-                placeholder="0.00"
-              />
-            </div>
+            <div />
           </div>
 
           {/* Live preview bar */}
           <div
-            className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 rounded-lg text-sm"
+            className="flex items-center gap-2 px-4 py-3 rounded-lg text-sm"
             style={{ background: C.surface2, border: `1px solid ${C.border}` }}
           >
-            <div className="flex items-center gap-2">
-              <span style={{ color: C.muted }}>{lang === "ar" ? "الحالة:" : "Status:"}</span>
-              <StockBadge status={previewStatus} lang={lang} />
-            </div>
-            {margin !== null && (
-              <div className="flex items-center gap-2">
-                <span style={{ color: C.muted }}>{lang === "ar" ? "هامش الربح:" : "Margin:"}</span>
-                <span className="font-semibold tabular-nums" style={{ color: parseFloat(margin) >= 20 ? C.success : parseFloat(margin) >= 0 ? C.warning : C.danger }}>
-                  {margin}%
-                </span>
-              </div>
-            )}
+            <span style={{ color: C.muted }}>{lang === "ar" ? "الحالة:" : "Status:"}</span>
+            <StockBadge status={previewStatus} lang={lang} />
           </div>
 
           {/* Notes */}
@@ -391,7 +363,6 @@ const TEMPLATE_HEADERS = [
   "Qty in Stock",
   "Minimum Stock",
   "Cost Price",
-  "Selling Price",
   "Notes",
 ];
 
@@ -405,7 +376,6 @@ function downloadTemplate() {
     10,
     5,
     25.00,
-    45.00,
     "Optional notes",
   ];
   const ws = XLSX.utils.aoa_to_sheet([TEMPLATE_HEADERS, exampleRow]);
@@ -438,7 +408,6 @@ function exportToExcel(items: InventoryItem[]) {
     "Qty in Stock":   item.quantity_in_stock,
     "Minimum Stock":  item.minimum_stock,
     "Cost Price":     item.cost_price ?? "",
-    "Selling Price":  item.selling_price ?? "",
     "Notes":          item.notes ?? "",
     // Extra read-only columns not in the template
     "Stock Status":   getStockStatus(item) === "in_stock" ? "In Stock" : getStockStatus(item) === "low_stock" ? "Low Stock" : "Out of Stock",
@@ -479,7 +448,6 @@ function parseImportRow(raw: Record<string, unknown>, idx: number, lang: Lang): 
   const qtyRaw = raw["Qty in Stock"] ?? raw["quantity_in_stock"] ?? 0;
   const minRaw = raw["Minimum Stock"] ?? raw["Min Stock"] ?? raw["minimum_stock"] ?? 0;
   const costRaw = raw["Cost Price"] ?? raw["Cost Price (QAR)"] ?? raw["cost_price"];
-  const sellRaw = raw["Selling Price"] ?? raw["Selling Price (QAR)"] ?? raw["selling_price"];
 
   const quantity_in_stock = Math.max(0, parseInt(String(qtyRaw)) || 0);
   const minimum_stock = Math.max(0, parseInt(String(minRaw)) || 0);
@@ -487,10 +455,6 @@ function parseImportRow(raw: Record<string, unknown>, idx: number, lang: Lang): 
   const cost_price =
     costRaw != null && costRaw !== ""
       ? (() => { const n = Number(costRaw); return isNaN(n) ? null : n; })()
-      : null;
-  const selling_price =
-    sellRaw != null && sellRaw !== ""
-      ? (() => { const n = Number(sellRaw); return isNaN(n) ? null : n; })()
       : null;
 
   const notes = str(raw["Notes"] ?? raw["notes"]) || null;
@@ -501,11 +465,8 @@ function parseImportRow(raw: Record<string, unknown>, idx: number, lang: Lang): 
   if (costRaw != null && costRaw !== "" && cost_price === null) {
     errors.push(lang === "ar" ? `صف ${idx + 1}: سعر التكلفة غير صالح` : `Row ${idx + 1}: Invalid cost price`);
   }
-  if (sellRaw != null && sellRaw !== "" && selling_price === null) {
-    errors.push(lang === "ar" ? `صف ${idx + 1}: سعر البيع غير صالح` : `Row ${idx + 1}: Invalid selling price`);
-  }
 
-  return { idx, product_name, product_name_ar, sku, category, unit, quantity_in_stock, minimum_stock, cost_price, selling_price, notes, errors };
+  return { idx, product_name, product_name_ar, sku, category, unit, quantity_in_stock, minimum_stock, cost_price, notes, errors };
 }
 
 function makeImportPayload(r: ImportRow) {
@@ -518,7 +479,6 @@ function makeImportPayload(r: ImportRow) {
     quantity_in_stock: r.quantity_in_stock,
     minimum_stock:     r.minimum_stock,
     cost_price:        r.cost_price,
-    selling_price:     r.selling_price,
     notes:             r.notes,
     is_active:         true,
   };
@@ -635,7 +595,6 @@ function ImportPreviewModal({ rows, confirming, lang, onConfirm, onClose }: Impo
                   <th style={thS}>{lang === "ar" ? "الوحدة" : "Unit"}</th>
                   <th style={{ ...thS, textAlign: "right" }}>{lang === "ar" ? "الكمية" : "Qty"}</th>
                   <th style={{ ...thS, textAlign: "right" }}>{lang === "ar" ? "سعر التكلفة" : "Cost"}</th>
-                  <th style={{ ...thS, textAlign: "right" }}>{lang === "ar" ? "سعر البيع" : "Sell"}</th>
                 </tr>
               </thead>
               <tbody>
@@ -693,14 +652,11 @@ function ImportPreviewModal({ rows, confirming, lang, onConfirm, onClose }: Impo
                         <td style={{ ...tdS, textAlign: "right", color: C.mutedDim, fontVariantNumeric: "tabular-nums" }}>
                           {row.cost_price != null ? row.cost_price.toFixed(2) : <span style={{ color: C.borderHi }}>—</span>}
                         </td>
-                        <td style={{ ...tdS, textAlign: "right", color: C.text, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>
-                          {row.selling_price != null ? row.selling_price.toFixed(2) : <span style={{ color: C.borderHi }}>—</span>}
-                        </td>
                       </tr>
                       {hasError && (
                         <tr key={`err-${row.idx}`} style={{ background: "rgba(214,57,57,0.04)" }}>
                           <td />
-                          <td colSpan={8} style={{ ...tdS, paddingTop: 0, paddingBottom: 8 }}>
+                          <td colSpan={7} style={{ ...tdS, paddingTop: 0, paddingBottom: 8 }}>
                             {row.errors.map((e, ei) => (
                               <div key={ei} className="flex items-start gap-1.5 text-[11px]" style={{ color: C.danger }}>
                                 <AlertTriangle size={10} className="mt-0.5 shrink-0" />
@@ -786,15 +742,39 @@ export function InventoryTab({ lang }: { lang: Lang }) {
 
   const fetchItems = useCallback(async () => {
     setLoading(true);
-    const { data, error } = await supabase
-      .from("inventory")
-      .select("*")
-      .order("category", { ascending: true })
-      .order("product_name", { ascending: true });
+
+    const [{ data: invData, error }, { data: soldData }] = await Promise.all([
+      supabase
+        .from("inventory")
+        .select("*")
+        .order("category", { ascending: true })
+        .order("product_name", { ascending: true }),
+      supabase
+        .from("sales_invoice_items")
+        .select("inventory_id, quantity, sales_invoices!inner(status)")
+        .not("inventory_id", "is", null),
+    ]);
+
     if (error) {
       console.error("[InventoryTab] SELECT failed:", error);
     }
-    setItems((data ?? []) as InventoryItem[]);
+
+    // Aggregate sold quantities for issued/paid/partially_paid invoices only
+    const soldMap: Record<string, number> = {};
+    for (const row of soldData ?? []) {
+      const status = (row.sales_invoices as unknown as { status: string } | null)?.status;
+      if (status && ["issued", "paid", "partially_paid"].includes(status)) {
+        const id = row.inventory_id as string;
+        soldMap[id] = (soldMap[id] ?? 0) + (row.quantity as number);
+      }
+    }
+
+    const items = (invData ?? []).map((i) => ({
+      ...i,
+      sold_qty: soldMap[i.id] ?? 0,
+    })) as InventoryItem[];
+
+    setItems(items);
     setLoading(false);
   }, []);
 
@@ -836,7 +816,6 @@ export function InventoryTab({ lang }: { lang: Lang }) {
       quantity_in_stock: parseInt(form.quantity_in_stock) || 0,
       minimum_stock:     parseInt(form.minimum_stock) || 0,
       cost_price:        form.cost_price !== "" ? parseFloat(form.cost_price) : null,
-      selling_price:     form.selling_price !== "" ? parseFloat(form.selling_price) : null,
       is_active:         form.is_active,
       notes:             form.notes.trim() || null,
     };
@@ -1211,9 +1190,9 @@ export function InventoryTab({ lang }: { lang: Lang }) {
                   <th style={thStyle}>{t("category", lang)}</th>
                   <th style={thStyle}>{t("invUnit", lang)}</th>
                   <th style={{ ...thStyle, textAlign: "right" }}>{t("invQtyInStock", lang)}</th>
+                  <th style={{ ...thStyle, textAlign: "right" }}>{t("invSoldQty", lang)}</th>
                   <th style={{ ...thStyle, textAlign: "right" }}>{t("invMinStock", lang)}</th>
                   <th style={{ ...thStyle, textAlign: "right" }}>{t("invCostPrice", lang)}</th>
-                  <th style={{ ...thStyle, textAlign: "right" }}>{t("invSellingPrice", lang)}</th>
                   <th style={{ ...thStyle, textAlign: "center" }}>{t("status", lang)}</th>
                   <th style={{ ...thStyle, textAlign: "center", width: 80 }}>{t("actions", lang)}</th>
                 </tr>
@@ -1263,16 +1242,16 @@ export function InventoryTab({ lang }: { lang: Lang }) {
                         {item.quantity_in_stock}
                       </td>
 
+                      <td style={{ ...tdStyle, textAlign: "right", color: C.muted, fontVariantNumeric: "tabular-nums" }}>
+                        {item.sold_qty > 0 ? item.sold_qty : <span style={{ color: C.borderHi }}>—</span>}
+                      </td>
+
                       <td style={{ ...tdStyle, textAlign: "right", color: C.mutedDim, fontVariantNumeric: "tabular-nums" }}>
                         {item.minimum_stock}
                       </td>
 
                       <td style={{ ...tdStyle, textAlign: "right", color: C.mutedDim, fontVariantNumeric: "tabular-nums" }}>
                         {item.cost_price != null ? item.cost_price.toFixed(2) : <span style={{ color: C.borderHi }}>—</span>}
-                      </td>
-
-                      <td style={{ ...tdStyle, textAlign: "right", color: C.text, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>
-                        {item.selling_price != null ? item.selling_price.toFixed(2) : <span style={{ color: C.borderHi }}>—</span>}
                       </td>
 
                       <td style={{ ...tdStyle, textAlign: "center" }}>
