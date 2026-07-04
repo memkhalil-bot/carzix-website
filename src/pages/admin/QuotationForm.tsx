@@ -8,7 +8,7 @@ import { supabase } from "@/lib/supabase";
 import type { ProductRequest, Quotation, PriceListItem } from "@/lib/types";
 import { C } from "@/components/admin/theme";
 import type { Lang } from "@/components/admin/theme";
-import { t } from "@/components/admin/i18n";
+import { t, T } from "@/components/admin/i18n";
 import { SectionHeader } from "@/components/admin/SectionHeader";
 import { StatusBadge } from "@/components/admin/StatusBadge";
 import type { BadgeColor } from "@/components/admin/StatusBadge";
@@ -20,6 +20,9 @@ interface LineItem {
   _key: string;
   id?: string;
   product_name: string;
+  product_name_ar?: string;
+  unit?: string;
+  description?: string;
   quantity: number;
   unit_price: number;
   discount_percent: number;
@@ -55,10 +58,15 @@ function fmtQAR(v: number): string {
 
 function statusBadgeColor(status: string): BadgeColor {
   switch (status) {
-    case "accepted":  return "green";
+    case "approved":
+    case "accepted":
+    case "converted": return "green";
     case "sent":
+    case "follow_up":
     case "generated": return "blue";
     case "rejected":  return "red";
+    case "revised":
+    case "cancelled":
     case "expired":   return "yellow";
     default:          return "gray";
   }
@@ -442,17 +450,22 @@ function PrintPortal({
 // ─── QuotationForm ────────────────────────────────────────────────────────────
 
 const STATUSES = [
-  "draft", "generated", "sent", "accepted", "rejected", "expired",
+  "draft", "sent", "follow_up", "revised", "approved", "rejected", "cancelled", "converted",
 ] as const;
 
-const STATUS_LABEL_KEYS = {
+const STATUS_LABEL_KEYS: Record<string, keyof typeof T> = {
   draft:     "statusDraft",
   generated: "statusGenerated",
   sent:      "statusSent",
+  follow_up: "statusFollowUp",
+  revised:   "statusRevised",
+  approved:  "statusApproved",
   accepted:  "statusAccepted",
   rejected:  "statusRejected",
+  cancelled: "statusCancelled",
+  converted: "statusConverted",
   expired:   "statusExpired",
-} as const;
+};
 
 export function QuotationForm({
   lang, fromRequest, quotationId, onClose, onSaved,
@@ -477,7 +490,7 @@ export function QuotationForm({
 
   // Items
   const [items, setItems] = useState<LineItem[]>([
-    { _key: uid(), product_name: "", quantity: 1, unit_price: 0, discount_percent: 0 },
+    { _key: uid(), product_name: "", product_name_ar: "", unit: "", quantity: 1, unit_price: 0, discount_percent: 0 },
   ]);
 
   // Terms
@@ -539,11 +552,14 @@ export function QuotationForm({
       }
       if (qItems && qItems.length > 0) {
         setItems(qItems.map((qi) => ({
-          _key: uid(),
-          id: qi.id,
-          product_name: qi.product_name,
-          quantity: qi.quantity,
-          unit_price: qi.unit_price,
+          _key:           uid(),
+          id:             qi.id,
+          product_name:   qi.product_name,
+          product_name_ar: qi.product_name_ar ?? undefined,
+          description:    qi.description ?? undefined,
+          unit:           qi.unit ?? undefined,
+          quantity:       qi.quantity,
+          unit_price:     qi.unit_price,
           discount_percent: qi.discount_percent,
         })));
       }
@@ -587,7 +603,7 @@ export function QuotationForm({
 
   // Item handlers
   const addItem = useCallback(() => {
-    setItems((prev) => [...prev, { _key: uid(), product_name: "", quantity: 1, unit_price: 0, discount_percent: 0 }]);
+    setItems((prev) => [...prev, { _key: uid(), product_name: "", product_name_ar: "", unit: "", quantity: 1, unit_price: 0, discount_percent: 0 }]);
   }, []);
 
   const removeItem = useCallback((key: string) => {
@@ -607,7 +623,14 @@ export function QuotationForm({
     const name = quotLang === "ar" && pl.product_name_ar ? pl.product_name_ar : pl.product_name;
     const price = pl.b2b_price > 0 ? pl.b2b_price : pl.selling_price;
     setItems((prev) => prev.map((i) =>
-      i._key === key ? { ...i, price_list_id: plId, product_name: name, unit_price: price } : i
+      i._key === key ? {
+        ...i,
+        price_list_id:  plId,
+        product_name:   name,
+        product_name_ar: pl.product_name_ar ?? undefined,
+        unit:            pl.size_or_unit ?? undefined,
+        unit_price:      price,
+      } : i
     ));
   }
 
@@ -684,13 +707,16 @@ export function QuotationForm({
       if (validItems.length > 0) {
         const { error: itemsError } = await supabase.from("quotation_items").insert(
           validItems.map((item) => ({
-            quotation_id: dbId!,
-            product_name: item.product_name,
-            quantity: item.quantity,
-            unit_price: item.unit_price,
+            quotation_id:   dbId!,
+            product_name:   item.product_name,
+            product_name_ar: item.product_name_ar || null,
+            description:    item.description || null,
+            unit:           item.unit || null,
+            quantity:       item.quantity,
+            unit_price:     item.unit_price,
             discount_percent: item.discount_percent,
             discount_amount: lineDiscount(item),
-            line_total: lineTotal(item),
+            line_total:     lineTotal(item),
           }))
         );
         if (itemsError) {
@@ -767,7 +793,7 @@ export function QuotationForm({
               </h2>
               {savedId && (
                 <StatusBadge color={statusBadgeColor(status)}>
-                  {t(STATUS_LABEL_KEYS[status as keyof typeof STATUS_LABEL_KEYS] ?? "statusDraft", lang)}
+                  {t(STATUS_LABEL_KEYS[status] ?? "statusDraft", lang)}
                 </StatusBadge>
               )}
               {fromRequest && (
@@ -788,7 +814,7 @@ export function QuotationForm({
             >
               {STATUSES.map((s) => (
                 <option key={s} value={s}>
-                  {t(STATUS_LABEL_KEYS[s], lang)}
+                  {t(STATUS_LABEL_KEYS[s] ?? "statusDraft", lang)}
                 </option>
               ))}
             </select>
@@ -897,6 +923,9 @@ export function QuotationForm({
                     {t("name", lang)}
                   </th>
                   <th style={{ padding: "8px 6px", textAlign: "center", color: C.mutedDim, fontWeight: 600, width: 72 }}>
+                    {t("quotUnit", lang)}
+                  </th>
+                  <th style={{ padding: "8px 6px", textAlign: "center", color: C.mutedDim, fontWeight: 600, width: 72 }}>
                     {t("qty", lang)}
                   </th>
                   <th style={{ padding: "8px 6px", textAlign: "center", color: C.mutedDim, fontWeight: 600, width: 130 }}>
@@ -936,6 +965,14 @@ export function QuotationForm({
                         value={item.product_name}
                         onChange={(e) => updateItem(item._key, "product_name", e.target.value)}
                         placeholder={lang === "ar" ? "اسم المنتج" : "Product name"}
+                      />
+                    </td>
+                    <td style={{ padding: "8px 6px", textAlign: "center" }}>
+                      <input
+                        style={{ ...inputSm, textAlign: "center", width: 60 }}
+                        value={item.unit ?? ""}
+                        onChange={(e) => updateItem(item._key, "unit", e.target.value)}
+                        placeholder={lang === "ar" ? "قطعة" : "pcs"}
                       />
                     </td>
                     <td style={{ padding: "8px 6px", textAlign: "center" }}>

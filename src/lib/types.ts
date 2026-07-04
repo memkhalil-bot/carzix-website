@@ -256,6 +256,10 @@ export type Database = {
           quotation_id: string;
           product_id: string | null;
           product_name: string;
+          product_name_ar: string | null;
+          description: string | null;
+          unit: string | null;
+          inventory_id: string | null;
           quantity: number;
           unit_price: number;
           discount_percent: number;
@@ -268,6 +272,10 @@ export type Database = {
           quotation_id: string;
           product_id?: string | null;
           product_name: string;
+          product_name_ar?: string | null;
+          description?: string | null;
+          unit?: string | null;
+          inventory_id?: string | null;
           quantity?: number;
           unit_price?: number;
           discount_percent?: number;
@@ -279,6 +287,10 @@ export type Database = {
           quotation_id?: string;
           product_id?: string | null;
           product_name?: string;
+          product_name_ar?: string | null;
+          description?: string | null;
+          unit?: string | null;
+          inventory_id?: string | null;
           quantity?: number;
           unit_price?: number;
           discount_percent?: number;
