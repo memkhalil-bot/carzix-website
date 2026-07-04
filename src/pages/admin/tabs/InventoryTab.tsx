@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import {
   Plus, Pencil, Trash2, Download, Upload, Search, X,
-  CheckCircle, AlertCircle, Loader2, Boxes,
+  CheckCircle, AlertCircle, Loader2, Boxes, FileDown, AlertTriangle,
 } from "lucide-react";
 import * as XLSX from "xlsx";
 import { supabase } from "@/lib/supabase";
@@ -27,6 +27,22 @@ interface InventoryItem {
   selling_price: number | null;
   is_active: boolean;
   notes: string | null;
+}
+
+interface ImportRow {
+  idx: number;
+  product_name: string;
+  product_name_ar: string | null;
+  sku: string | null;
+  category: string | null;
+  unit: string | null;
+  quantity_in_stock: number;
+  minimum_stock: number;
+  cost_price: number | null;
+  selling_price: number | null;
+  notes: string | null;
+  errors: string[];
+  action: "insert" | "update" | "skip";
 }
 
 type StockStatus = "in_stock" | "low_stock" | "out_of_stock";
@@ -365,71 +381,380 @@ function ItemModal({ lang, mode, initial, saving, onSave, onClose }: ItemModalPr
 
 // ─── Excel helpers ─────────────────────────────────────────────────────────────
 
+// Template column headers — must match exactly what parseImportRow reads
+const TEMPLATE_HEADERS = [
+  "Product Name",
+  "Product Name AR",
+  "SKU",
+  "Category",
+  "Unit",
+  "Qty in Stock",
+  "Minimum Stock",
+  "Cost Price",
+  "Selling Price",
+  "Notes",
+];
+
+function downloadTemplate() {
+  const exampleRow = [
+    "CARZIX Pro Cleaner",
+    "منظف برو",
+    "CZ-001",
+    "Car Care",
+    "Liter",
+    10,
+    5,
+    25.00,
+    45.00,
+    "Optional notes",
+  ];
+  const ws = XLSX.utils.aoa_to_sheet([TEMPLATE_HEADERS, exampleRow]);
+
+  // Set column widths
+  ws["!cols"] = TEMPLATE_HEADERS.map((h) =>
+    h.includes("Name") ? { wch: 28 } : { wch: 16 }
+  );
+
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "Inventory Template");
+  const buf = XLSX.write(wb, { bookType: "xlsx", type: "array" });
+  const blob = new Blob([buf], { type: "application/octet-stream" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "carzix-inventory-template.xlsx";
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
 function exportToExcel(items: InventoryItem[]) {
+  // Column names aligned with template so export → edit → re-import round-trips
   const rows = items.map((item) => ({
-    "Product Name (EN)":   item.product_name,
-    "Product Name (AR)":   item.product_name_ar ?? "",
-    "SKU":                 item.sku ?? "",
-    "Category":            item.category ?? "",
-    "Unit":                item.unit ?? "",
-    "Qty in Stock":        item.quantity_in_stock,
-    "Min Stock":           item.minimum_stock,
-    "Cost Price (QAR)":    item.cost_price ?? "",
-    "Selling Price (QAR)": item.selling_price ?? "",
-    "Stock Status":        getStockStatus(item),
-    "Active":              item.is_active ? "Yes" : "No",
-    "Notes":               item.notes ?? "",
+    "Product Name":   item.product_name,
+    "Product Name AR": item.product_name_ar ?? "",
+    "SKU":            item.sku ?? "",
+    "Category":       item.category ?? "",
+    "Unit":           item.unit ?? "",
+    "Qty in Stock":   item.quantity_in_stock,
+    "Minimum Stock":  item.minimum_stock,
+    "Cost Price":     item.cost_price ?? "",
+    "Selling Price":  item.selling_price ?? "",
+    "Notes":          item.notes ?? "",
+    // Extra read-only columns not in the template
+    "Stock Status":   getStockStatus(item) === "in_stock" ? "In Stock" : getStockStatus(item) === "low_stock" ? "Low Stock" : "Out of Stock",
+    "Active":         item.is_active ? "Yes" : "No",
   }));
   const ws = XLSX.utils.json_to_sheet(rows);
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, "Inventory");
   const buf = XLSX.write(wb, { bookType: "xlsx", type: "array" });
   const blob = new Blob([buf], { type: "application/octet-stream" });
-  const url  = URL.createObjectURL(blob);
-  const a    = document.createElement("a");
-  a.href     = url;
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
   a.download = `carzix-inventory-${new Date().toISOString().slice(0, 10)}.xlsx`;
   a.click();
   URL.revokeObjectURL(url);
 }
 
-function parseImportFile(
-  file: File,
-  onResult: (
-    items: Omit<InventoryItem, "id" | "created_at" | "updated_at">[] | null,
-    error?: string
-  ) => void
-) {
-  const reader = new FileReader();
-  reader.onerror = () => onResult(null, "read_error");
-  reader.onload  = (e) => {
-    try {
-      const data  = new Uint8Array(e.target!.result as ArrayBuffer);
-      const wb    = XLSX.read(data, { type: "array" });
-      const ws    = wb.Sheets[wb.SheetNames[0]];
-      const rows  = XLSX.utils.sheet_to_json<Record<string, unknown>>(ws);
-      if (!rows.length) { onResult(null, "no_rows"); return; }
-      const items = rows
-        .map((row) => ({
-          product_name:      String(row["Product Name (EN)"] ?? row["product_name"] ?? "").trim(),
-          product_name_ar:   String(row["Product Name (AR)"] ?? row["product_name_ar"] ?? "").trim() || null,
-          sku:               String(row["SKU"] ?? row["sku"] ?? "").trim() || null,
-          category:          String(row["Category"] ?? row["category"] ?? "").trim() || null,
-          unit:              String(row["Unit"] ?? row["unit"] ?? "").trim() || null,
-          quantity_in_stock: Math.max(0, parseInt(String(row["Qty in Stock"] ?? row["quantity_in_stock"] ?? "0")) || 0),
-          minimum_stock:     Math.max(0, parseInt(String(row["Min Stock"]    ?? row["minimum_stock"]    ?? "0")) || 0),
-          cost_price:        row["Cost Price (QAR)"] != null && row["Cost Price (QAR)"] !== "" ? Number(row["Cost Price (QAR)"]) : null,
-          selling_price:     row["Selling Price (QAR)"] != null && row["Selling Price (QAR)"] !== "" ? Number(row["Selling Price (QAR)"]) : null,
-          is_active:         String(row["Active"] ?? "Yes").toLowerCase() !== "no",
-          notes:             String(row["Notes"] ?? row["notes"] ?? "").trim() || null,
-        }))
-        .filter((item) => item.product_name.length > 0);
-      onResult(items.length ? items : null, items.length ? undefined : "no_valid_rows");
-    } catch {
-      onResult(null, "parse_error");
-    }
+function str(v: unknown): string {
+  return String(v ?? "").trim();
+}
+
+function parseImportRow(raw: Record<string, unknown>, idx: number, lang: Lang): Omit<ImportRow, "action"> {
+  const errors: string[] = [];
+
+  // Accept both new template names and old export column names
+  const product_name =
+    str(raw["Product Name"] ?? raw["Product Name (EN)"] ?? raw["product_name"]);
+  const product_name_ar =
+    str(raw["Product Name AR"] ?? raw["Product Name (AR)"] ?? raw["product_name_ar"]) || null;
+  const sku =
+    str(raw["SKU"] ?? raw["sku"]) || null;
+  const category =
+    str(raw["Category"] ?? raw["category"]) || null;
+  const unit =
+    str(raw["Unit"] ?? raw["unit"]) || null;
+
+  const qtyRaw = raw["Qty in Stock"] ?? raw["quantity_in_stock"] ?? 0;
+  const minRaw = raw["Minimum Stock"] ?? raw["Min Stock"] ?? raw["minimum_stock"] ?? 0;
+  const costRaw = raw["Cost Price"] ?? raw["Cost Price (QAR)"] ?? raw["cost_price"];
+  const sellRaw = raw["Selling Price"] ?? raw["Selling Price (QAR)"] ?? raw["selling_price"];
+
+  const quantity_in_stock = Math.max(0, parseInt(String(qtyRaw)) || 0);
+  const minimum_stock = Math.max(0, parseInt(String(minRaw)) || 0);
+
+  const cost_price =
+    costRaw != null && costRaw !== ""
+      ? (() => { const n = Number(costRaw); return isNaN(n) ? null : n; })()
+      : null;
+  const selling_price =
+    sellRaw != null && sellRaw !== ""
+      ? (() => { const n = Number(sellRaw); return isNaN(n) ? null : n; })()
+      : null;
+
+  const notes = str(raw["Notes"] ?? raw["notes"]) || null;
+
+  if (!product_name) {
+    errors.push(lang === "ar" ? `صف ${idx + 1}: اسم المنتج مطلوب` : `Row ${idx + 1}: Product Name is required`);
+  }
+  if (costRaw != null && costRaw !== "" && cost_price === null) {
+    errors.push(lang === "ar" ? `صف ${idx + 1}: سعر التكلفة غير صالح` : `Row ${idx + 1}: Invalid cost price`);
+  }
+  if (sellRaw != null && sellRaw !== "" && selling_price === null) {
+    errors.push(lang === "ar" ? `صف ${idx + 1}: سعر البيع غير صالح` : `Row ${idx + 1}: Invalid selling price`);
+  }
+
+  return { idx, product_name, product_name_ar, sku, category, unit, quantity_in_stock, minimum_stock, cost_price, selling_price, notes, errors };
+}
+
+function makeImportPayload(r: ImportRow) {
+  return {
+    product_name:      r.product_name,
+    product_name_ar:   r.product_name_ar,
+    sku:               r.sku,
+    category:          r.category,
+    unit:              r.unit,
+    quantity_in_stock: r.quantity_in_stock,
+    minimum_stock:     r.minimum_stock,
+    cost_price:        r.cost_price,
+    selling_price:     r.selling_price,
+    notes:             r.notes,
+    is_active:         true,
   };
-  reader.readAsArrayBuffer(file);
+}
+
+// ─── Import Preview Modal ──────────────────────────────────────────────────────
+
+interface ImportPreviewModalProps {
+  rows: ImportRow[];
+  confirming: boolean;
+  lang: Lang;
+  onConfirm: () => void;
+  onClose: () => void;
+}
+
+function ImportPreviewModal({ rows, confirming, lang, onConfirm, onClose }: ImportPreviewModalProps) {
+  const isRTL = lang === "ar";
+  const insertCount = rows.filter((r) => r.action === "insert" && r.errors.length === 0).length;
+  const updateCount = rows.filter((r) => r.action === "update" && r.errors.length === 0).length;
+  const skipCount   = rows.filter((r) => r.errors.length > 0).length;
+  const validCount  = insertCount + updateCount;
+
+  const thS: React.CSSProperties = {
+    padding: "9px 12px",
+    fontSize: 12,
+    fontWeight: 500,
+    color: C.muted,
+    background: C.surface2,
+    borderBottom: `1px solid ${C.border}`,
+    whiteSpace: "nowrap",
+    textAlign: "left",
+  };
+  const tdS: React.CSSProperties = {
+    padding: "8px 12px",
+    fontSize: 12,
+    borderBottom: `1px solid ${C.borderLight}`,
+    verticalAlign: "top",
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      style={{ background: "rgba(0,0,0,0.65)", backdropFilter: "blur(2px)" }}
+      onClick={(e) => { if (e.target === e.currentTarget && !confirming) onClose(); }}
+    >
+      <div
+        className="w-full max-w-4xl rounded-lg flex flex-col"
+        style={{
+          background: C.surface,
+          border: `1px solid ${C.border}`,
+          maxHeight: "90vh",
+          boxShadow: "0 20px 60px rgba(30,38,51,0.16)",
+        }}
+        dir={isRTL ? "rtl" : "ltr"}
+      >
+        {/* Header */}
+        <div
+          className="flex items-center justify-between px-5 py-3.5 shrink-0"
+          style={{ borderBottom: `1px solid ${C.border}`, background: C.surface2 }}
+        >
+          <div className="flex items-center gap-2.5">
+            <span
+              className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
+              style={{ background: C.actionDim, color: C.action }}
+            >
+              <Upload size={14} />
+            </span>
+            <h3 className="text-base font-bold" style={{ color: C.text }}>
+              {lang === "ar" ? "معاينة الاستيراد" : "Import Preview"}
+            </h3>
+          </div>
+          {!confirming && (
+            <button onClick={onClose} style={{ color: C.muted }}>
+              <X size={18} />
+            </button>
+          )}
+        </div>
+
+        {/* Summary strip */}
+        <div
+          className="flex flex-wrap items-center gap-x-6 gap-y-2 px-5 py-3 shrink-0"
+          style={{ borderBottom: `1px solid ${C.border}`, background: "#f9fafb" }}
+        >
+          <div className="flex items-center gap-2 text-sm">
+            <span className="w-2 h-2 rounded-full" style={{ background: C.success }} />
+            <span style={{ color: C.muted }}>{lang === "ar" ? "إضافة جديدة:" : "New:"}</span>
+            <span className="font-semibold tabular-nums" style={{ color: C.success }}>{insertCount}</span>
+          </div>
+          <div className="flex items-center gap-2 text-sm">
+            <span className="w-2 h-2 rounded-full" style={{ background: C.action }} />
+            <span style={{ color: C.muted }}>{lang === "ar" ? "تحديث:" : "Update:"}</span>
+            <span className="font-semibold tabular-nums" style={{ color: C.action }}>{updateCount}</span>
+          </div>
+          {skipCount > 0 && (
+            <div className="flex items-center gap-2 text-sm">
+              <span className="w-2 h-2 rounded-full" style={{ background: C.danger }} />
+              <span style={{ color: C.muted }}>{lang === "ar" ? "أخطاء (تُتجاهل):" : "Errors (skipped):"}</span>
+              <span className="font-semibold tabular-nums" style={{ color: C.danger }}>{skipCount}</span>
+            </div>
+          )}
+        </div>
+
+        {/* Table */}
+        <div style={{ overflowY: "auto", flex: 1 }}>
+          <div style={{ overflowX: "auto" }}>
+            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
+              <thead>
+                <tr>
+                  <th style={{ ...thS, width: 36, textAlign: "center" }}>#</th>
+                  <th style={thS}>{lang === "ar" ? "الإجراء" : "Action"}</th>
+                  <th style={thS}>{lang === "ar" ? "اسم المنتج" : "Product Name"}</th>
+                  <th style={thS}>SKU</th>
+                  <th style={thS}>{lang === "ar" ? "الفئة" : "Category"}</th>
+                  <th style={thS}>{lang === "ar" ? "الوحدة" : "Unit"}</th>
+                  <th style={{ ...thS, textAlign: "right" }}>{lang === "ar" ? "الكمية" : "Qty"}</th>
+                  <th style={{ ...thS, textAlign: "right" }}>{lang === "ar" ? "سعر التكلفة" : "Cost"}</th>
+                  <th style={{ ...thS, textAlign: "right" }}>{lang === "ar" ? "سعر البيع" : "Sell"}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row) => {
+                  const hasError = row.errors.length > 0;
+                  const rowBg = hasError
+                    ? "rgba(214,57,57,0.04)"
+                    : row.action === "update"
+                    ? "rgba(15,76,117,0.03)"
+                    : "transparent";
+
+                  return (
+                    <>
+                      <tr key={`r-${row.idx}`} style={{ background: rowBg }}>
+                        <td style={{ ...tdS, textAlign: "center", color: C.mutedDim }}>{row.idx + 1}</td>
+                        <td style={tdS}>
+                          {hasError ? (
+                            <span
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold"
+                              style={{ background: C.danger + "18", color: C.danger }}
+                            >
+                              <AlertTriangle size={10} />
+                              {lang === "ar" ? "خطأ" : "Error"}
+                            </span>
+                          ) : row.action === "insert" ? (
+                            <span
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold"
+                              style={{ background: C.success + "18", color: C.success }}
+                            >
+                              {lang === "ar" ? "جديد" : "New"}
+                            </span>
+                          ) : (
+                            <span
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold"
+                              style={{ background: C.action + "18", color: C.action }}
+                            >
+                              {lang === "ar" ? "تحديث" : "Update"}
+                            </span>
+                          )}
+                        </td>
+                        <td style={{ ...tdS, fontWeight: 500, color: hasError ? C.danger : C.text }}>
+                          <div>{row.product_name || <span style={{ color: C.mutedDim }}>—</span>}</div>
+                          {row.product_name_ar && (
+                            <div className="text-[11px] mt-0.5" style={{ color: C.mutedDim, direction: "rtl" }}>
+                              {row.product_name_ar}
+                            </div>
+                          )}
+                        </td>
+                        <td style={{ ...tdS, color: C.muted, fontFamily: "monospace" }}>
+                          {row.sku ?? <span style={{ color: C.borderHi }}>—</span>}
+                        </td>
+                        <td style={{ ...tdS, color: C.muted }}>{row.category ?? <span style={{ color: C.borderHi }}>—</span>}</td>
+                        <td style={{ ...tdS, color: C.muted }}>{row.unit ?? <span style={{ color: C.borderHi }}>—</span>}</td>
+                        <td style={{ ...tdS, textAlign: "right", color: C.text, fontVariantNumeric: "tabular-nums" }}>{row.quantity_in_stock}</td>
+                        <td style={{ ...tdS, textAlign: "right", color: C.mutedDim, fontVariantNumeric: "tabular-nums" }}>
+                          {row.cost_price != null ? row.cost_price.toFixed(2) : <span style={{ color: C.borderHi }}>—</span>}
+                        </td>
+                        <td style={{ ...tdS, textAlign: "right", color: C.text, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>
+                          {row.selling_price != null ? row.selling_price.toFixed(2) : <span style={{ color: C.borderHi }}>—</span>}
+                        </td>
+                      </tr>
+                      {hasError && (
+                        <tr key={`err-${row.idx}`} style={{ background: "rgba(214,57,57,0.04)" }}>
+                          <td />
+                          <td colSpan={8} style={{ ...tdS, paddingTop: 0, paddingBottom: 8 }}>
+                            {row.errors.map((e, ei) => (
+                              <div key={ei} className="flex items-start gap-1.5 text-[11px]" style={{ color: C.danger }}>
+                                <AlertTriangle size={10} className="mt-0.5 shrink-0" />
+                                <span>{e}</span>
+                              </div>
+                            ))}
+                          </td>
+                        </tr>
+                      )}
+                    </>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* Footer */}
+        <div
+          className="flex items-center justify-between gap-3 px-5 py-4 shrink-0 flex-wrap"
+          style={{ borderTop: `1px solid ${C.border}` }}
+        >
+          <p className="text-sm" style={{ color: C.muted }}>
+            {validCount === 0
+              ? (lang === "ar" ? "لا توجد صفوف صالحة للاستيراد." : "No valid rows to import.")
+              : lang === "ar"
+              ? `سيتم استيراد ${validCount} صف${skipCount > 0 ? ` (${skipCount} صف بأخطاء سيُتجاهل)` : ""}.`
+              : `${validCount} row${validCount !== 1 ? "s" : ""} will be imported${skipCount > 0 ? ` (${skipCount} with errors will be skipped)` : ""}.`}
+          </p>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={onClose}
+              disabled={confirming}
+              className="px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-50"
+              style={{ background: C.surface2, color: C.muted, border: `1px solid ${C.border}` }}
+            >
+              {t("cancel", lang)}
+            </button>
+            <button
+              onClick={onConfirm}
+              disabled={confirming || validCount === 0}
+              className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold disabled:opacity-50"
+              style={{ background: C.action, color: "#ffffff" }}
+            >
+              {confirming ? <Loader2 size={13} className="animate-spin" /> : <CheckCircle size={13} />}
+              {lang === "ar"
+                ? `تأكيد الاستيراد (${validCount})`
+                : `Confirm Import (${validCount})`}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 // ─── Main Tab ─────────────────────────────────────────────────────────────────
@@ -446,6 +771,8 @@ export function InventoryTab({ lang }: { lang: Lang }) {
   const [importing, setImporting]       = useState(false);
   const [confirmId, setConfirmId]       = useState<string | null>(null);
   const [feedback, setFeedback]         = useState<{ type: "success" | "error"; msg: string } | null>(null);
+  const [importPreview, setImportPreview] = useState<{ rows: ImportRow[] } | null>(null);
+  const [confirmingImport, setConfirmingImport] = useState(false);
   const feedbackTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const fileInputRef  = useRef<HTMLInputElement>(null);
 
@@ -454,7 +781,7 @@ export function InventoryTab({ lang }: { lang: Lang }) {
   function showFeedback(type: "success" | "error", msg: string) {
     if (feedbackTimer.current) clearTimeout(feedbackTimer.current);
     setFeedback({ type, msg });
-    feedbackTimer.current = setTimeout(() => setFeedback(null), 5000);
+    feedbackTimer.current = setTimeout(() => setFeedback(null), 6000);
   }
 
   const fetchItems = useCallback(async () => {
@@ -545,29 +872,99 @@ export function InventoryTab({ lang }: { lang: Lang }) {
     }
   }
 
-  // Excel import
+  // Excel import — step 1: parse file and show preview
   async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
     e.target.value = "";
     setImporting(true);
-    parseImportFile(file, async (parsed, error) => {
-      if (!parsed || error) {
+
+    try {
+      const buf  = await file.arrayBuffer();
+      const wb   = XLSX.read(buf, { type: "array" });
+      const ws   = wb.Sheets[wb.SheetNames[0]];
+      const rawRows = XLSX.utils.sheet_to_json<Record<string, unknown>>(ws);
+
+      if (!rawRows.length) {
+        showFeedback("error", t("invImportNoRows", lang));
         setImporting(false);
-        const msgKey = error === "no_rows" ? "invImportNoRows" : "invImportError";
-        showFeedback("error", t(msgKey, lang));
         return;
       }
-      const { error: dbErr } = await supabase.from("inventory").insert(parsed);
+
+      // Parse each row
+      const parsed = rawRows.map((row, idx) => parseImportRow(row, idx, lang));
+
+      // Collect non-null SKUs to check for existing records
+      const skusToCheck = parsed
+        .filter((r) => r.sku != null && r.errors.length === 0)
+        .map((r) => r.sku as string);
+
+      let existingSkus = new Set<string>();
+      if (skusToCheck.length > 0) {
+        const { data: existing } = await supabase
+          .from("inventory")
+          .select("sku")
+          .in("sku", skusToCheck);
+        existingSkus = new Set((existing ?? []).map((e) => e.sku as string));
+      }
+
+      // Assign action per row
+      const rows: ImportRow[] = parsed.map((r) => {
+        if (r.errors.length > 0) {
+          return { ...r, action: "skip" as const };
+        }
+        if (r.sku && existingSkus.has(r.sku)) {
+          return { ...r, action: "update" as const };
+        }
+        return { ...r, action: "insert" as const };
+      });
+
+      setImportPreview({ rows });
+    } catch (err) {
+      console.error("[InventoryTab] Import parse error:", err);
+      showFeedback("error", t("invImportError", lang));
+    } finally {
       setImporting(false);
+    }
+  }
+
+  // Excel import — step 2: confirm and write to Supabase
+  async function handleConfirmImport() {
+    if (!importPreview) return;
+    setConfirmingImport(true);
+
+    const validRows = importPreview.rows.filter((r) => r.errors.length === 0);
+    const insertRows = validRows.filter((r) => r.action === "insert");
+    const updateRows = validRows.filter((r) => r.action === "update");
+
+    try {
+      // Upsert all valid rows — onConflict: "sku" handles insert vs update automatically.
+      // NULL SKUs always INSERT because NULL ≠ NULL in SQL UNIQUE constraints.
+      const payload = validRows.map(makeImportPayload);
+      const { error: dbErr } = await supabase
+        .from("inventory")
+        .upsert(payload, { onConflict: "sku" });
+
       if (dbErr) {
         showFeedback("error", `${t("invImportError", lang)} (${dbErr.message})`);
       } else {
-        const msg = t("invImportSuccess", lang).replace("{n}", String(parsed.length));
+        const skipped = importPreview.rows.filter((r) => r.errors.length > 0).length;
+        let msg = lang === "ar"
+          ? `تم الاستيراد: ${insertRows.length} جديد، ${updateRows.length} تحديث`
+          : `Imported: ${insertRows.length} created, ${updateRows.length} updated`;
+        if (skipped > 0) {
+          msg += lang === "ar" ? `، ${skipped} صف بأخطاء تُجوهل` : `, ${skipped} skipped (errors)`;
+        }
         showFeedback("success", msg);
         fetchItems();
       }
-    });
+    } catch (err) {
+      console.error("[InventoryTab] Import upsert error:", err);
+      showFeedback("error", t("invImportError", lang));
+    } finally {
+      setConfirmingImport(false);
+      setImportPreview(null);
+    }
   }
 
   const inp = inputStyle();
@@ -614,7 +1011,7 @@ export function InventoryTab({ lang }: { lang: Lang }) {
         onChange={handleFileChange}
       />
 
-      {/* Modal */}
+      {/* Item modal */}
       {modalMode && (
         <ItemModal
           lang={lang}
@@ -623,6 +1020,17 @@ export function InventoryTab({ lang }: { lang: Lang }) {
           saving={saving}
           onSave={handleSave}
           onClose={() => { setModalMode(null); setEditItem(null); }}
+        />
+      )}
+
+      {/* Import preview modal */}
+      {importPreview && (
+        <ImportPreviewModal
+          rows={importPreview.rows}
+          confirming={confirmingImport}
+          lang={lang}
+          onConfirm={handleConfirmImport}
+          onClose={() => setImportPreview(null)}
         />
       )}
 
@@ -744,6 +1152,17 @@ export function InventoryTab({ lang }: { lang: Lang }) {
               {categories.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
           )}
+
+          {/* Download Template */}
+          <button
+            onClick={downloadTemplate}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium"
+            style={{ background: "transparent", color: C.muted, border: `1px solid ${C.border}` }}
+            title={lang === "ar" ? "تنزيل قالب Excel" : "Download Excel Template"}
+          >
+            <FileDown size={12} />
+            {lang === "ar" ? "قالب Excel" : "Template"}
+          </button>
 
           {/* Import Excel */}
           <button
