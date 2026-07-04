@@ -82,6 +82,8 @@ interface SalesInvoice {
   payment_terms: string | null;
   delivery_terms: string | null;
   notes: string | null;
+  stock_deducted: boolean;
+  stock_returned: boolean;
 }
 
 interface SalesInvoiceItem {
@@ -103,6 +105,7 @@ interface SalesInvoiceItem {
 
 interface InvoiceLine {
   _k: number;
+  inventory_id: string | null;
   product_name: string;
   product_name_ar: string;
   description: string;
@@ -110,6 +113,17 @@ interface InvoiceLine {
   unit: string;
   unit_price: string;
   discount_percent: string;
+}
+
+interface InvPickerItem {
+  id: string;
+  product_name: string;
+  product_name_ar: string | null;
+  sku: string | null;
+  unit: string | null;
+  selling_price: number | null;
+  quantity_in_stock: number;
+  is_active: boolean;
 }
 
 type FinanceSubTab = "payables" | "expenses" | "invoices" | "summary";
@@ -1312,7 +1326,7 @@ function InvoicePrintModal({
 
 let lineKey = 0;
 function newLine(): InvoiceLine {
-  return { _k: ++lineKey, product_name: "", product_name_ar: "", description: "", quantity: "1", unit: "", unit_price: "", discount_percent: "0" };
+  return { _k: ++lineKey, inventory_id: null, product_name: "", product_name_ar: "", description: "", quantity: "1", unit: "", unit_price: "", discount_percent: "0" };
 }
 
 interface InvoiceFormProps {
@@ -1342,6 +1356,7 @@ function InvoiceFormView({ lang, editInvoice, editItems, onSave, onCancel }: Inv
     editItems.length > 0
       ? editItems.map((item) => ({
           _k: ++lineKey,
+          inventory_id: item.inventory_id ?? null,
           product_name: item.product_name,
           product_name_ar: item.product_name_ar ?? "",
           description: item.description ?? "",
@@ -1352,11 +1367,16 @@ function InvoiceFormView({ lang, editInvoice, editItems, onSave, onCancel }: Inv
         }))
       : [newLine()]
   );
+  const [invItems, setInvItems] = useState<InvPickerItem[]>([]);
+  const [pickerSearch, setPickerSearch] = useState<Record<number, string>>({});
   const [generatingNum, setGeneratingNum] = useState(!editInvoice);
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [fb, setFb] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const inp = inputStyle();
+
+  // Lock line editing once stock has been deducted (rule 4)
+  const itemsLocked = editInvoice?.stock_deducted === true;
 
   useEffect(() => {
     if (!editInvoice) {
@@ -1365,14 +1385,41 @@ function InvoiceFormView({ lang, editInvoice, editItems, onSave, onCancel }: Inv
         setGeneratingNum(false);
       });
     }
+    // Load inventory items for the picker
+    supabase
+      .from("inventory")
+      .select("id, product_name, product_name_ar, sku, unit, selling_price, quantity_in_stock, is_active")
+      .eq("is_active", true)
+      .order("product_name")
+      .then(({ data }) => setInvItems(data ?? []));
   }, [editInvoice]);
 
   function updateLine(k: number, field: keyof InvoiceLine, val: string) {
+    if (itemsLocked) return;
     setLines((prev) => prev.map((l) => l._k === k ? { ...l, [field]: val } : l));
   }
 
   function removeLine(k: number) {
+    if (itemsLocked) return;
     setLines((prev) => prev.filter((l) => l._k !== k));
+  }
+
+  function pickInventoryItem(lineK: number, item: InvPickerItem) {
+    if (itemsLocked) return;
+    setLines((prev) => prev.map((l) => l._k === lineK ? {
+      ...l,
+      inventory_id: item.id,
+      product_name: item.product_name,
+      product_name_ar: item.product_name_ar ?? "",
+      unit: item.unit ?? "",
+      unit_price: item.selling_price != null ? String(item.selling_price) : l.unit_price,
+    } : l));
+    setPickerSearch((prev) => ({ ...prev, [lineK]: "" }));
+  }
+
+  function clearInventoryLink(lineK: number) {
+    if (itemsLocked) return;
+    setLines((prev) => prev.map((l) => l._k === lineK ? { ...l, inventory_id: null } : l));
   }
 
   const subtotal = lines.reduce((s, l) => s + calcLine(l).lineTotal, 0);
@@ -1385,6 +1432,77 @@ function InvoiceFormView({ lang, editInvoice, editItems, onSave, onCancel }: Inv
       setErr(lang === "ar" ? "أضف بنداً واحداً على الأقل." : "Add at least one item."); return;
     }
     setSaving(true); setErr(null);
+
+    const wasDeducted = editInvoice?.stock_deducted ?? false;
+    const wasReturned = editInvoice?.stock_returned ?? false;
+    const willIssue = status === "issued" || status === "paid";
+    const willCancel = status === "cancelled";
+    const validLines = lines.filter((l) => l.product_name.trim());
+    const linkedLines = validLines.filter((l) => l.inventory_id);
+
+    // ── Rule 2: Issuing for the first time — validate + deduct ──────────────
+    if (willIssue && !wasDeducted && linkedLines.length > 0) {
+      // Fetch current stock for all linked items in one query
+      const linkedIds = [...new Set(linkedLines.map((l) => l.inventory_id as string))];
+      const { data: stockRows } = await supabase
+        .from("inventory")
+        .select("id, product_name, quantity_in_stock")
+        .in("id", linkedIds);
+
+      const stockMap: Record<string, { name: string; qty: number }> = {};
+      (stockRows ?? []).forEach((r) => { stockMap[r.id] = { name: r.product_name, qty: r.quantity_in_stock }; });
+
+      // Aggregate requested qty per inventory_id (in case same item is on multiple lines)
+      const requestedMap: Record<string, number> = {};
+      linkedLines.forEach((l) => {
+        const qty = parseFloat(l.quantity) || 0;
+        requestedMap[l.inventory_id!] = (requestedMap[l.inventory_id!] ?? 0) + qty;
+      });
+
+      for (const [invId, reqQty] of Object.entries(requestedMap)) {
+        const stock = stockMap[invId];
+        if (!stock || stock.qty < reqQty) {
+          const name = stock?.name ?? invId;
+          const avail = stock?.qty ?? 0;
+          setSaving(false);
+          setErr(
+            lang === "ar"
+              ? `المخزون غير كافٍ للمنتج "${name}". متوفر: ${avail}، مطلوب: ${reqQty}`
+              : `${t("finStockInsufficient", lang)}: "${name}". Available: ${avail}, Requested: ${reqQty}`
+          );
+          return;
+        }
+      }
+
+      // All checks passed — perform deductions
+      for (const [invId, reqQty] of Object.entries(requestedMap)) {
+        const current = stockMap[invId]?.qty ?? 0;
+        await supabase
+          .from("inventory")
+          .update({ quantity_in_stock: current - reqQty })
+          .eq("id", invId);
+      }
+    }
+
+    // ── Rule 3: Cancelling — return stock once ──────────────────────────────
+    if (willCancel && wasDeducted && !wasReturned && editInvoice) {
+      // Use the saved items from DB (editItems) to know exactly what was deducted
+      const returnLines = editItems.filter((i) => i.inventory_id);
+      const returnMap: Record<string, number> = {};
+      returnLines.forEach((i) => {
+        returnMap[i.inventory_id!] = (returnMap[i.inventory_id!] ?? 0) + i.quantity;
+      });
+      for (const [invId, retQty] of Object.entries(returnMap)) {
+        const { data: cur } = await supabase.from("inventory").select("quantity_in_stock").eq("id", invId).single();
+        if (cur) {
+          await supabase.from("inventory").update({ quantity_in_stock: cur.quantity_in_stock + retQty }).eq("id", invId);
+        }
+      }
+    }
+
+    // ── Determine updated flags ─────────────────────────────────────────────
+    const newDeducted = wasDeducted || (willIssue && linkedLines.length > 0);
+    const newReturned = wasReturned || (willCancel && wasDeducted && !wasReturned && editItems.some((i) => i.inventory_id));
 
     const headerPayload = {
       invoice_number: invoiceNumber,
@@ -1405,39 +1523,45 @@ function InvoiceFormView({ lang, editInvoice, editItems, onSave, onCancel }: Inv
       payment_terms: paymentTerms.trim() || null,
       delivery_terms: deliveryTerms.trim() || null,
       notes: invNotes.trim() || null,
+      stock_deducted: newDeducted,
+      stock_returned: newReturned,
     };
 
     let invoiceId = editInvoice?.id ?? "";
     if (editInvoice) {
       const { error } = await supabase.from("sales_invoices").update(headerPayload).eq("id", editInvoice.id);
       if (error) { setSaving(false); setErr(t("finInvoiceSaveErr", lang)); return; }
-      // delete old items
-      await supabase.from("sales_invoice_items").delete().eq("invoice_id", editInvoice.id);
+      // Only re-write items if they are not locked (rule 4)
+      if (!itemsLocked) {
+        await supabase.from("sales_invoice_items").delete().eq("invoice_id", editInvoice.id);
+      }
     } else {
       const { data, error } = await supabase.from("sales_invoices").insert(headerPayload).select("id").single();
       if (error || !data) { setSaving(false); setErr(t("finInvoiceSaveErr", lang)); return; }
       invoiceId = data.id;
     }
 
-    const validLines = lines.filter((l) => l.product_name.trim());
-    const itemsPayload = validLines.map((l) => {
-      const { discAmt, lineTotal } = calcLine(l);
-      return {
-        invoice_id: invoiceId,
-        product_name: l.product_name.trim(),
-        product_name_ar: l.product_name_ar.trim() || null,
-        description: l.description.trim() || null,
-        quantity: parseFloat(l.quantity) || 1,
-        unit: l.unit.trim() || null,
-        unit_price: parseFloat(l.unit_price) || 0,
-        discount_percent: parseFloat(l.discount_percent) || 0,
-        discount_amount: discAmt,
-        line_total: lineTotal,
-      };
-    });
-    if (itemsPayload.length > 0) {
-      const { error: itemsErr } = await supabase.from("sales_invoice_items").insert(itemsPayload);
-      if (itemsErr) { setSaving(false); setErr(t("finInvoiceSaveErr", lang)); return; }
+    if (!itemsLocked) {
+      const itemsPayload = validLines.map((l) => {
+        const { discAmt, lineTotal } = calcLine(l);
+        return {
+          invoice_id: invoiceId,
+          inventory_id: l.inventory_id ?? null,
+          product_name: l.product_name.trim(),
+          product_name_ar: l.product_name_ar.trim() || null,
+          description: l.description.trim() || null,
+          quantity: parseFloat(l.quantity) || 1,
+          unit: l.unit.trim() || null,
+          unit_price: parseFloat(l.unit_price) || 0,
+          discount_percent: parseFloat(l.discount_percent) || 0,
+          discount_amount: discAmt,
+          line_total: lineTotal,
+        };
+      });
+      if (itemsPayload.length > 0) {
+        const { error: itemsErr } = await supabase.from("sales_invoice_items").insert(itemsPayload);
+        if (itemsErr) { setSaving(false); setErr(t("finInvoiceSaveErr", lang)); return; }
+      }
     }
 
     setSaving(false);
@@ -1460,6 +1584,16 @@ function InvoiceFormView({ lang, editInvoice, editItems, onSave, onCancel }: Inv
           {editInvoice ? t("finEditInvoice", lang) : t("finNewInvoice", lang)}
           {invoiceNumber && <span className="ml-2 text-sm font-normal" style={{ color: C.mutedDim }}>#{invoiceNumber}</span>}
         </h2>
+        {editInvoice?.stock_deducted && (
+          <span className="px-2 py-0.5 rounded text-[11px] font-semibold" style={{ background: C.success + "18", color: C.success }}>
+            {t("finStockDeducted", lang)}
+          </span>
+        )}
+        {editInvoice?.stock_returned && (
+          <span className="px-2 py-0.5 rounded text-[11px] font-semibold" style={{ background: C.warning + "18", color: C.warning }}>
+            {t("finStockReturned", lang)}
+          </span>
+        )}
       </div>
 
       <Feedback msg={fb} />
@@ -1511,57 +1645,158 @@ function InvoiceFormView({ lang, editInvoice, editItems, onSave, onCancel }: Inv
       <div className="rounded-xl p-5 space-y-3" style={{ background: C.surface, border: `1px solid ${C.border}` }}>
         <div className="flex items-center justify-between">
           <p className="text-xs font-semibold uppercase tracking-wider" style={{ color: C.muted }}>{t("finInvoiceLines", lang)}</p>
-          <button
-            onClick={() => setLines((prev) => [...prev, newLine()])}
-            className="text-xs font-semibold flex items-center gap-1 px-2.5 py-1 rounded"
-            style={{ background: C.actionDim, color: C.action }}
-          >
-            <Plus size={12} />
-            {t("finAddLine", lang)}
-          </button>
+          {!itemsLocked && (
+            <button
+              onClick={() => setLines((prev) => [...prev, newLine()])}
+              className="text-xs font-semibold flex items-center gap-1 px-2.5 py-1 rounded"
+              style={{ background: C.actionDim, color: C.action }}
+            >
+              <Plus size={12} />
+              {t("finAddLine", lang)}
+            </button>
+          )}
         </div>
+
+        {/* Locked banner */}
+        {itemsLocked && (
+          <div
+            className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium"
+            style={{ background: C.warning + "14", border: `1px solid ${C.warning}33`, color: C.warning }}
+          >
+            <span>⚠</span>
+            {t("finItemsLocked", lang)}
+          </div>
+        )}
 
         {lines.map((line) => {
           const { lineTotal } = calcLine(line);
+          const linkedInv = line.inventory_id ? invItems.find((i) => i.id === line.inventory_id) : null;
+          const requestedQty = parseFloat(line.quantity) || 0;
+          const stockWarning = linkedInv != null && requestedQty > linkedInv.quantity_in_stock;
+          const search = pickerSearch[line._k] ?? "";
+          const pickerResults = search.length >= 1
+            ? invItems.filter((i) =>
+                i.product_name.toLowerCase().includes(search.toLowerCase()) ||
+                (i.product_name_ar ?? "").includes(search) ||
+                (i.sku ?? "").toLowerCase().includes(search.toLowerCase())
+              ).slice(0, 8)
+            : [];
+
           return (
-            <div key={line._k} className="rounded-lg p-3 space-y-2" style={{ background: C.surface2, border: `1px solid ${C.borderLight}` }}>
+            <div key={line._k} className="rounded-lg p-3 space-y-2" style={{ background: C.surface2, border: `1px solid ${stockWarning ? C.warning : C.borderLight}` }}>
+
+              {/* Inventory picker row */}
+              {!itemsLocked && (
+                <div className="relative">
+                  <label className="block text-[11px] font-medium mb-1" style={{ color: C.muted }}>
+                    {t("finPickFromInventory", lang)}
+                    {linkedInv && (
+                      <span className="ml-2 font-normal" style={{ color: C.success }}>
+                        {t("finStockAvailable", lang)} {linkedInv.quantity_in_stock} {linkedInv.unit ?? ""}
+                      </span>
+                    )}
+                    {stockWarning && (
+                      <span className="ml-2 font-semibold" style={{ color: C.warning }}>
+                        ⚠ {t("finStockInsufficient", lang)}
+                      </span>
+                    )}
+                  </label>
+                  {line.inventory_id ? (
+                    <div className="flex items-center gap-2">
+                      <div
+                        className="flex-1 px-3 py-1.5 rounded text-xs font-medium flex items-center gap-2"
+                        style={{ background: C.actionDim, border: `1px solid ${C.action}33`, color: C.action }}
+                      >
+                        <span>{linkedInv?.product_name ?? line.product_name}</span>
+                        {linkedInv?.sku && <span style={{ color: C.mutedDim }}>· {linkedInv.sku}</span>}
+                      </div>
+                      <button
+                        onClick={() => clearInventoryLink(line._k)}
+                        className="text-xs px-2 py-1.5 rounded border transition-colors"
+                        style={{ borderColor: C.border, color: C.muted, background: C.surface }}
+                      >
+                        {t("finClearPicker", lang)}
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="relative">
+                      <input
+                        style={inp}
+                        placeholder={lang === "ar" ? "ابحث بالاسم أو SKU…" : "Search name or SKU…"}
+                        value={search}
+                        onChange={(e) => setPickerSearch((prev) => ({ ...prev, [line._k]: e.target.value }))}
+                      />
+                      {pickerResults.length > 0 && (
+                        <div
+                          className="absolute z-10 mt-1 w-full rounded-lg overflow-hidden"
+                          style={{ background: C.surface, border: `1px solid ${C.border}`, boxShadow: C.shadow }}
+                        >
+                          {pickerResults.map((item) => (
+                            <button
+                              key={item.id}
+                              type="button"
+                              className="w-full text-left px-3 py-2 text-xs hover:bg-gray-50 flex items-center justify-between transition-colors"
+                              style={{ borderBottom: `1px solid ${C.borderLight}` }}
+                              onClick={() => pickInventoryItem(line._k, item)}
+                            >
+                              <div>
+                                <span style={{ color: C.text }}>{item.product_name}</span>
+                                {item.sku && <span className="ml-1.5" style={{ color: C.mutedDim }}>({item.sku})</span>}
+                                {item.product_name_ar && <div style={{ color: C.mutedDim }}>{item.product_name_ar}</div>}
+                              </div>
+                              <div className="text-right ml-3 shrink-0">
+                                <div style={{ color: C.action }}>QAR {fmtQAR(item.selling_price ?? 0)}</div>
+                                <div style={{ color: item.quantity_in_stock > 0 ? C.success : C.danger }}>
+                                  {t("finStockAvailable", lang)} {item.quantity_in_stock}
+                                </div>
+                              </div>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Product name fields */}
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <label className="block text-[11px] font-medium mb-1" style={{ color: C.muted }}>{lang === "ar" ? "المنتج (EN)" : "Product (EN)"}</label>
-                  <input style={inp} value={line.product_name} onChange={(e) => updateLine(line._k, "product_name", e.target.value)} />
+                  <input style={{ ...inp, opacity: itemsLocked ? 0.7 : 1 }} disabled={itemsLocked} value={line.product_name} onChange={(e) => updateLine(line._k, "product_name", e.target.value)} />
                 </div>
                 <div>
                   <label className="block text-[11px] font-medium mb-1" style={{ color: C.muted }}>{lang === "ar" ? "المنتج (AR)" : "Product (AR)"}</label>
-                  <input style={{ ...inp, direction: "rtl" }} value={line.product_name_ar} onChange={(e) => updateLine(line._k, "product_name_ar", e.target.value)} />
+                  <input style={{ ...inp, direction: "rtl", opacity: itemsLocked ? 0.7 : 1 }} disabled={itemsLocked} value={line.product_name_ar} onChange={(e) => updateLine(line._k, "product_name_ar", e.target.value)} />
                 </div>
               </div>
               <div>
                 <label className="block text-[11px] font-medium mb-1" style={{ color: C.muted }}>{t("description", lang)}</label>
-                <input style={inp} value={line.description} onChange={(e) => updateLine(line._k, "description", e.target.value)} />
+                <input style={{ ...inp, opacity: itemsLocked ? 0.7 : 1 }} disabled={itemsLocked} value={line.description} onChange={(e) => updateLine(line._k, "description", e.target.value)} />
               </div>
               <div className="grid grid-cols-5 gap-2 items-end">
                 <div>
                   <label className="block text-[11px] font-medium mb-1" style={{ color: C.muted }}>{t("qty", lang)}</label>
-                  <input type="number" min="0" style={inp} value={line.quantity} onChange={(e) => updateLine(line._k, "quantity", e.target.value)} />
+                  <input type="number" min="0" style={{ ...inp, opacity: itemsLocked ? 0.7 : 1, borderColor: stockWarning ? C.warning : undefined }} disabled={itemsLocked} value={line.quantity} onChange={(e) => updateLine(line._k, "quantity", e.target.value)} />
                 </div>
                 <div>
                   <label className="block text-[11px] font-medium mb-1" style={{ color: C.muted }}>{lang === "ar" ? "الوحدة" : "Unit"}</label>
-                  <input style={inp} value={line.unit} onChange={(e) => updateLine(line._k, "unit", e.target.value)} />
+                  <input style={{ ...inp, opacity: itemsLocked ? 0.7 : 1 }} disabled={itemsLocked} value={line.unit} onChange={(e) => updateLine(line._k, "unit", e.target.value)} />
                 </div>
                 <div>
                   <label className="block text-[11px] font-medium mb-1" style={{ color: C.muted }}>{t("unitPriceQAR", lang)}</label>
-                  <input type="number" min="0" step="0.01" style={inp} value={line.unit_price} onChange={(e) => updateLine(line._k, "unit_price", e.target.value)} />
+                  <input type="number" min="0" step="0.01" style={{ ...inp, opacity: itemsLocked ? 0.7 : 1 }} disabled={itemsLocked} value={line.unit_price} onChange={(e) => updateLine(line._k, "unit_price", e.target.value)} />
                 </div>
                 <div>
                   <label className="block text-[11px] font-medium mb-1" style={{ color: C.muted }}>{t("discPct", lang)}</label>
-                  <input type="number" min="0" max="100" step="0.1" style={inp} value={line.discount_percent} onChange={(e) => updateLine(line._k, "discount_percent", e.target.value)} />
+                  <input type="number" min="0" max="100" step="0.1" style={{ ...inp, opacity: itemsLocked ? 0.7 : 1 }} disabled={itemsLocked} value={line.discount_percent} onChange={(e) => updateLine(line._k, "discount_percent", e.target.value)} />
                 </div>
                 <div className="flex items-end justify-between">
                   <div>
                     <label className="block text-[11px] font-medium mb-1" style={{ color: C.muted }}>{t("lineTotLabel", lang)}</label>
                     <div className="text-sm font-semibold tabular-nums h-9 flex items-center" style={{ color: C.text }}>QAR {fmtQAR(lineTotal)}</div>
                   </div>
-                  {lines.length > 1 && (
+                  {lines.length > 1 && !itemsLocked && (
                     <button onClick={() => removeLine(line._k)} className="p-1 rounded hover:bg-red-50 mb-0.5 ml-2">
                       <X size={13} style={{ color: C.danger }} />
                     </button>

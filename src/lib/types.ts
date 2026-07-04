@@ -570,6 +570,8 @@ export type Database = {
           payment_terms: string | null;
           delivery_terms: string | null;
           notes: string | null;
+          stock_deducted: boolean;
+          stock_returned: boolean;
         };
         Insert: {
           id?: string;
@@ -593,6 +595,8 @@ export type Database = {
           delivery_terms?: string | null;
           notes?: string | null;
           updated_at?: string;
+          stock_deducted?: boolean;
+          stock_returned?: boolean;
         };
         Update: {
           id?: string;
@@ -616,6 +620,8 @@ export type Database = {
           delivery_terms?: string | null;
           notes?: string | null;
           updated_at?: string;
+          stock_deducted?: boolean;
+          stock_returned?: boolean;
         };
         Relationships: [];
       };
