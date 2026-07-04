@@ -121,9 +121,9 @@ interface InvPickerItem {
   product_name_ar: string | null;
   sku: string | null;
   unit: string | null;
-  selling_price: number | null;
   quantity_in_stock: number;
   is_active: boolean;
+  price_list: { selling_price: number | null } | null;
 }
 
 type FinanceSubTab = "payables" | "expenses" | "invoices" | "summary";
@@ -1385,13 +1385,31 @@ function InvoiceFormView({ lang, editInvoice, editItems, onSave, onCancel }: Inv
         setGeneratingNum(false);
       });
     }
-    // Load inventory items for the picker
-    supabase
-      .from("inventory")
-      .select("id, product_name, product_name_ar, sku, unit, selling_price, quantity_in_stock, is_active")
-      .eq("is_active", true)
-      .order("product_name")
-      .then(({ data }) => setInvItems(data ?? []));
+    // Load inventory items for the picker — two-step to avoid FK type issues
+    (async () => {
+      const { data: invData } = await supabase
+        .from("inventory")
+        .select("id, product_name, product_name_ar, sku, unit, quantity_in_stock, is_active, price_list_id")
+        .eq("is_active", true)
+        .order("product_name");
+
+      const rows = invData ?? [];
+      const plIds = [...new Set(rows.map((r) => r.price_list_id).filter(Boolean))] as string[];
+
+      let priceMap: Record<string, number | null> = {};
+      if (plIds.length > 0) {
+        const { data: plData } = await supabase
+          .from("price_list")
+          .select("id, selling_price")
+          .in("id", plIds);
+        for (const p of plData ?? []) priceMap[p.id] = p.selling_price;
+      }
+
+      setInvItems(rows.map((r) => ({
+        ...r,
+        price_list: r.price_list_id ? { selling_price: priceMap[r.price_list_id] ?? null } : null,
+      })));
+    })();
   }, [editInvoice]);
 
   function updateLine(k: number, field: keyof InvoiceLine, val: string) {
@@ -1412,7 +1430,7 @@ function InvoiceFormView({ lang, editInvoice, editItems, onSave, onCancel }: Inv
       product_name: item.product_name,
       product_name_ar: item.product_name_ar ?? "",
       unit: item.unit ?? "",
-      unit_price: item.selling_price != null ? String(item.selling_price) : l.unit_price,
+      unit_price: item.price_list?.selling_price != null ? String(item.price_list.selling_price) : "",
     } : l));
     setPickerSearch((prev) => ({ ...prev, [lineK]: "" }));
   }
@@ -1745,7 +1763,9 @@ function InvoiceFormView({ lang, editInvoice, editItems, onSave, onCancel }: Inv
                                 {item.product_name_ar && <div style={{ color: C.mutedDim }}>{item.product_name_ar}</div>}
                               </div>
                               <div className="text-right ml-3 shrink-0">
-                                <div style={{ color: C.action }}>QAR {fmtQAR(item.selling_price ?? 0)}</div>
+                                {item.price_list?.selling_price != null && (
+                                  <div style={{ color: C.action }}>QAR {fmtQAR(item.price_list.selling_price)}</div>
+                                )}
                                 <div style={{ color: item.quantity_in_stock > 0 ? C.success : C.danger }}>
                                   {t("finStockAvailable", lang)} {item.quantity_in_stock}
                                 </div>

@@ -364,7 +364,7 @@ export const T = {
   invQtyInStock:        { ar: "الكمية في المخزون",              en: "Quantity in Stock" },
   invMinStock:          { ar: "الحد الأدنى للمخزون",            en: "Minimum Stock" },
   invCostPrice:         { ar: "سعر التكلفة (QAR)",             en: "Cost Price (QAR)" },
-  invSellingPrice:      { ar: "سعر البيع (QAR)",               en: "Selling Price (QAR)" },
+  invSoldQty:           { ar: "الكمية المباعة",                en: "Sold Qty" },
   invAllCategories:     { ar: "جميع الفئات",                   en: "All Categories" },
   invFilterAll:         { ar: "الكل",                           en: "All" },
   invIsActive:          { ar: "نشط",                            en: "Active" },
