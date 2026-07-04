@@ -414,6 +414,92 @@ export const T = {
   plTotalItems:        { ar: "إجمالي البنود",              en: "Total Items" },
   plActiveItems:       { ar: "بنود نشطة",                  en: "Active Items" },
   plCategories:        { ar: "الفئات",                     en: "Categories" },
+
+  // === Finance module (Phase 2 — Finance Core) ===
+  // Sub-tabs
+  finPayables:             { ar: "مستحقات المصانع",      en: "Factory Payables" },
+  finExpenses:             { ar: "المصروفات",              en: "Expenses" },
+  finInvoices:             { ar: "فواتير المبيعات",       en: "Sales Invoices" },
+  finSummaryTab:           { ar: "ملخص الأرباح",           en: "Profit Summary" },
+
+  // Factory Payables
+  finAddPayable:           { ar: "+ إضافة مستحق",          en: "+ Add Payable" },
+  finNewPayable:           { ar: "مستحق جديد",             en: "New Payable" },
+  finEditPayable:          { ar: "تعديل المستحق",          en: "Edit Payable" },
+  finSavePayable:          { ar: "حفظ المستحق",            en: "Save Payable" },
+  finPayableSaved:         { ar: "تم حفظ المستحق.",        en: "Payable saved." },
+  finPayableSaveErr:       { ar: "فشل الحفظ. حاول مرة أخرى.", en: "Save failed. Please try again." },
+  finPayableDeleted:       { ar: "تم حذف المستحق.",        en: "Payable deleted." },
+  finPayableDeleteErr:     { ar: "فشل الحذف.",             en: "Delete failed." },
+  finSupplierName:         { ar: "اسم المورد / المصنع",    en: "Supplier / Factory" },
+  finInvoiceRef:           { ar: "رقم فاتورة المورد",      en: "Supplier Invoice Ref" },
+  finTotalAmount:          { ar: "المبلغ الإجمالي (QAR)",  en: "Total Amount (QAR)" },
+  finAmountPaid:           { ar: "المدفوع (QAR)",          en: "Amount Paid (QAR)" },
+  finRemaining:            { ar: "المتبقي (QAR)",           en: "Remaining (QAR)" },
+  finDueDate:              { ar: "تاريخ الاستحقاق",        en: "Due Date" },
+  finNoPayables:           { ar: "لا توجد مستحقات بعد.",   en: "No payables yet." },
+  finPayableCategory:      { ar: "الفئة",                  en: "Category" },
+
+  // Payable status badges
+  finStatusUnpaid:         { ar: "غير مدفوع",              en: "Unpaid" },
+  finStatusPartPaid:       { ar: "مدفوع جزئياً",           en: "Partially Paid" },
+  finStatusPaid:           { ar: "مدفوع",                  en: "Paid" },
+  finStatusCancelled:      { ar: "ملغي",                   en: "Cancelled" },
+
+  // Factory payable payments
+  finRecordPayment:        { ar: "تسجيل دفعة",             en: "Record Payment" },
+  finPaymentDate:          { ar: "تاريخ الدفع",            en: "Payment Date" },
+  finPaymentAmount:        { ar: "المبلغ (QAR)",           en: "Amount (QAR)" },
+  finPaymentMethod:        { ar: "طريقة الدفع",            en: "Payment Method" },
+  finPaymentRef:           { ar: "المرجع / رقم الشيك",     en: "Reference / Cheque #" },
+  finPaymentSaved:         { ar: "تم تسجيل الدفعة.",       en: "Payment recorded." },
+  finPaymentSaveErr:       { ar: "فشل تسجيل الدفعة.",     en: "Payment save failed." },
+  finPaymentHistory:       { ar: "سجل المدفوعات",          en: "Payment History" },
+  finNoPayments:           { ar: "لا توجد مدفوعات بعد.",   en: "No payments yet." },
+
+  // Expenses
+  finAddExpense:           { ar: "+ إضافة مصروف",          en: "+ Add Expense" },
+  finNewExpense:           { ar: "مصروف جديد",             en: "New Expense" },
+  finEditExpense:          { ar: "تعديل المصروف",          en: "Edit Expense" },
+  finSaveExpense:          { ar: "حفظ المصروف",            en: "Save Expense" },
+  finExpenseSaved:         { ar: "تم حفظ المصروف.",        en: "Expense saved." },
+  finExpenseSaveErr:       { ar: "فشل الحفظ.",             en: "Save failed." },
+  finExpenseDeleted:       { ar: "تم حذف المصروف.",        en: "Expense deleted." },
+  finExpenseDeleteErr:     { ar: "فشل الحذف.",             en: "Delete failed." },
+  finNoExpenses:           { ar: "لا توجد مصروفات.",       en: "No expenses yet." },
+  finExportExcel:          { ar: "تصدير Excel",            en: "Export Excel" },
+  finAllCategories:        { ar: "جميع الفئات",            en: "All Categories" },
+
+  // Sales Invoices
+  finAddInvoice:           { ar: "+ فاتورة جديدة",          en: "+ New Invoice" },
+  finNewInvoice:           { ar: "فاتورة مبيعات جديدة",    en: "New Sales Invoice" },
+  finEditInvoice:          { ar: "تعديل الفاتورة",          en: "Edit Invoice" },
+  finSaveInvoice:          { ar: "حفظ الفاتورة",            en: "Save Invoice" },
+  finInvoiceNo:            { ar: "رقم الفاتورة",             en: "Invoice #" },
+  finInvoiceSaved:         { ar: "تم حفظ الفاتورة.",        en: "Invoice saved." },
+  finInvoiceSaveErr:       { ar: "فشل الحفظ.",              en: "Save failed." },
+  finInvoiceDeleted:       { ar: "تم حذف الفاتورة.",        en: "Invoice deleted." },
+  finInvoiceDeleteErr:     { ar: "فشل الحذف.",              en: "Delete failed." },
+  finNoInvoices:           { ar: "لا توجد فواتير.",         en: "No invoices yet." },
+  finPrintInvoice:         { ar: "طباعة",                   en: "Print" },
+  finInvoiceDate:          { ar: "تاريخ الفاتورة",          en: "Invoice Date" },
+  finInvoiceLang:          { ar: "لغة الفاتورة",            en: "Invoice Language" },
+  finInvoiceLines:         { ar: "بنود الفاتورة",           en: "Invoice Items" },
+  finAddLine:              { ar: "+ إضافة بند",             en: "+ Add Line" },
+
+  // Invoice status labels
+  finInvStatusDraft:       { ar: "مسودة",                   en: "Draft" },
+  finInvStatusIssued:      { ar: "صادرة",                  en: "Issued" },
+  finInvStatusPaid:        { ar: "مدفوعة",                 en: "Paid" },
+  finInvStatusPartPaid:    { ar: "مدفوعة جزئياً",          en: "Partially Paid" },
+  finInvStatusCancelled:   { ar: "ملغية",                  en: "Cancelled" },
+
+  // Profit Summary
+  finNetRevenue:           { ar: "الإيرادات المحصلة",       en: "Revenue Collected" },
+  finPaidToSuppliers:      { ar: "المدفوع للموردين",        en: "Paid to Suppliers" },
+  finTotalExpensesAll:     { ar: "إجمالي المصروفات",        en: "Total Expenses" },
+  finNetProfit:            { ar: "صافي الربح التقديري",     en: "Est. Net Profit" },
+  finOutstandingPayables:  { ar: "المستحقات المتبقية",      en: "Outstanding Payables" },
 } as const;
 
 export function t(key: keyof typeof T, lang: Lang): string {
