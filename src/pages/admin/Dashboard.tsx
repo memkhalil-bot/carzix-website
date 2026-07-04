@@ -101,6 +101,7 @@ export default function AdminDashboard() {
           lang={lang}
           onCreateNew={() => setQuotationFormState({ mode: "new" })}
           onOpen={(q: Quotation) => setQuotationFormState({ mode: "edit", quotationId: q.id })}
+          onNavigateToFinance={() => setTab("finance")}
         />
       )}
       {tab === "quotations" && quotationFormState !== null && (
