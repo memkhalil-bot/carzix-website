@@ -667,6 +667,9 @@ function InvoicePaymentHistoryModal({
   const [installments, setInstallments] = useState<SalesInvoiceInstallment[]>([]);
   const [loading, setLoading] = useState(true);
   const [adding, setAdding] = useState(false);
+  // One idempotency key per payment intent — generated when the form opens,
+  // reused on retries (network error / DB error), reset only on success or cancel.
+  const [paymentIdemKey, setPaymentIdemKey] = useState(() => crypto.randomUUID());
   const [managingSchedule, setManagingSchedule] = useState(false);
   const [draftRows, setDraftRows] = useState<InstallmentDraft[]>([]);
   const [schedSaving, setSchedSaving] = useState(false);
@@ -753,7 +756,7 @@ function InvoicePaymentHistoryModal({
     const amt = parseFloat(form.amount);
     if (isNaN(amt) || amt <= 0) return;
     setSaving(true);
-    const idemKey = crypto.randomUUID();
+    // paymentIdemKey was generated when the form opened — reuse it on retries.
     const { error } = await supabase.rpc("record_invoice_payment", {
       p_invoice_id:      invoice.id,
       p_amount:          amt,
@@ -762,10 +765,12 @@ function InvoicePaymentHistoryModal({
       p_reference:       form.reference.trim() || undefined,
       p_notes:           form.notes.trim() || undefined,
       p_installment_id:  form.installment_id || undefined,
-      p_idempotency_key: idemKey,
+      p_idempotency_key: paymentIdemKey,
     });
     setSaving(false);
     if (error) { showFb("error", error.message || t("finPaymentSaveErr", lang)); return; }
+    // Success: reset form and generate a fresh key for the next payment intent.
+    setPaymentIdemKey(crypto.randomUUID());
     setForm({ payment_date: todayStr(), amount: "", method: "bank", reference: "", notes: "", installment_id: "" });
     setAdding(false);
     showFb("success", t("finPaymentSaved", lang));
@@ -974,7 +979,7 @@ function InvoicePaymentHistoryModal({
               </Field>
             )}
             <div className="flex justify-end gap-2">
-              <button onClick={() => setAdding(false)} className="px-3 py-1.5 text-xs rounded border" style={{ borderColor: C.border, color: C.muted, background: C.surface }}>
+              <button onClick={() => { setAdding(false); setPaymentIdemKey(crypto.randomUUID()); }} className="px-3 py-1.5 text-xs rounded border" style={{ borderColor: C.border, color: C.muted, background: C.surface }}>
                 {t("cancel", lang)}
               </button>
               <button onClick={handleAddPayment} disabled={saving} className="px-3 py-1.5 text-xs font-semibold rounded flex items-center gap-1 disabled:opacity-60" style={{ background: C.action, color: "#fff" }}>
@@ -985,7 +990,7 @@ function InvoicePaymentHistoryModal({
           </div>
         ) : (
           <div className="mt-4">
-            <button onClick={() => setAdding(true)} className="px-3 py-1.5 text-xs font-semibold rounded flex items-center gap-1.5" style={{ background: C.actionDim, color: C.action, border: `1px solid ${C.action}33` }}>
+            <button onClick={() => { setPaymentIdemKey(crypto.randomUUID()); setAdding(true); }} className="px-3 py-1.5 text-xs font-semibold rounded flex items-center gap-1.5" style={{ background: C.actionDim, color: C.action, border: `1px solid ${C.action}33` }}>
               <Plus size={13} />
               {t("finRecordPayment", lang)}
             </button>
@@ -2033,16 +2038,12 @@ function InvoiceFormView({ lang, editInvoice, editItems, onSave, onCancel }: Inv
           </Field>
           <Field label={lang === "ar" ? "الحالة" : "Status"}>
             {["paid", "partially_paid"].includes(editInvoice?.status ?? "") ? (
-              <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                <span className="inline-flex items-center px-2 py-1 rounded text-xs font-semibold"
-                  style={{ background: INVOICE_STATUS[editInvoice!.status].bg, color: INVOICE_STATUS[editInvoice!.status].color }}>
-                  {INVOICE_STATUS[editInvoice!.status][lang]}
-                </span>
-                <select style={{ ...inp, height: 36 }} value={status} onChange={(e) => setStatus(e.target.value)}>
-                  <option value={editInvoice!.status}>{INVOICE_STATUS[editInvoice!.status][lang]}</option>
-                  <option value="cancelled">{INVOICE_STATUS.cancelled[lang]}</option>
-                </select>
-              </div>
+              // Payment-derived statuses are read-only. No manual transition allowed
+              // until a refund/reversal workflow is implemented (enforced by DB trigger).
+              <span className="inline-flex items-center px-2 py-1 rounded text-xs font-semibold"
+                style={{ background: INVOICE_STATUS[editInvoice!.status].bg, color: INVOICE_STATUS[editInvoice!.status].color }}>
+                {INVOICE_STATUS[editInvoice!.status][lang]}
+              </span>
             ) : (
               <select style={{ ...inp, height: 36 }} value={status} onChange={(e) => setStatus(e.target.value)}>
                 {Object.entries(INVOICE_STATUS)
