@@ -5,7 +5,9 @@
 -- Sections
 --   1. Require idempotency_key on new payments (BEFORE INSERT trigger)
 --   2. Enforce required idempotency_key inside record_invoice_payment()
---   3. Replace guard_invoice_financial_cols():
+--   3. Replace guard_invoice_financial_cols() + extend trigger to INSERT OR UPDATE:
+--        NEW: COALESCE fix for current_setting null-safety
+--        NEW: INSERT guard blocks fabricated amount_paid and payment-derived statuses
 --        a. Block paid/partially_paid from being set outside the RPC
 --        b. Block ALL status transitions away from paid/partially_paid when
 --           payments exist and the RPC is not active — including cancellation
@@ -284,13 +286,16 @@ GRANT  EXECUTE ON FUNCTION public.record_invoice_payment(UUID,NUMERIC,DATE,UUID,
 
 -- ─── 3. Replace guard_invoice_financial_cols() ───────────────────────────────
 -- Changes from the previous version:
---   a. Block setting paid/partially_paid outside the RPC — these are
---      payment-derived statuses that only record_invoice_payment() may set.
+--   NEW: Extend trigger to BEFORE INSERT OR UPDATE.
+--        On INSERT block fabricated amount_paid and payment-derived statuses.
+--   NEW: COALESCE fix — current_setting(…, TRUE) returns NULL when the GUC has
+--        never been set in the session; NULL = 'true' is NULL, not FALSE, so
+--        NOT v_rpc_active was also NULL and every guard silently skipped.
+--        COALESCE(…, 'false') ensures the default is always FALSE.
+--   a. Block setting paid/partially_paid outside the RPC.
 --   b. Block ALL transitions away from paid/partially_paid when payments exist
---      and the RPC is not active.  This includes cancellation: until a
---      refund/reversal workflow is implemented, there is no authorised path to
---      cancel an invoice that has been (partially) paid outside the RPC.
---   c. Keep: block direct amount_paid overwrite outside the RPC.
+--      and the RPC is not active — including cancellation.
+--   c. Block direct amount_paid overwrite outside the RPC (UPDATE only).
 CREATE OR REPLACE FUNCTION public.guard_invoice_financial_cols()
   RETURNS TRIGGER LANGUAGE plpgsql AS
 $$
@@ -298,7 +303,30 @@ DECLARE
   v_rpc_active   BOOLEAN;
   v_has_payments BOOLEAN;
 BEGIN
-  v_rpc_active := current_setting('app.payment_rpc_active', TRUE) = 'true';
+  v_rpc_active := COALESCE(current_setting('app.payment_rpc_active', TRUE), 'false') = 'true';
+
+  -- ── INSERT path ───────────────────────────────────────────────────────────
+  -- The RPC never inserts new invoices; these checks are unconditional.
+  IF TG_OP = 'INSERT' THEN
+    -- Block fabricated amount_paid on new invoices
+    IF NEW.amount_paid IS NOT NULL AND NEW.amount_paid <> 0 THEN
+      RAISE EXCEPTION
+        'amount_paid must be 0 (or omitted) on a new invoice. It is managed by record_invoice_payment().'
+        USING ERRCODE = 'insufficient_privilege';
+    END IF;
+
+    -- Block payment-derived statuses on new invoices
+    IF NEW.status IN ('paid', 'partially_paid') THEN
+      RAISE EXCEPTION
+        'Invoice status "%" cannot be set when creating an invoice. It is derived from recorded payments.',
+        NEW.status
+        USING ERRCODE = 'insufficient_privilege';
+    END IF;
+
+    RETURN NEW;
+  END IF;
+
+  -- ── UPDATE path ───────────────────────────────────────────────────────────
 
   -- (c) Block direct amount_paid overwrite
   IF NEW.amount_paid IS DISTINCT FROM OLD.amount_paid AND NOT v_rpc_active THEN
@@ -341,5 +369,9 @@ BEGIN
 END;
 $$;
 
--- Trigger already exists from migration 20261209000001; this OR REPLACE
--- updates the function body in place — the trigger binding is unchanged.
+-- Extend the trigger to also fire on INSERT so the guard covers both paths.
+-- Idempotent: DROP IF EXISTS then CREATE.
+DROP TRIGGER IF EXISTS trig_guard_invoice_financial_cols ON public.sales_invoices;
+CREATE TRIGGER trig_guard_invoice_financial_cols
+  BEFORE INSERT OR UPDATE ON public.sales_invoices
+  FOR EACH ROW EXECUTE FUNCTION public.guard_invoice_financial_cols();
