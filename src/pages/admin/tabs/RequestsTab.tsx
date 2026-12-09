@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import type { ReactNode, CSSProperties } from "react";
-import { Check, X, ChevronDown, Download, Calendar, AlertCircle, ClipboardList, Copy, Mail, MessageCircle, FileText, Archive, Users2 } from "lucide-react";
+import { Check, X, ChevronDown, Download, Calendar, AlertCircle, ClipboardList, Copy, Mail, MessageCircle, FileText, Trash2, Users2 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import type { ProductRequest } from "@/lib/types";
 import { C } from "@/components/admin/theme";
@@ -203,6 +203,7 @@ export function RequestsTab({ lang, onCreateQuotation }: { lang: Lang; onCreateQ
   const [salesDetailsRequest, setSalesDetailsRequest] = useState<ProductRequest | null>(null);
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
   const feedbackTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [requestQuotationIds, setRequestQuotationIds] = useState<Set<string>>(new Set());
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -221,6 +222,19 @@ export function RequestsTab({ lang, onCreateQuotation }: { lang: Lang; onCreateQ
   }, []);
 
   useEffect(() => { load(); }, [load]);
+
+  useEffect(() => {
+    if (requests.length === 0) { setRequestQuotationIds(new Set()); return; }
+    supabase
+      .from("quotations")
+      .select("request_id")
+      .in("request_id", requests.map((r) => r.id))
+      .then(({ data }) => {
+        setRequestQuotationIds(
+          new Set((data ?? []).filter((q) => q.request_id).map((q) => q.request_id as string))
+        );
+      });
+  }, [requests]);
 
   function showFeedback(type: "success" | "error", message: string) {
     if (feedbackTimer.current) clearTimeout(feedbackTimer.current);
@@ -399,22 +413,25 @@ export function RequestsTab({ lang, onCreateQuotation }: { lang: Lang; onCreateQ
             style={{ background: C.surface, color: C.muted, border: `1px solid ${C.border}` }}>
             {t("reopenReq", lang)}
           </button>
-          <a href={`mailto:${r.email}`}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium"
-            style={{ background: C.surface, color: C.muted, border: `1px solid ${C.border}` }}>
-            {t("replyEmail", lang)}
-          </a>
           <button onClick={() => setSalesDetailsRequest(r)}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium"
             style={{ background: C.actionDim, color: C.actionHi, border: `1px solid ${C.action}55` }}>
             <ClipboardList size={12} /> {t("salesDetails", lang)}
           </button>
-          <button
-            onClick={() => onCreateQuotation ? onCreateQuotation(r) : showFeedback("success", t("quotationComingSoon", lang))}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-semibold"
-            style={{ background: C.goldDim, color: C.goldHi, border: `1px solid ${C.goldBorder}` }}>
-            <FileText size={12} /> {t("createQuotation", lang)}
-          </button>
+          <div className="flex items-center gap-2 flex-wrap">
+            {requestQuotationIds.has(r.id) && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold"
+                style={{ background: C.success + "18", color: C.success, border: `1px solid ${C.success}33` }}>
+                <Check size={10} /> {t("quotationCreatedBadge", lang)}
+              </span>
+            )}
+            <button
+              onClick={() => onCreateQuotation ? onCreateQuotation(r) : showFeedback("success", t("quotationComingSoon", lang))}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-semibold"
+              style={{ background: C.goldDim, color: C.goldHi, border: `1px solid ${C.goldBorder}` }}>
+              <FileText size={12} /> {t("createQuotation", lang)}
+            </button>
+          </div>
           <button
             onClick={() => showFeedback("success", t("convertComingSoon", lang))}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium"
@@ -422,10 +439,23 @@ export function RequestsTab({ lang, onCreateQuotation }: { lang: Lang; onCreateQ
             <Users2 size={12} /> {t("convertToCustomer", lang)}
           </button>
           <button
-            onClick={() => showFeedback("success", t("archiveComingSoon", lang))}
+            onClick={async () => {
+              if (requestQuotationIds.has(r.id)) {
+                showFeedback("error", t("deleteRequestLinked", lang));
+                return;
+              }
+              if (!window.confirm(t("confirmDeleteRequest", lang))) return;
+              const { error } = await supabase.from("product_requests").delete().eq("id", r.id);
+              if (error) {
+                showFeedback("error", t("updateError", lang));
+              } else {
+                setRequests((prev) => prev.filter((x) => x.id !== r.id));
+                setExpanded(null);
+              }
+            }}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium"
-            style={{ background: C.surface, color: C.muted, border: `1px solid ${C.border}` }}>
-            <Archive size={12} /> {t("archiveRequest", lang)}
+            style={{ background: C.danger + "14", color: C.danger, border: `1px solid ${C.danger}33` }}>
+            <Trash2 size={12} /> {t("deleteRequest", lang)}
           </button>
         </div>
       </div>

@@ -526,6 +526,22 @@ export const T = {
   finTotalExpensesAll:     { ar: "إجمالي المصروفات",        en: "Total Expenses" },
   finNetProfit:            { ar: "صافي الربح التقديري",     en: "Est. Net Profit" },
   finOutstandingPayables:  { ar: "المستحقات المتبقية",      en: "Outstanding Payables" },
+
+  // === Sales Workflow Governance ===
+  deleteRequest:              { ar: "حذف الطلب",              en: "Delete Request" },
+  confirmDeleteRequest:       { ar: "هل تريد حذف هذا الطلب؟ لا يمكن التراجع.", en: "Delete this request? This cannot be undone." },
+  quotationCreatedBadge:      { ar: "عرض سعر مُنشأ",          en: "Quotation Created" },
+  deleteRequestLinked:        { ar: "لا يمكن حذف الطلب — مرتبط بعرض سعر.", en: "Cannot delete — request has a linked quotation." },
+  finInvoicePayments:         { ar: "دفعات الفاتورة",          en: "Invoice Payments" },
+  finPaymentNumber:           { ar: "رقم الدفعة",              en: "Payment #" },
+  finCollected:               { ar: "المحصّل",                 en: "Collected" },
+  finOutstanding:             { ar: "المتبقي",                 en: "Outstanding" },
+  finInstallmentPlan:         { ar: "خطة الأقساط",             en: "Installment Plan" },
+  finInstallmentSeq:          { ar: "#",                       en: "#" },
+  finAmountDue:               { ar: "المبلغ المستحق",          en: "Amount Due" },
+  finIsOverdue:               { ar: "متأخر",                   en: "Overdue" },
+  finAddPayment:              { ar: "إضافة دفعة",             en: "Add Payment" },
+  finInvoiceAlreadyConverted: { ar: "هذا العرض محوّل بالفعل إلى فاتورة.", en: "This quotation already has an active invoice." },
 } as const;
 
 export function t(key: keyof typeof T, lang: Lang): string {
