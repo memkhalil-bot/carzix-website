@@ -134,21 +134,48 @@ export function QuotationsTab({ lang, onCreateNew, onOpen, onNavigateToFinance }
 
   async function handleStatusChange(q: Quotation, newStatus: string) {
     setUpdatingId(q.id);
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from("quotations")
       .update({ status: newStatus, updated_at: new Date().toISOString() })
-      .eq("id", q.id);
+      .eq("id", q.id)
+      .select("id")
+      .single();
     setUpdatingId(null);
-    if (error) {
+    if (error || !data) {
       showFeedback("error", lang === "ar" ? "فشل تغيير الحالة." : "Failed to update status.");
     } else {
       setQuotations((prev) => prev.map((x) => x.id === q.id ? { ...x, status: newStatus } : x));
+      // Mandatory activity log (fire-and-forget)
+      supabase.auth.getUser().then(({ data: { user } }) => {
+        supabase.from("activity_log").insert({
+          admin_user_id: user?.id ?? null,
+          admin_email:   user?.email ?? null,
+          action:        "quotation_status_change",
+          entity_type:   "quotation",
+          entity_id:     q.id,
+          description:   `Quotation ${q.quotation_number}: ${q.status} → ${newStatus}`,
+          metadata:      { quotation_number: q.quotation_number, old_status: q.status, new_status: newStatus },
+        });
+      });
     }
   }
 
   async function handleConvertToInvoice(q: Quotation) {
     setConvertingId(q.id);
     try {
+      // Guard: prevent duplicate conversion
+      const { data: existingInv } = await supabase
+        .from("sales_invoices")
+        .select("invoice_number")
+        .eq("quotation_id", q.id)
+        .neq("status", "cancelled")
+        .maybeSingle();
+      if (existingInv) {
+        showFeedback("error", t("finInvoiceAlreadyConverted", lang));
+        setConvertingId(null);
+        return;
+      }
+
       const [{ data: qItems }, invoiceNumber] = await Promise.all([
         supabase
           .from("quotation_items")
@@ -391,7 +418,7 @@ export function QuotationsTab({ lang, onCreateNew, onOpen, onNavigateToFinance }
             const isUpdating  = updatingId === q.id;
             const isConverting = convertingId === q.id;
             const canConvert  = ["approved", "accepted"].includes(q.status);
-            const isFinal     = ["cancelled", "converted"].includes(q.status);
+            const isFinal     = ["cancelled", "converted", "rejected"].includes(q.status);
 
             return (
               <div

@@ -50,12 +50,12 @@ export function productImage(p: DisplayProduct): string | null {
 }
 
 export function productFeatures(p: DisplayProduct, isAr: boolean): string[] {
-  if (isDbProduct(p)) return (isAr ? (p.features_ar || p.features) : p.features) ?? [];
+  if (isDbProduct(p)) return ((isAr ? (p.features_ar || p.features) : p.features) as string[] | null) ?? [];
   return isAr ? p.featuresAr : p.featuresEn;
 }
 
 export function productSizes(p: DisplayProduct): string[] {
-  if (isDbProduct(p)) return p.sizes ?? [];
+  if (isDbProduct(p)) return (p.sizes as string[] | null) ?? [];
   return p.sizes ?? [];
 }
 

@@ -122,7 +122,7 @@ export default function RequestQuoteModal({ product, onClose }: RequestQuoteModa
     const basePayload = {
       customer_name: form.customer_name,
       email: form.email,
-      phone: form.phone || null,
+      phone: form.phone || "",
       product_id: isDbProduct(product) ? product.id : null,
       product_name: form.product_name,
       quantity: parseInt(form.quantity) || 1,

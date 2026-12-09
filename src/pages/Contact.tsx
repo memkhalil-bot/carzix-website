@@ -78,7 +78,7 @@ export default function Contact() {
     const { error: err } = await supabase.from("contact_messages").insert({
       full_name: form.full_name,
       email: form.email,
-      phone: form.phone || null,
+      phone: form.phone || "",
       message: form.message,
     });
 
