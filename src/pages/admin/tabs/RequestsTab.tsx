@@ -324,7 +324,7 @@ export function RequestsTab({ lang, onCreateQuotation }: { lang: Lang; onCreateQ
       <div>
         <div className="grid sm:grid-cols-2 gap-3 mb-3">
           <CopyableField label={t("fullName", lang)} value={r.customer_name} copyLabel={t("copyName", lang)} onCopy={() => handleCopy(r.customer_name)} />
-          <CopyableField label={t("email", lang)} value={r.email} copyLabel={t("copyEmail", lang)} valueColor={C.action} onCopy={() => handleCopy(r.email)}
+          <CopyableField label={t("email", lang)} value={r.email ?? ""} copyLabel={t("copyEmail", lang)} valueColor={C.action} onCopy={() => handleCopy(r.email ?? "")}
             extraActions={
               <a href={`mailto:${r.email}`} onClick={(e) => e.stopPropagation()} title={t("sendEmail", lang)} aria-label={t("sendEmail", lang)}
                 className="inline-flex items-center justify-center w-6 h-6 rounded shrink-0"

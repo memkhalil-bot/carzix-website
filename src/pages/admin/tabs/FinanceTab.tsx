@@ -653,6 +653,8 @@ function PaymentHistoryModal({
 
 // ─── InvoicePaymentHistoryModal ───────────────────────────────────────────────
 
+type InstallmentDraft = { seq: number; due_date: string; amount_due: string };
+
 function InvoicePaymentHistoryModal({
   lang, invoice, onClose, onUpdated,
 }: {
@@ -665,7 +667,13 @@ function InvoicePaymentHistoryModal({
   const [installments, setInstallments] = useState<SalesInvoiceInstallment[]>([]);
   const [loading, setLoading] = useState(true);
   const [adding, setAdding] = useState(false);
-  const [form, setForm] = useState({ payment_date: todayStr(), amount: "", method: "bank", reference: "", notes: "" });
+  const [managingSchedule, setManagingSchedule] = useState(false);
+  const [draftRows, setDraftRows] = useState<InstallmentDraft[]>([]);
+  const [schedSaving, setSchedSaving] = useState(false);
+  const [form, setForm] = useState({
+    payment_date: todayStr(), amount: "", method: "bank",
+    reference: "", notes: "", installment_id: "", idempotency_key: "",
+  });
   const [saving, setSaving] = useState(false);
   const [fb, setFb] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const inp = inputStyle();
@@ -685,24 +693,79 @@ function InvoicePaymentHistoryModal({
 
   function showFb(type: "success" | "error", text: string) {
     setFb({ type, text });
-    setTimeout(() => setFb(null), 3500);
+    setTimeout(() => setFb(null), 4000);
   }
 
+  // ── Installment schedule editor ─────────────────────────────────────────────
+  function openScheduleEditor() {
+    const hasPayments = payments.some((p) => p.installment_id);
+    if (hasPayments) { showFb("error", t("finScheduleHasPayments", lang)); return; }
+    setDraftRows(
+      installments.length > 0
+        ? installments.filter((i) => i.status !== "cancelled").map((i) => ({
+            seq: i.installment_seq, due_date: i.due_date, amount_due: String(i.amount_due),
+          }))
+        : [{ seq: 1, due_date: todayStr(), amount_due: String(invoice.total_amount) }]
+    );
+    setManagingSchedule(true);
+  }
+
+  function addDraftRow() {
+    setDraftRows((rows) => [
+      ...rows,
+      { seq: rows.length + 1, due_date: todayStr(), amount_due: "" },
+    ]);
+  }
+
+  function removeDraftRow(idx: number) {
+    setDraftRows((rows) => rows.filter((_, i) => i !== idx).map((r, i) => ({ ...r, seq: i + 1 })));
+  }
+
+  async function saveSchedule(clear: boolean) {
+    setSchedSaving(true);
+    const payload = clear ? [] : draftRows.map((r) => ({
+      seq: r.seq, due_date: r.due_date, amount_due: parseFloat(r.amount_due) || 0,
+    }));
+    if (!clear) {
+      const total = payload.reduce((s, r) => s + (r.amount_due as number), 0);
+      if (Math.abs(total - invoice.total_amount) > 0.02) {
+        showFb("error", `${t("finScheduleMismatch", lang)}: QAR ${total.toFixed(2)} ≠ QAR ${invoice.total_amount.toFixed(2)}`);
+        setSchedSaving(false);
+        return;
+      }
+    }
+    const { error } = await supabase.rpc("manage_invoice_installments", {
+      p_invoice_id:   invoice.id,
+      p_installments: payload,
+    });
+    setSchedSaving(false);
+    if (error) {
+      showFb("error", error.message || t("finPaymentSaveErr", lang));
+      return;
+    }
+    setManagingSchedule(false);
+    showFb("success", t("finInstallmentSaved", lang));
+    load();
+  }
+
+  // ── Record payment ───────────────────────────────────────────────────────────
   async function handleAddPayment() {
     const amt = parseFloat(form.amount);
     if (isNaN(amt) || amt <= 0) return;
     setSaving(true);
     const { error } = await supabase.rpc("record_invoice_payment", {
-      p_invoice_id:   invoice.id,
-      p_amount:       amt,
-      p_payment_date: form.payment_date,
-      p_method:       form.method,
-      p_reference:    form.reference.trim() || null,
-      p_notes:        form.notes.trim() || null,
+      p_invoice_id:      invoice.id,
+      p_amount:          amt,
+      p_payment_date:    form.payment_date,
+      p_method:          form.method,
+      p_reference:       form.reference.trim() || undefined,
+      p_notes:           form.notes.trim() || undefined,
+      p_installment_id:  form.installment_id || undefined,
+      p_idempotency_key: form.idempotency_key.trim() || undefined,
     });
     setSaving(false);
-    if (error) { showFb("error", t("finPaymentSaveErr", lang)); return; }
-    setForm({ payment_date: todayStr(), amount: "", method: "bank", reference: "", notes: "" });
+    if (error) { showFb("error", error.message || t("finPaymentSaveErr", lang)); return; }
+    setForm({ payment_date: todayStr(), amount: "", method: "bank", reference: "", notes: "", installment_id: "", idempotency_key: "" });
     setAdding(false);
     showFb("success", t("finPaymentSaved", lang));
     load();
@@ -711,6 +774,7 @@ function InvoicePaymentHistoryModal({
 
   const totalPaid = payments.reduce((s, p) => s + p.amount, 0);
   const outstanding = invoice.total_amount - totalPaid;
+  const pendingInstallments = installments.filter((i) => i.status !== "cancelled" && i.status !== "paid");
 
   return (
     <Modal title={`${t("finInvoicePayments", lang)} — ${invoice.invoice_number}`} onClose={onClose} wide>
@@ -731,21 +795,75 @@ function InvoicePaymentHistoryModal({
       </div>
 
       {/* Installment plan */}
-      {installments.length > 0 && (
-        <div className="mb-4">
-          <p className="text-xs font-semibold uppercase tracking-wider mb-2" style={{ color: C.muted }}>{t("finInstallmentPlan", lang)}</p>
+      <div className="mb-4">
+        <div className="flex items-center justify-between mb-2">
+          <p className="text-xs font-semibold uppercase tracking-wider" style={{ color: C.muted }}>{t("finInstallmentPlan", lang)}</p>
+          {!["cancelled"].includes(invoice.status) && !managingSchedule && (
+            <button onClick={openScheduleEditor} className="px-2 py-1 text-[11px] font-semibold rounded flex items-center gap-1" style={{ background: C.actionDim, color: C.action, border: `1px solid ${C.action}33` }}>
+              <Plus size={11} /> {t("finManageSchedule", lang)}
+            </button>
+          )}
+        </div>
+
+        {/* Schedule editor */}
+        {managingSchedule && (
+          <div className="rounded-lg p-4 space-y-3 mb-3" style={{ background: C.surface2, border: `1px solid ${C.border}` }}>
+            <p className="text-xs font-semibold uppercase tracking-wider" style={{ color: C.muted }}>{t("finManageSchedule", lang)}</p>
+            {draftRows.map((row, idx) => (
+              <div key={idx} className="flex gap-2 items-end">
+                <span className="text-xs font-mono w-5 mt-6 text-center" style={{ color: C.mutedDim }}>{row.seq}</span>
+                <Field label={t("finDueDate", lang)}>
+                  <input type="date" style={{ ...inp, width: 140 }} value={row.due_date}
+                    onChange={(e) => setDraftRows((rs) => rs.map((r, i) => i === idx ? { ...r, due_date: e.target.value } : r))} />
+                </Field>
+                <Field label={t("finAmountDueLabel", lang)}>
+                  <input type="number" min="0" step="0.01" style={{ ...inp, width: 120 }} value={row.amount_due}
+                    onChange={(e) => setDraftRows((rs) => rs.map((r, i) => i === idx ? { ...r, amount_due: e.target.value } : r))} />
+                </Field>
+                <button onClick={() => removeDraftRow(idx)} className="mb-0.5 p-1 rounded text-xs" style={{ color: C.danger, background: C.danger + "1a" }}>✕</button>
+              </div>
+            ))}
+            {/* Total vs invoice */}
+            <div className="text-xs pt-1" style={{ color: C.muted }}>
+              {t("finScheduleTotal", lang)}: <span className="font-semibold tabular-nums" style={{ color: C.text }}>
+                QAR {draftRows.reduce((s, r) => s + (parseFloat(r.amount_due) || 0), 0).toFixed(2)}
+              </span>
+              {" / "}
+              <span className="tabular-nums">QAR {invoice.total_amount.toFixed(2)}</span>
+            </div>
+            <div className="flex gap-2 flex-wrap">
+              <button onClick={addDraftRow} className="px-3 py-1.5 text-xs rounded flex items-center gap-1" style={{ background: C.actionDim, color: C.action, border: `1px solid ${C.action}33` }}>
+                <Plus size={11} /> {t("finAddRow", lang)}
+              </button>
+              <button onClick={() => saveSchedule(false)} disabled={schedSaving} className="px-3 py-1.5 text-xs font-semibold rounded flex items-center gap-1 disabled:opacity-60" style={{ background: C.action, color: "#fff" }}>
+                {schedSaving && <Loader2 size={11} className="animate-spin" />}
+                {t("finSaveSchedule", lang)}
+              </button>
+              <button onClick={() => saveSchedule(true)} disabled={schedSaving} className="px-3 py-1.5 text-xs rounded flex items-center gap-1 disabled:opacity-60" style={{ background: C.danger + "1a", color: C.danger, border: `1px solid ${C.danger}33` }}>
+                {t("finClearSchedule", lang)}
+              </button>
+              <button onClick={() => setManagingSchedule(false)} className="px-3 py-1.5 text-xs rounded border" style={{ borderColor: C.border, color: C.muted, background: C.surface }}>
+                {t("cancel", lang)}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {installments.length > 0 ? (
           <TableWrap>
             <thead>
               <tr>
                 <Th lang={lang}>{t("finInstallmentSeq", lang)}</Th>
                 <Th lang={lang}>{t("finDueDate", lang)}</Th>
                 <Th lang={lang}>{t("finAmountDue", lang)}</Th>
+                <Th lang={lang}>{t("finCollected", lang)}</Th>
                 <Th lang={lang}>{t("status", lang)}</Th>
               </tr>
             </thead>
             <tbody>
               {installments.map((inst) => {
                 const isOverdueInst = inst.status === "pending" && new Date(inst.due_date) < new Date();
+                const paidForInst = payments.filter((p) => p.installment_id === inst.id).reduce((s, p) => s + p.amount, 0);
                 return (
                   <tr key={inst.id}>
                     <Td>{inst.installment_seq}</Td>
@@ -761,6 +879,11 @@ function InvoicePaymentHistoryModal({
                     </Td>
                     <Td><span className="tabular-nums">QAR {fmtQAR(inst.amount_due)}</span></Td>
                     <Td>
+                      <span className="tabular-nums" style={{ color: paidForInst > 0 ? C.success : C.mutedDim }}>
+                        QAR {fmtQAR(paidForInst)}
+                      </span>
+                    </Td>
+                    <Td>
                       <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold"
                         style={{
                           color:      inst.status === "paid" ? C.success : isOverdueInst ? C.danger : C.warning,
@@ -774,8 +897,10 @@ function InvoicePaymentHistoryModal({
               })}
             </tbody>
           </TableWrap>
-        </div>
-      )}
+        ) : (
+          <p className="text-xs" style={{ color: C.mutedDim }}>{t("finNoInstallment", lang)}</p>
+        )}
+      </div>
 
       {/* Payment history */}
       <p className="text-xs font-semibold uppercase tracking-wider mb-2" style={{ color: C.muted }}>{t("finPaymentHistory", lang)}</p>
@@ -790,11 +915,13 @@ function InvoicePaymentHistoryModal({
               <Th lang={lang}>{t("finPaymentAmount", lang)}</Th>
               <Th lang={lang}>{t("finPaymentMethod", lang)}</Th>
               <Th lang={lang}>{t("finPaymentRef", lang)}</Th>
+              <Th lang={lang}>{t("finInstallmentSeq", lang)}</Th>
             </tr>
           </thead>
           <tbody>
             {payments.map((p) => {
               const m = INVOICE_PAYMENT_METHODS.find((x) => x.key === p.method);
+              const linkedInst = installments.find((i) => i.id === p.installment_id);
               return (
                 <tr key={p.id}>
                   <Td><span className="font-mono text-xs" style={{ color: C.action }}>{p.payment_number}</span></Td>
@@ -802,6 +929,7 @@ function InvoicePaymentHistoryModal({
                   <Td><span className="font-semibold tabular-nums" style={{ color: C.success }}>QAR {fmtQAR(p.amount)}</span></Td>
                   <Td>{m ? m[lang] : p.method}</Td>
                   <Td>{p.reference ?? "—"}</Td>
+                  <Td>{linkedInst ? `#${linkedInst.installment_seq}` : "—"}</Td>
                 </tr>
               );
             })}
@@ -832,6 +960,21 @@ function InvoicePaymentHistoryModal({
                 <input style={inp} value={form.reference} onChange={(e) => setForm((f) => ({ ...f, reference: e.target.value }))} />
               </Field>
             </Row2>
+            {pendingInstallments.length > 0 && (
+              <Field label={t("finLinkInstallment", lang)}>
+                <select style={{ ...inp, height: 36 }} value={form.installment_id} onChange={(e) => setForm((f) => ({ ...f, installment_id: e.target.value }))}>
+                  <option value="">{t("finNoInstallment", lang)}</option>
+                  {pendingInstallments.map((i) => (
+                    <option key={i.id} value={i.id}>
+                      #{i.installment_seq} — {fmtDate(i.due_date)} — QAR {fmtQAR(i.amount_due)}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            )}
+            <Field label={t("finIdempotencyKey", lang)}>
+              <input style={inp} value={form.idempotency_key} placeholder="e.g. bank-ref-20261209-001" onChange={(e) => setForm((f) => ({ ...f, idempotency_key: e.target.value }))} />
+            </Field>
             <div className="flex justify-end gap-2">
               <button onClick={() => setAdding(false)} className="px-3 py-1.5 text-xs rounded border" style={{ borderColor: C.border, color: C.muted, background: C.surface }}>
                 {t("cancel", lang)}

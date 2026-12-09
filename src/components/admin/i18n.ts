@@ -542,6 +542,18 @@ export const T = {
   finIsOverdue:               { ar: "متأخر",                   en: "Overdue" },
   finAddPayment:              { ar: "إضافة دفعة",             en: "Add Payment" },
   finInvoiceAlreadyConverted: { ar: "هذا العرض محوّل بالفعل إلى فاتورة.", en: "This quotation already has an active invoice." },
+  finManageSchedule:          { ar: "إدارة جدول الأقساط",      en: "Manage Installment Schedule" },
+  finSaveSchedule:            { ar: "حفظ الجدول",              en: "Save Schedule" },
+  finClearSchedule:           { ar: "مسح الجدول",              en: "Clear Schedule" },
+  finScheduleTotal:           { ar: "إجمالي الجدول",           en: "Schedule Total" },
+  finScheduleMismatch:        { ar: "مجموع الأقساط لا يساوي إجمالي الفاتورة", en: "Installment total must equal invoice total" },
+  finLinkInstallment:         { ar: "ربط بقسط",                en: "Link to Installment" },
+  finNoInstallment:           { ar: "بدون ربط بقسط",           en: "No installment link" },
+  finIdempotencyKey:          { ar: "مفتاح التكرار (اختياري)", en: "Idempotency Key (optional)" },
+  finInstallmentSaved:        { ar: "تم حفظ جدول الأقساط",     en: "Installment schedule saved" },
+  finScheduleHasPayments:     { ar: "لا يمكن تعديل الجدول — أحد الأقساط مدفوع بالفعل", en: "Cannot edit schedule — an installment already has payments" },
+  finAddRow:                  { ar: "إضافة قسط",               en: "Add Installment" },
+  finAmountDueLabel:          { ar: "المبلغ المستحق",           en: "Amount Due" },
 } as const;
 
 export function t(key: keyof typeof T, lang: Lang): string {

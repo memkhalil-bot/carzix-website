@@ -70,7 +70,7 @@ export default function DilutionCalculator() {
   const ratioDenominator = parseRatioDenominator(selectedProduct?.dilution_ratio ?? null);
 
   const sizeOptions = useMemo(() => {
-    const parsed = (selectedProduct?.sizes ?? [])
+    const parsed = ((selectedProduct?.sizes as string[] | null) ?? [])
       .map(parseSizeToLiters)
       .filter((n): n is number => n !== null && n > 0);
     return Array.from(new Set([...DEFAULT_SIZES_L, ...parsed])).sort((a, b) => a - b);
