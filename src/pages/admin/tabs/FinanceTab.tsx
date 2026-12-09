@@ -672,7 +672,7 @@ function InvoicePaymentHistoryModal({
   const [schedSaving, setSchedSaving] = useState(false);
   const [form, setForm] = useState({
     payment_date: todayStr(), amount: "", method: "bank",
-    reference: "", notes: "", installment_id: "", idempotency_key: "",
+    reference: "", notes: "", installment_id: "",
   });
   const [saving, setSaving] = useState(false);
   const [fb, setFb] = useState<{ type: "success" | "error"; text: string } | null>(null);
@@ -753,6 +753,7 @@ function InvoicePaymentHistoryModal({
     const amt = parseFloat(form.amount);
     if (isNaN(amt) || amt <= 0) return;
     setSaving(true);
+    const idemKey = crypto.randomUUID();
     const { error } = await supabase.rpc("record_invoice_payment", {
       p_invoice_id:      invoice.id,
       p_amount:          amt,
@@ -761,11 +762,11 @@ function InvoicePaymentHistoryModal({
       p_reference:       form.reference.trim() || undefined,
       p_notes:           form.notes.trim() || undefined,
       p_installment_id:  form.installment_id || undefined,
-      p_idempotency_key: form.idempotency_key.trim() || undefined,
+      p_idempotency_key: idemKey,
     });
     setSaving(false);
     if (error) { showFb("error", error.message || t("finPaymentSaveErr", lang)); return; }
-    setForm({ payment_date: todayStr(), amount: "", method: "bank", reference: "", notes: "", installment_id: "", idempotency_key: "" });
+    setForm({ payment_date: todayStr(), amount: "", method: "bank", reference: "", notes: "", installment_id: "" });
     setAdding(false);
     showFb("success", t("finPaymentSaved", lang));
     load();
@@ -972,9 +973,6 @@ function InvoicePaymentHistoryModal({
                 </select>
               </Field>
             )}
-            <Field label={t("finIdempotencyKey", lang)}>
-              <input style={inp} value={form.idempotency_key} placeholder="e.g. bank-ref-20261209-001" onChange={(e) => setForm((f) => ({ ...f, idempotency_key: e.target.value }))} />
-            </Field>
             <div className="flex justify-end gap-2">
               <button onClick={() => setAdding(false)} className="px-3 py-1.5 text-xs rounded border" style={{ borderColor: C.border, color: C.muted, background: C.surface }}>
                 {t("cancel", lang)}
@@ -1836,7 +1834,7 @@ function InvoiceFormView({ lang, editInvoice, editItems, onSave, onCancel }: Inv
 
     const wasDeducted = editInvoice?.stock_deducted ?? false;
     const wasReturned = editInvoice?.stock_returned ?? false;
-    const willIssue = status === "issued" || status === "paid";
+    const willIssue = status === "issued";
     const willCancel = status === "cancelled";
     const validLines = lines.filter((l) => l.product_name.trim());
     const linkedLines = validLines.filter((l) => l.inventory_id);
@@ -1920,7 +1918,6 @@ function InvoiceFormView({ lang, editInvoice, editItems, onSave, onCancel }: Inv
       subtotal: parseFloat(subtotal.toFixed(2)),
       discount_amount: parseFloat(discountAmount.toFixed(2)),
       total_amount: parseFloat(totalAmount.toFixed(2)),
-      amount_paid: editInvoice ? (editInvoice.amount_paid ?? 0) : 0,
       payment_terms: paymentTerms.trim() || null,
       delivery_terms: deliveryTerms.trim() || null,
       notes: invNotes.trim() || null,
@@ -2035,9 +2032,24 @@ function InvoiceFormView({ lang, editInvoice, editItems, onSave, onCancel }: Inv
             <input style={inp} value={city} onChange={(e) => setCity(e.target.value)} />
           </Field>
           <Field label={lang === "ar" ? "الحالة" : "Status"}>
-            <select style={{ ...inp, height: 36 }} value={status} onChange={(e) => setStatus(e.target.value)}>
-              {Object.entries(INVOICE_STATUS).map(([k, v]) => <option key={k} value={k}>{v[lang]}</option>)}
-            </select>
+            {["paid", "partially_paid"].includes(editInvoice?.status ?? "") ? (
+              <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                <span className="inline-flex items-center px-2 py-1 rounded text-xs font-semibold"
+                  style={{ background: INVOICE_STATUS[editInvoice!.status].bg, color: INVOICE_STATUS[editInvoice!.status].color }}>
+                  {INVOICE_STATUS[editInvoice!.status][lang]}
+                </span>
+                <select style={{ ...inp, height: 36 }} value={status} onChange={(e) => setStatus(e.target.value)}>
+                  <option value={editInvoice!.status}>{INVOICE_STATUS[editInvoice!.status][lang]}</option>
+                  <option value="cancelled">{INVOICE_STATUS.cancelled[lang]}</option>
+                </select>
+              </div>
+            ) : (
+              <select style={{ ...inp, height: 36 }} value={status} onChange={(e) => setStatus(e.target.value)}>
+                {Object.entries(INVOICE_STATUS)
+                  .filter(([k]) => !["paid", "partially_paid"].includes(k))
+                  .map(([k, v]) => <option key={k} value={k}>{v[lang]}</option>)}
+              </select>
+            )}
           </Field>
         </div>
       </div>
