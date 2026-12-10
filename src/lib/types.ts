@@ -14,6 +14,54 @@ export type Database = {
   }
   public: {
     Tables: {
+      carzix_employees: {
+        Row: {
+          id: string
+          employee_number: string
+          full_name: string
+          email: string
+          phone: string
+          job_title: string
+          department: string
+          role: string
+          permissions: string[]
+          status: string
+          created_at: string
+          updated_at: string
+          created_by: string
+        }
+        Insert: {
+          id?: string
+          employee_number: string
+          full_name: string
+          email: string
+          phone?: string
+          job_title?: string
+          department?: string
+          role: string
+          permissions?: string[]
+          status?: string
+          created_at?: string
+          updated_at?: string
+          created_by?: string
+        }
+        Update: {
+          id?: string
+          employee_number?: string
+          full_name?: string
+          email?: string
+          phone?: string
+          job_title?: string
+          department?: string
+          role?: string
+          permissions?: string[]
+          status?: string
+          created_at?: string
+          updated_at?: string
+          created_by?: string
+        }
+        Relationships: []
+      }
       invoice_payment_claims: {
         Row: {
           id: string
@@ -2934,6 +2982,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      carzix_is_active_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       submit_invoice_payment_claim: {
         Args: { p_id: string; p_invoice_id: string; p_amount: number; p_payment_date: string; p_method: string; p_reference?: string; p_notes?: string; p_installment_id?: string; p_evidence_path?: string; p_received_by?: string }
         Returns: string
