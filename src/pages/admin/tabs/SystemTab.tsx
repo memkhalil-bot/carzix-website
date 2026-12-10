@@ -1,3 +1,7 @@
+import { useEffect, useState } from "react";
+import { supabase } from "@/lib/supabase";
+import { inputStyle } from "@/components/admin/formControls";
+import { emptyCompany, useCompanySettings } from "@/components/admin/CommercialDocument";
 import type { ReactNode } from "react";
 import { Globe, Tag, Database, ShieldCheck, ClipboardList, Settings } from "lucide-react";
 import { C } from "@/components/admin/theme";
@@ -52,6 +56,38 @@ export function SystemTab({ lang }: { lang: Lang }) {
           value={t("quoteRlsValue", lang)}
         />
       </AdminCard>
+      <CompanySettingsPanel lang={lang} />
     </div>
   );
+}
+
+function CompanySettingsPanel({lang}: {lang:Lang}) {
+  const {profile,loading,error} = useCompanySettings();
+  const [form,setForm] = useState(emptyCompany);
+  const [saving,setSaving] = useState(false);
+  const [message,setMessage] = useState("");
+  useEffect(()=>{if(profile) setForm(profile);},[profile]);
+  const fields = [
+    ["legal_name_en","Legal name (English)","الاسم القانوني بالإنجليزية"],
+    ["legal_name_ar","Legal name (Arabic)","الاسم القانوني بالعربية"],
+    ["commercial_registration","Commercial registration","السجل التجاري"],
+    ["address","Address","العنوان"],["email","Email","البريد الإلكتروني"],["phone","Phone","الهاتف"],
+    ["bank_name","Bank","البنك"],["iban","IBAN","رقم الآيبان"]
+  ] as const;
+  async function save() {
+    if (!form.legal_name_en.trim() || !form.legal_name_ar.trim()) {setMessage(lang==="ar"?"أدخل الاسم القانوني باللغتين":"Enter both legal names");return;}
+    setSaving(true);setMessage("");
+    const {error} = await supabase.from("company_settings").upsert({...form,id:true,updated_at:new Date().toISOString()});
+    setSaving(false);setMessage(error?.message || (lang==="ar"?"تم الحفظ":"Saved"));
+  }
+  return <AdminCard style={{maxWidth:640,marginTop:16}}>
+    <h2 className="text-sm font-semibold mb-4" style={{color:C.text}}>{lang==="ar"?"بيانات الشركة المالكة":"Company settings"}</h2>
+    {loading ? <p>...</p> : error ? <p role="alert">{error}</p> : <>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        {fields.map(([key,en,ar])=><label key={key} className="text-xs" style={{color:C.muted}}>{lang==="ar"?ar:en}<input style={inputStyle()} value={form[key]} onChange={e=>setForm(old=>({...old,[key]:e.target.value}))} /></label>)}
+      </div>
+      <button disabled={saving} onClick={save} className="mt-4 px-4 py-2 rounded text-xs font-semibold" style={{background:C.action,color:"#fff"}}>{lang==="ar"?"حفظ البيانات":"Save settings"}</button>
+      {message && <p role="status" className="mt-2 text-xs">{message}</p>}
+    </>}
+  </AdminCard>;
 }
