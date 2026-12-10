@@ -1,3 +1,4 @@
+import { CompanyIdentity, useCompanySettings, useProductThumbnails, ProductThumbnail } from "@/components/admin/CommercialDocument";
 import { useEffect, useState, useCallback, useRef } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -1511,6 +1512,8 @@ function InvoicePrintModal({
 }) {
   const printRef = useRef<HTMLDivElement>(null);
   const isAr = invoice.language === "ar";
+  const {profile} = useCompanySettings();
+  const thumbnail = useProductThumbnails(items);
 
   function doPrint() {
     window.print();
@@ -1547,6 +1550,7 @@ function InvoicePrintModal({
         <div>
           <h1 style={{ color: "#0F4C75" }}>CARZIX</h1>
           <div className="inv-meta">
+            <CompanyIdentity profile={profile} lang={isAr ? "ar" : "en"} />
             {isAr ? "فاتورة مبيعات" : "Sales Invoice"}<br />
             {isAr ? "رقم الفاتورة:" : "Invoice #:"} <strong>{invoice.invoice_number}</strong>
           </div>
@@ -1580,7 +1584,7 @@ function InvoicePrintModal({
           {items.map((item) => (
             <tr key={item.id}>
               <td>
-                {isAr ? (item.product_name_ar || item.product_name) : item.product_name}
+                <ProductThumbnail src={thumbnail(item)} />{isAr ? (item.product_name_ar || item.product_name) : item.product_name}
                 {item.description && <div style={{ fontSize: 11, color: "#626d7d" }}>{item.description}</div>}
               </td>
               <td style={{ textAlign: "center" }}>{item.quantity}</td>
@@ -1599,6 +1603,8 @@ function InvoicePrintModal({
             </>
           )}
           <tr className="total-row"><td colSpan={5} style={{ textAlign: isAr ? "left" : "right" }}>{isAr ? "الإجمالي (QAR):" : "Total (QAR):"}</td><td style={{ textAlign: "right" }}>QAR {fmtQAR(invoice.total_amount)}</td></tr>
+          <tr><td colSpan={5}>{isAr ? "المبلغ المحصل" : "Collected"}</td><td>{invoice.currency} {fmtQAR(invoice.amount_paid)}</td></tr>
+          <tr><td colSpan={5}>{isAr ? "المبلغ المتبقي" : "Outstanding"}</td><td>{invoice.currency} {fmtQAR(invoice.total_amount-invoice.amount_paid)}</td></tr>
         </tbody>
       </table>
 
@@ -1642,7 +1648,8 @@ function InvoicePrintModal({
                 <div>
                   <h1 style={{ fontSize: 22, fontWeight: 700, color: "#0F4C75", marginBottom: 4 }}>CARZIX</h1>
                   <div style={{ fontSize: 12, color: "#626d7d", lineHeight: 1.8 }}>
-                    {isAr ? "فاتورة مبيعات" : "Sales Invoice"}<br />
+                    <CompanyIdentity profile={profile} lang={isAr ? "ar" : "en"} />
+            {isAr ? "فاتورة مبيعات" : "Sales Invoice"}<br />
                     {isAr ? "رقم الفاتورة:" : "Invoice #:"} <strong>{invoice.invoice_number}</strong>
                   </div>
                 </div>
@@ -1670,7 +1677,7 @@ function InvoicePrintModal({
                   {items.map((item) => (
                     <tr key={item.id}>
                       <td style={{ border: "1px solid #e6e7eb", padding: "8px 12px", fontSize: 13 }}>
-                        {isAr ? (item.product_name_ar || item.product_name) : item.product_name}
+                        <ProductThumbnail src={thumbnail(item)} />{isAr ? (item.product_name_ar || item.product_name) : item.product_name}
                         {item.description && <div style={{ fontSize: 11, color: "#626d7d" }}>{item.description}</div>}
                       </td>
                       <td style={{ border: "1px solid #e6e7eb", padding: "8px 12px", textAlign: "center", fontSize: 13 }}>{item.quantity}</td>
@@ -1693,6 +1700,7 @@ function InvoicePrintModal({
                   {isAr ? "الإجمالي (QAR): " : "Total (QAR): "}QAR {fmtQAR(invoice.total_amount)}
                 </div>
               </div>
+              <div style={{fontSize:13,marginTop:8}}>{isAr ? "المبلغ المحصل" : "Collected"}: {invoice.currency} {fmtQAR(invoice.amount_paid)} · {isAr ? "المبلغ المتبقي" : "Outstanding"}: {invoice.currency} {fmtQAR(invoice.total_amount-invoice.amount_paid)}</div>
               {(invoice.payment_terms || invoice.delivery_terms || invoice.notes) && (
                 <div style={{ marginTop: 24, fontSize: 12, color: "#626d7d" }}>
                   {invoice.payment_terms && <div>{isAr ? "شروط الدفع:" : "Payment Terms:"} {invoice.payment_terms}</div>}

@@ -14,6 +14,46 @@ export type Database = {
   }
   public: {
     Tables: {
+      company_settings: {
+        Row: {
+          id: boolean
+          legal_name_en: string
+          legal_name_ar: string
+          commercial_registration: string
+          address: string
+          email: string
+          phone: string
+          bank_name: string
+          iban: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: boolean
+          legal_name_en?: string
+          legal_name_ar?: string
+          commercial_registration?: string
+          address?: string
+          email?: string
+          phone?: string
+          bank_name?: string
+          iban?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: boolean
+          legal_name_en?: string
+          legal_name_ar?: string
+          commercial_registration?: string
+          address?: string
+          email?: string
+          phone?: string
+          bank_name?: string
+          iban?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       activity_log: {
         Row: {
           action: string
