@@ -1,3 +1,4 @@
+import type { Database } from "@/lib/types";
 import { CompanyIdentity, useCompanySettings, useProductThumbnails, ProductThumbnail } from "@/components/admin/CommercialDocument";
 import { useEffect, useState, useCallback, useRef } from "react";
 import { createPortal } from "react-dom";
@@ -664,6 +665,12 @@ function InvoicePaymentHistoryModal({
   onClose: () => void;
   onUpdated: () => void;
 }) {
+  const [claims,setClaims] = useState<Database["public"]["Tables"]["invoice_payment_claims"]["Row"][]>([]);
+  const [evidence,setEvidence] = useState<File | null>(null);
+  const [uploadedPath,setUploadedPath] = useState<string | null>(null);
+  const [receivedBy,setReceivedBy] = useState("");
+  const [reviewing,setReviewing] = useState(false);
+  const [receipt,setReceipt] = useState<SalesInvoicePayment | null>(null);
   const [payments, setPayments] = useState<SalesInvoicePayment[]>([]);
   const [installments, setInstallments] = useState<SalesInvoiceInstallment[]>([]);
   const [loading, setLoading] = useState(true);
@@ -684,10 +691,13 @@ function InvoicePaymentHistoryModal({
 
   const load = useCallback(async () => {
     setLoading(true);
-    const [{ data: pData }, { data: iData }] = await Promise.all([
+    const [{ data: pData }, { data: iData }, {data: claimData,error: claimError}] = await Promise.all([
       supabase.from("sales_invoice_payments").select("*").eq("invoice_id", invoice.id).order("payment_date", { ascending: false }),
       supabase.from("sales_invoice_installments").select("*").eq("invoice_id", invoice.id).order("installment_seq"),
+      supabase.from("invoice_payment_claims").select("*").eq("invoice_id",invoice.id).order("submitted_at",{ascending:false}),
     ]);
+    setClaims(claimData ?? []);
+    if (claimError) setFb({type:"error",text:claimError.message});
     setPayments(pData ?? []);
     setInstallments(iData ?? []);
     setLoading(false);
@@ -757,28 +767,55 @@ function InvoicePaymentHistoryModal({
     const amt = parseFloat(form.amount);
     if (isNaN(amt) || amt <= 0) return;
     setSaving(true);
-    // paymentIdemKey was generated when the form opened — reuse it on retries.
-    const { error } = await supabase.rpc("record_invoice_payment", {
-      p_invoice_id:      invoice.id,
-      p_amount:          amt,
-      p_payment_date:    form.payment_date,
-      p_method:          form.method,
-      p_reference:       form.reference.trim() || undefined,
-      p_notes:           form.notes.trim() || undefined,
-      p_installment_id:  form.installment_id || undefined,
-      p_idempotency_key: paymentIdemKey,
-    });
+    let path = uploadedPath;
+    try {
+      if (evidence && !path) {
+        const {data:{user},error:authError} = await supabase.auth.getUser();
+        if (authError || !user) throw new Error("Authentication required");
+        if (evidence.size > 10485760 || !["image/jpeg","image/png","application/pdf"].includes(evidence.type)) throw new Error(lang==="ar"?"الملف يجب أن يكون PDF أو صورة JPG/PNG بحد أقصى 10MB":"Use PDF, JPG or PNG, maximum 10 MB");
+        const ext = evidence.type === "application/pdf" ? "pdf" : evidence.type === "image/png" ? "png" : "jpg";
+        path = user.id + "/" + paymentIdemKey + "." + ext;
+        const {error} = await supabase.storage.from("payment-evidence").upload(path,evidence,{upsert:false});
+        if (error) {
+          const {error:existingError} = await supabase.storage.from("payment-evidence").createSignedUrl(path,60);
+          if (existingError) throw error;
+        }
+        setUploadedPath(path);
+      }
+      const {error} = await supabase.rpc("submit_invoice_payment_claim",{
+        p_id:paymentIdemKey,p_invoice_id:invoice.id,p_amount:amt,p_payment_date:form.payment_date,
+        p_method:form.method,p_reference:form.reference.trim() || undefined,p_notes:form.notes.trim() || undefined,
+        p_installment_id:form.installment_id || undefined,p_evidence_path:path || undefined,p_received_by:receivedBy.trim() || undefined,
+      });
+      if (error) throw error;
+    } catch (err) {
+      setSaving(false);
+      showFb("error",(err as {message?:string}).message || t("finPaymentSaveErr",lang));return;
+    }
     setSaving(false);
-    if (error) { showFb("error", error.message || t("finPaymentSaveErr", lang)); return; }
+    setEvidence(null);setUploadedPath(null);setReceivedBy("");
     // Success: reset form and generate a fresh key for the next payment intent.
     setPaymentIdemKey(crypto.randomUUID());
     setForm({ payment_date: todayStr(), amount: "", method: "bank", reference: "", notes: "", installment_id: "" });
     setAdding(false);
-    showFb("success", t("finPaymentSaved", lang));
+    showFb("success", lang==="ar"?"تم إرسال إثبات الدفع للمراجعة":"Payment evidence submitted for review");
     load();
-    onUpdated();
   }
 
+  async function reviewClaim(id:string,approve:boolean) {
+    const note = approve ? (window.confirm(lang==="ar"?"هل تحققت من وصول المبلغ فعليًا؟":"Confirm that funds have actually been received?") ? "" : null) : window.prompt(lang==="ar"?"سبب الرفض":"Rejection reason");
+    if (note===null || (!approve && !note.trim())) return;
+    setReviewing(true);
+    const {error} = await supabase.rpc("review_invoice_payment_claim",{p_id:id,p_approve:approve,p_note:note || undefined});
+    setReviewing(false);
+    if(error){showFb("error",error.message);return;}
+    showFb("success",lang==="ar"?"تمت المراجعة":"Review saved");load();onUpdated();
+  }
+  async function viewEvidence(path:string) {
+    const {data,error}=await supabase.storage.from("payment-evidence").createSignedUrl(path,120);
+    if(error || !data){showFb("error",error?.message || "File unavailable");return;}
+    window.open(data.signedUrl,"_blank","noopener,noreferrer");
+  }
   const totalPaid = payments.reduce((s, p) => s + p.amount, 0);
   const outstanding = invoice.total_amount - totalPaid;
   const pendingInstallments = installments.filter((i) => i.status !== "cancelled" && i.status !== "paid");
@@ -909,6 +946,18 @@ function InvoicePaymentHistoryModal({
         )}
       </div>
 
+      <div className="mb-4">
+        <p className="text-xs font-semibold mb-2">{lang==="ar"?"إثباتات الدفع واعتماد المالية":"Payment verification"}</p>
+        {claims.map(claim=><div key={claim.id} className="rounded border p-3 mb-2 text-xs space-y-2" style={{borderColor:C.border}}>
+          <div className="flex flex-wrap justify-between gap-2"><strong>{claim.currency} {fmtQAR(claim.amount)} — {claim.method}</strong><span>{claim.status==="pending"?(lang==="ar"?"بانتظار الاعتماد":"Pending verification"):claim.status==="verified"?(lang==="ar"?"معتمد":"Verified"):(lang==="ar"?"مرفوض":"Rejected")}</span></div>
+          <div>{fmtDate(claim.payment_date)} · {claim.reference || claim.received_by || "—"}</div>
+          {claim.review_note && <div>{claim.review_note}</div>}
+          <div className="flex gap-2 flex-wrap">
+            {claim.evidence_path && <button className="underline" onClick={()=>viewEvidence(claim.evidence_path!)}>{lang==="ar"?"فتح الإثبات":"View evidence"}</button>}
+            {claim.status==="pending" && <><button disabled={reviewing} style={{color:C.success}} onClick={()=>reviewClaim(claim.id,true)}>{lang==="ar"?"اعتماد التحصيل":"Verify funds"}</button><button disabled={reviewing} style={{color:C.danger}} onClick={()=>reviewClaim(claim.id,false)}>{lang==="ar"?"رفض":"Reject"}</button></>}
+          </div>
+        </div>)}
+      </div>
       {/* Payment history */}
       <p className="text-xs font-semibold uppercase tracking-wider mb-2" style={{ color: C.muted }}>{t("finPaymentHistory", lang)}</p>
       {loading ? <LoadingState /> : payments.length === 0 ? (
@@ -936,7 +985,7 @@ function InvoicePaymentHistoryModal({
                   <Td><span className="font-semibold tabular-nums" style={{ color: C.success }}>QAR {fmtQAR(p.amount)}</span></Td>
                   <Td>{m ? m[lang] : p.method}</Td>
                   <Td>{p.reference ?? "—"}</Td>
-                  <Td>{linkedInst ? `#${linkedInst.installment_seq}` : "—"}</Td>
+                  <Td>{linkedInst ? `#${linkedInst.installment_seq}` : "—"} <button className="underline text-xs" onClick={()=>setReceipt(p)}>{lang==="ar"?"سند قبض":"Receipt"}</button></Td>
                 </tr>
               );
             })}
@@ -945,7 +994,7 @@ function InvoicePaymentHistoryModal({
       )}
 
       {/* Add payment — only for issued/partially_paid invoices */}
-      {!["draft", "cancelled"].includes(invoice.status) && (
+      {outstanding > 0.01 && !["draft", "cancelled"].includes(invoice.status) && (
         adding ? (
           <div className="mt-4 rounded-lg p-4 space-y-3" style={{ background: C.surface2, border: `1px solid ${C.border}` }}>
             <p className="text-xs font-semibold uppercase tracking-wider" style={{ color: C.muted }}>{t("finRecordPayment", lang)}</p>
@@ -979,8 +1028,10 @@ function InvoicePaymentHistoryModal({
                 </select>
               </Field>
             )}
+            {form.method==="cash" && <Field label={lang==="ar"?"اسم مستلم النقدية":"Cash received by"}><input style={inp} value={receivedBy} onChange={e=>setReceivedBy(e.target.value)} /></Field>}
+            <Field label={lang==="ar"?"إثبات الدفع (PDF / JPG / PNG)":"Payment evidence (PDF / JPG / PNG)"}><input type="file" accept="application/pdf,image/jpeg,image/png" disabled={!!uploadedPath || saving} onChange={e=>setEvidence(e.target.files?.[0] ?? null)} /></Field>
             <div className="flex justify-end gap-2">
-              <button onClick={() => { setAdding(false); setPaymentIdemKey(crypto.randomUUID()); }} className="px-3 py-1.5 text-xs rounded border" style={{ borderColor: C.border, color: C.muted, background: C.surface }}>
+              <button disabled={saving} onClick={() => { setEvidence(null);setUploadedPath(null);setReceivedBy("");setAdding(false); setPaymentIdemKey(crypto.randomUUID()); }} className="px-3 py-1.5 text-xs rounded border" style={{ borderColor: C.border, color: C.muted, background: C.surface }}>
                 {t("cancel", lang)}
               </button>
               <button onClick={handleAddPayment} disabled={saving} className="px-3 py-1.5 text-xs font-semibold rounded flex items-center gap-1 disabled:opacity-60" style={{ background: C.action, color: "#fff" }}>
@@ -998,8 +1049,35 @@ function InvoicePaymentHistoryModal({
           </div>
         )
       )}
+      {receipt && <PaymentReceipt invoice={invoice} payment={receipt} claim={claims.find(c=>c.payment_id===receipt.id)} lang={lang} onClose={()=>setReceipt(null)} />}
     </Modal>
   );
+}
+
+function PaymentReceipt({invoice,payment,claim,lang,onClose}: {invoice:SalesInvoice;payment:SalesInvoicePayment;claim?:Database["public"]["Tables"]["invoice_payment_claims"]["Row"];lang:Lang;onClose:()=>void}) {
+  const {profile,loading,error}=useCompanySettings();
+  const ar=lang==="ar";
+  return createPortal(<div id="cz-receipt-print" className="fixed inset-0 z-[100] bg-white overflow-auto p-8" dir={ar?"rtl":"ltr"}>
+    <style>{`@media print { body > *:not(#cz-receipt-print) { display:none!important; } #cz-receipt-print {position:static!important;overflow:visible!important;} #cz-receipt-print .receipt-tools {display:none!important;} @page {size:A4;margin:15mm;} }`}</style>
+    <div className="receipt-tools flex gap-3 mb-6"><button onClick={onClose}>{ar?"إغلاق":"Close"}</button><button disabled={loading || !!error || !profile?.legal_name_en || !profile?.legal_name_ar} onClick={()=>window.print()}>{ar?"طباعة / PDF":"Print / PDF"}</button></div>
+    <div style={{maxWidth:720,margin:"0 auto",border:"1px solid #ddd",padding:32,color:"#1e2633"}}>
+      <h1 style={{fontSize:26,color:"#0F4C75",fontWeight:700}}>CARZIX — {ar?"سند قبض":"Receipt Voucher"}</h1>
+      <CompanyIdentity profile={profile} lang={lang} />
+      {(error || !profile?.legal_name_en || !profile?.legal_name_ar) && <p>{ar?"استكمل بيانات الشركة قبل الطباعة":"Complete company settings before printing"}</p>}
+      <hr style={{margin:"20px 0"}} />
+      <p>{ar?"رقم السند":"Receipt No."}: {payment.payment_number}</p>
+      <p>{ar?"رقم الفاتورة":"Invoice No."}: {invoice.invoice_number}</p>
+      <p>{ar?"استلمنا من":"Received from"}: {invoice.company_name || invoice.customer_name}</p>
+      <p>{ar?"تاريخ الدفع":"Payment date"}: {fmtDate(payment.payment_date)}</p>
+      <p style={{fontSize:22,fontWeight:700,margin:"18px 0"}}>{payment.currency} {fmtQAR(payment.amount)}</p>
+      <p>{ar?"طريقة الدفع":"Method"}: {payment.method}</p>
+      {payment.reference && <p>{ar?"المرجع":"Reference"}: {payment.reference}</p>}
+      {claim?.received_by && <p>{ar?"مستلم النقدية":"Cash received by"}: {claim.received_by}</p>}
+      {claim?.reviewed_at && <p>{ar?"تاريخ الاعتماد":"Verified at"}: {fmtDate(claim.reviewed_at)}</p>}
+      {!claim && <p>{ar?"سجل تحصيل سابق — بدون إثبات اعتماد إلكتروني":"Historical payment — no electronic verification record"}</p>}
+      <p style={{marginTop:36}}>{ar?"التوقيع والختم":"Authorized signature and stamp"}: __________________</p>
+    </div>
+  </div>,document.body);
 }
 
 // ─── PayablesSection ──────────────────────────────────────────────────────────
