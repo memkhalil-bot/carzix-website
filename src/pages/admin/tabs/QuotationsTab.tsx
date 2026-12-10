@@ -214,6 +214,7 @@ export function QuotationsTab({ lang, onCreateNew, onOpen, onNavigateToFinance }
         await supabase.from("sales_invoice_items").insert(
           qItems.map((qi) => ({
             invoice_id:      inv.id,
+            product_id:      qi.product_id ?? null,
             product_name:    qi.product_name,
             product_name_ar: qi.product_name_ar ?? null,
             description:     qi.description ?? null,
