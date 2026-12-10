@@ -1,3 +1,4 @@
+import { EmployeesPanel } from "./EmployeesPanel";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { inputStyle } from "@/components/admin/formControls";
@@ -57,6 +58,7 @@ export function SystemTab({ lang }: { lang: Lang }) {
         />
       </AdminCard>
       <CompanySettingsPanel lang={lang} />
+      <EmployeesPanel lang={lang} />
     </div>
   );
 }
