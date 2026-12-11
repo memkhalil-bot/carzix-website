@@ -5,6 +5,7 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import WhatsAppButton from "@/components/WhatsAppButton";
 import TrustStrip from "@/components/TrustStrip";
+import { ErpApp } from "@/erp/ErpApp";
 
 const Home           = lazy(() => import("@/pages/Home"));
 const Products       = lazy(() => import("@/pages/Products"));
@@ -20,6 +21,9 @@ const AdminDashboard = lazy(() => import("@/pages/admin/Dashboard"));
 export default function App() {
   return (
     <Switch>
+      {/* ERP — separate app, its own providers and auth */}
+      <Route path="/erp*" component={ErpApp} />
+
       <Route path="/admin/login">
         <Suspense fallback={<div className="min-h-screen" style={{ background: "#0A0A0A" }} />}>
           <AdminLogin />

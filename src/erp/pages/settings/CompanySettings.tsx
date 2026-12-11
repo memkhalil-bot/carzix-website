@@ -1,0 +1,123 @@
+import { useEffect, useState, FormEvent } from 'react';
+import { Shell } from '../../components/layout/Shell';
+import { supabase } from '../../lib/supabase';
+import { useLang } from '../../contexts/LangContext';
+import { t } from '../../i18n';
+import { Check } from 'lucide-react';
+
+interface Settings {
+  company_name: string;
+  company_name_ar: string;
+  cr_number: string;
+  vat_number: string;
+  phone: string;
+  email: string;
+  website: string;
+  usd_to_qar_rate: number;
+  next_invoice_number: number;
+  next_quotation_number: number;
+  invoice_prefix: string;
+  quotation_prefix: string;
+}
+
+export function CompanySettings() {
+  const { lang } = useLang();
+  const [form, setForm] = useState<Partial<Settings>>({});
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    supabase.from('company_settings').select('*').single().then(({ data }) => {
+      if (data) setForm(data as Settings);
+      setLoading(false);
+    });
+  }, []);
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    setError('');
+    const { error: err } = await supabase.from('company_settings').update(form).eq('singleton_guard', true);
+    setSaving(false);
+    if (err) setError(err.message);
+    else { setSaved(true); setTimeout(() => setSaved(false), 3000); }
+  };
+
+  const field = (key: keyof Settings, label: string, type: string = 'text') => (
+    <div>
+      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{label}</label>
+      <input
+        type={type}
+        value={String(form[key] ?? '')}
+        onChange={e => setForm(f => ({ ...f, [key]: type === 'number' ? Number(e.target.value) : e.target.value }))}
+        className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2.5 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+      />
+    </div>
+  );
+
+  return (
+    <Shell title={t('settings.company', lang)}>
+      {loading ? (
+        <div className="text-sm text-gray-400 p-4">{t('common.loading', lang)}</div>
+      ) : (
+        <form onSubmit={handleSubmit} className="max-w-2xl space-y-6">
+          {error && (
+            <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg px-3 py-2 text-sm text-red-700 dark:text-red-300">
+              {error}
+            </div>
+          )}
+
+          <section className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-5 space-y-4">
+            <h3 className="text-sm font-semibold text-gray-900 dark:text-white">
+              {lang === 'ar' ? 'بيانات الشركة' : 'Company Identity'}
+            </h3>
+            {field('company_name',    t('settings.companyName', lang))}
+            {field('company_name_ar', t('settings.companyNameAr', lang))}
+            {field('cr_number',       t('settings.crNumber', lang))}
+            {field('vat_number',      t('settings.vatNumber', lang))}
+          </section>
+
+          <section className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-5 space-y-4">
+            <h3 className="text-sm font-semibold text-gray-900 dark:text-white">
+              {lang === 'ar' ? 'معلومات الاتصال' : 'Contact'}
+            </h3>
+            {field('phone',   t('settings.phone', lang))}
+            {field('email',   t('settings.email', lang), 'email')}
+            {field('website', t('settings.website', lang))}
+          </section>
+
+          <section className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-5 space-y-4">
+            <h3 className="text-sm font-semibold text-gray-900 dark:text-white">
+              {lang === 'ar' ? 'الإعدادات المالية' : 'Financial'}
+            </h3>
+            {field('usd_to_qar_rate', t('settings.usdRate', lang), 'number')}
+            {field('invoice_prefix', lang === 'ar' ? 'بادئة الفاتورة' : 'Invoice Prefix')}
+            {field('quotation_prefix', lang === 'ar' ? 'بادئة عرض السعر' : 'Quotation Prefix')}
+            <div className="grid grid-cols-2 gap-4">
+              {field('next_invoice_number', lang === 'ar' ? 'رقم الفاتورة التالي' : 'Next Invoice #', 'number')}
+              {field('next_quotation_number', lang === 'ar' ? 'رقم العرض التالي' : 'Next Quotation #', 'number')}
+            </div>
+          </section>
+
+          <div className="flex items-center gap-3">
+            <button
+              type="submit"
+              disabled={saving}
+              className="bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white font-medium py-2.5 px-6 rounded-lg text-sm transition-colors"
+            >
+              {saving ? t('common.loading', lang) : t('common.save', lang)}
+            </button>
+            {saved && (
+              <div className="flex items-center gap-1.5 text-sm text-green-600 dark:text-green-400">
+                <Check size={16} />
+                {t('settings.savedOk', lang)}
+              </div>
+            )}
+          </div>
+        </form>
+      )}
+    </Shell>
+  );
+}
