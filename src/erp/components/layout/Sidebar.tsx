@@ -4,7 +4,8 @@ import {
   DollarSign, Users, MessageSquare, Settings, BarChart2, LogOut, X,
   ChevronDown, FileText, Receipt, CreditCard, FlaskConical,
   Tag, ArrowDownToLine, Boxes, Layers, Target, Globe,
-  BookOpen, Building2, UserCog, PieChart,
+  BookOpen, Building2, UserCog, PieChart, RotateCcw,
+  TrendingUp, Scale, Waves, Clock, Landmark,
 } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useRoute, useLocation } from 'wouter';
@@ -43,6 +44,7 @@ const NAV: NavGroup[] = [
       { labelKey: 'nav.deliveryNotes', path: '/erp/sales/delivery-notes', icon: Boxes },
       { labelKey: 'nav.payments',      path: '/erp/sales/payments',       icon: CreditCard },
       { labelKey: 'nav.targets',       path: '/erp/sales/targets',        icon: Target },
+      { labelKey: 'nav.returns',        path: '/erp/sales/returns',        icon: RotateCcw },
     ],
   },
   {
@@ -74,7 +76,15 @@ const NAV: NavGroup[] = [
   {
     key: 'reports', labelKey: 'nav.reports', icon: BarChart2,
     children: [
-      { labelKey: 'nav.execDashboard', path: '/erp/reports/dashboard', icon: BarChart2 },
+      { labelKey: 'nav.execDashboard',      path: '/erp/reports/dashboard',          icon: BarChart2 },
+      { labelKey: 'nav.profitLoss',         path: '/erp/reports/profit-loss',        icon: TrendingUp },
+      { labelKey: 'nav.balanceSheet',       path: '/erp/reports/balance-sheet',      icon: Scale },
+      { labelKey: 'nav.cashFlow',           path: '/erp/reports/cash-flow',          icon: Waves },
+      { labelKey: 'nav.trialBalance',       path: '/erp/reports/trial-balance',      icon: PieChart },
+      { labelKey: 'nav.arAging',            path: '/erp/reports/ar-aging',           icon: Clock },
+      { labelKey: 'nav.apAging',            path: '/erp/reports/ap-aging',           icon: Clock },
+      { labelKey: 'nav.generalLedger',      path: '/erp/reports/general-ledger',     icon: BookOpen },
+      { labelKey: 'nav.bankReconciliation', path: '/erp/reports/bank-reconciliation', icon: Landmark },
     ],
   },
   {

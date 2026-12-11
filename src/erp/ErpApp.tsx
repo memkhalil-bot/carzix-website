@@ -30,6 +30,15 @@ import { ContactMessages } from './pages/requests/ContactMessages';
 import { PermissionMatrix } from './pages/settings/PermissionMatrix';
 import { ApprovalLimits } from './pages/settings/ApprovalLimits';
 import { ExecutiveDashboard } from './pages/reports/ExecutiveDashboard';
+import { TrialBalance } from './pages/reports/TrialBalance';
+import { ProfitLoss } from './pages/reports/ProfitLoss';
+import { BalanceSheet } from './pages/reports/BalanceSheet';
+import { CashFlow } from './pages/reports/CashFlow';
+import { ARAgingReport } from './pages/reports/ARAgingReport';
+import { APAgingReport } from './pages/reports/APAgingReport';
+import { GeneralLedger } from './pages/reports/GeneralLedger';
+import { BankReconciliation } from './pages/reports/BankReconciliation';
+import { SalesReturnList } from './pages/sales/SalesReturnList';
 
 function GuardedRoutes() {
   const { user, loading } = useAuth();
@@ -75,12 +84,23 @@ function GuardedRoutes() {
       <Route path="/erp/sales/delivery-notes" component={DeliveryNoteList} />
       <Route path="/erp/sales/payments" component={PaymentSubmissionList} />
       <Route path="/erp/sales/targets" component={SalesTargets} />
+      <Route path="/erp/sales/returns" component={SalesReturnList} />
 
       {/* Finance */}
       <Route path="/erp/finance/expenses" component={ExpenseList} />
       <Route path="/erp/finance/credit-notes" component={CreditNoteList} />
       <Route path="/erp/finance/journals" component={JournalList} />
       <Route path="/erp/finance/chart-of-accounts" component={ChartOfAccounts} />
+
+      {/* Financial Reports */}
+      <Route path="/erp/reports/trial-balance" component={TrialBalance} />
+      <Route path="/erp/reports/profit-loss" component={ProfitLoss} />
+      <Route path="/erp/reports/balance-sheet" component={BalanceSheet} />
+      <Route path="/erp/reports/cash-flow" component={CashFlow} />
+      <Route path="/erp/reports/ar-aging" component={ARAgingReport} />
+      <Route path="/erp/reports/ap-aging" component={APAgingReport} />
+      <Route path="/erp/reports/general-ledger" component={GeneralLedger} />
+      <Route path="/erp/reports/bank-reconciliation" component={BankReconciliation} />
 
       {/* Website Requests */}
       <Route path="/erp/requests/products" component={ProductRequests} />

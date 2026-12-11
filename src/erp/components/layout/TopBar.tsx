@@ -4,9 +4,11 @@ import { useLang } from '../../contexts/LangContext';
 interface Props {
   title: string;
   onMenuClick: () => void;
+  icon?: React.ReactNode;
+  actions?: React.ReactNode;
 }
 
-export function TopBar({ title, onMenuClick }: Props) {
+export function TopBar({ title, onMenuClick, icon, actions }: Props) {
   const { setLang, isAr } = useLang();
 
   return (
@@ -18,10 +20,12 @@ export function TopBar({ title, onMenuClick }: Props) {
         >
           <Menu size={20} />
         </button>
+        {icon && <span className="text-gray-400">{icon}</span>}
         <h1 className="text-base font-semibold text-gray-900 dark:text-white">{title}</h1>
       </div>
 
       <div className="flex items-center gap-2">
+        {actions}
         <button
           onClick={() => setLang(isAr ? 'en' : 'ar')}
           className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"

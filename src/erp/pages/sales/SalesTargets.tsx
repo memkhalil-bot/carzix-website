@@ -35,10 +35,14 @@ export function SalesTargets() {
     target_qar: '', notes: '',
   });
 
+  const withTimeout = <T,>(p: Promise<T>, ms = 15000): Promise<T> =>
+    Promise.race([p, new Promise<T>((_, rej) => setTimeout(() => rej(new Error('Request timed out')), ms))]);
+
   const load = () => {
     setLoading(true);
-    Promise.all([fetchTargets(), fetchCommissions()])
-      .then(([t, c]) => { setTargets(t); setCommissions(c); })
+    setMsg('');
+    Promise.all([withTimeout(fetchTargets()), withTimeout(fetchCommissions())])
+      .then(([tgt, com]) => { setTargets(tgt); setCommissions(com); })
       .catch(e => setMsg(e.message))
       .finally(() => setLoading(false));
   };
@@ -52,24 +56,24 @@ export function SalesTargets() {
 
   const targetCols: Column<SalesTarget>[] = [
     {
-      key: 'employee', label: lang === 'ar' ? 'الموظف' : 'Employee',
+      key: 'employee', header: lang === 'ar' ? 'الموظف' : 'Employee',
       render: r => <span className="font-medium">{empName(r)}</span>,
     },
     {
-      key: 'period', label: lang === 'ar' ? 'الفترة' : 'Period',
+      key: 'period', header: lang === 'ar' ? 'الفترة' : 'Period',
       render: r => <span className="text-xs">{fmtDate(r.period_start)} – {fmtDate(r.period_end)}</span>,
     },
-    { key: 'period_type', label: lang === 'ar' ? 'نوع' : 'Type', render: r => <StatusPill status={r.period} /> },
+    { key: 'period_type', header: lang === 'ar' ? 'نوع' : 'Type', render: r => <StatusPill status={r.period} /> },
     {
-      key: 'target_qar', label: lang === 'ar' ? 'الهدف' : 'Target',
+      key: 'target_qar', header: lang === 'ar' ? 'الهدف' : 'Target',
       render: r => <span className="font-mono">{fmtQAR(r.target_qar)}</span>,
     },
     {
-      key: 'achieved_qar', label: lang === 'ar' ? 'المحقق' : 'Achieved',
+      key: 'achieved_qar', header: lang === 'ar' ? 'المحقق' : 'Achieved',
       render: r => <span className="font-mono">{fmtQAR(r.achieved_qar)}</span>,
     },
     {
-      key: 'progress', label: lang === 'ar' ? 'الإنجاز' : 'Progress',
+      key: 'progress', header: lang === 'ar' ? 'الإنجاز' : 'Progress',
       render: r => {
         const p = pct(r);
         return (
@@ -86,7 +90,7 @@ export function SalesTargets() {
       },
     },
     {
-      key: 'actions', label: '',
+      key: 'actions', header: '',
       render: r => (
         <div className="flex gap-1">
           <button
@@ -114,32 +118,32 @@ export function SalesTargets() {
 
   const commCols: Column<Commission>[] = [
     {
-      key: 'commission_number', label: lang === 'ar' ? 'رقم' : 'Number',
+      key: 'commission_number', header: lang === 'ar' ? 'رقم' : 'Number',
       render: r => <span className="font-mono text-sm">{r.commission_number}</span>,
     },
     {
-      key: 'employee', label: lang === 'ar' ? 'الموظف' : 'Employee',
+      key: 'employee', header: lang === 'ar' ? 'الموظف' : 'Employee',
       render: r => <span>{empName(r)}</span>,
     },
     {
-      key: 'period', label: lang === 'ar' ? 'الفترة' : 'Period',
+      key: 'period', header: lang === 'ar' ? 'الفترة' : 'Period',
       render: r => <span className="text-xs">{fmtDate(r.period_start)} – {fmtDate(r.period_end)}</span>,
     },
     {
-      key: 'base_amount_qar', label: lang === 'ar' ? 'أساس الحساب' : 'Base',
+      key: 'base_amount_qar', header: lang === 'ar' ? 'أساس الحساب' : 'Base',
       render: r => <span className="font-mono">{fmtQAR(r.base_amount_qar)}</span>,
     },
     {
-      key: 'rate_pct', label: lang === 'ar' ? 'النسبة' : 'Rate',
+      key: 'rate_pct', header: lang === 'ar' ? 'النسبة' : 'Rate',
       render: r => <span className="font-mono">{r.rate_pct}%</span>,
     },
     {
-      key: 'commission_qar', label: lang === 'ar' ? 'العمولة' : 'Commission',
+      key: 'commission_qar', header: lang === 'ar' ? 'العمولة' : 'Commission',
       render: r => <span className="font-mono font-semibold text-green-700 dark:text-green-400">{fmtQAR(r.commission_qar)}</span>,
     },
-    { key: 'status', label: lang === 'ar' ? 'الحالة' : 'Status', render: r => <StatusPill status={r.status} /> },
+    { key: 'status', header: lang === 'ar' ? 'الحالة' : 'Status', render: r => <StatusPill status={r.status} /> },
     {
-      key: 'actions', label: '',
+      key: 'actions', header: '',
       render: r => r.status === 'pending' ? (
         <button
           onClick={() => approveCommission(r.id).then(load).catch(e => setMsg(e.message))}
