@@ -1,0 +1,234 @@
+import { supabase } from '../lib/supabase';
+import type { SalesInvoice, SalesOrder, DeliveryNote, Quotation, PaymentMethod, CurrencyCode } from './types';
+
+// Quotations
+export async function fetchQuotations(): Promise<Quotation[]> {
+  const { data, error } = await supabase
+    .from('quotations')
+    .select('*, customers(id,name,name_ar,customer_number)')
+    .order('created_at', { ascending: false });
+  if (error) throw error;
+  return (data ?? []) as any;
+}
+
+export async function createQuotation(fields: {
+  customer_id: string; expiry_date?: string; notes?: string;
+  items: { variant_id: string; quantity: number; unit_price: number; discount_pct: number }[];
+}) {
+  const qtnNumber = await nextDocNumber('QTN');
+  const subtotal = fields.items.reduce((s, i) => s + i.quantity * i.unit_price * (1 - i.discount_pct / 100), 0);
+  const { data: qtn, error } = await supabase
+    .from('quotations')
+    .insert({
+      quotation_number: qtnNumber, customer_id: fields.customer_id,
+      valid_until: fields.expiry_date ?? null, notes: fields.notes ?? null,
+      status: 'draft', subtotal, total_amount: subtotal,
+    })
+    .select()
+    .single();
+  if (error) throw error;
+  if (fields.items.length > 0) {
+    const { error: ie } = await supabase.from('quotation_items').insert(
+      fields.items.map(i => ({ ...i, quotation_id: qtn.id }))
+    );
+    if (ie) throw ie;
+  }
+  return qtn;
+}
+
+// Sales orders
+export async function fetchSalesOrders(): Promise<SalesOrder[]> {
+  const { data, error } = await supabase
+    .from('sales_orders')
+    .select('*, customers(id,name,name_ar,customer_number)')
+    .order('created_at', { ascending: false });
+  if (error) throw error;
+  return (data ?? []) as any;
+}
+
+export async function fetchSalesOrder(id: string) {
+  const { data, error } = await supabase
+    .from('sales_orders')
+    .select('*, customers(*), sales_order_items(*, product_variants(size_ml,sku_suffix,products(name,name_ar)))')
+    .eq('id', id)
+    .single();
+  if (error) throw error;
+  return data as any;
+}
+
+export async function createSalesOrder(fields: {
+  customer_id: string; order_date: string; expected_delivery?: string;
+  notes?: string; quotation_id?: string;
+  items: { variant_id: string; quantity_ordered: number; unit_price: number; discount_pct: number; }[];
+}) {
+  const soNumber = await nextDocNumber('SO');
+  const total = fields.items.reduce((s, i) => s + i.quantity_ordered * i.unit_price * (1 - i.discount_pct / 100), 0);
+  const { data: so, error } = await supabase
+    .from('sales_orders')
+    .insert({
+      order_number: soNumber, customer_id: fields.customer_id,
+      order_date: fields.order_date, expected_delivery: fields.expected_delivery ?? null,
+      notes: fields.notes ?? null, quotation_id: fields.quotation_id ?? null,
+      status: 'draft', subtotal: total, total_amount: total,
+    })
+    .select()
+    .single();
+  if (error) throw error;
+  if (fields.items.length > 0) {
+    const { error: ie } = await supabase.from('sales_order_items').insert(
+      fields.items.map(i => ({
+        variant_id: i.variant_id, quantity_ordered: i.quantity_ordered,
+        unit_price: i.unit_price, discount_pct: i.discount_pct,
+        order_id: so.id, quantity_reserved: 0, quantity_delivered: 0,
+      }))
+    );
+    if (ie) throw ie;
+  }
+  return so;
+}
+
+// Sales invoices
+export async function fetchSalesInvoices(): Promise<SalesInvoice[]> {
+  const { data, error } = await supabase
+    .from('sales_invoices')
+    .select('*, customers(id,name,name_ar,customer_number)')
+    .order('created_at', { ascending: false });
+  if (error) throw error;
+  return (data ?? []) as any;
+}
+
+export async function fetchSalesInvoice(id: string) {
+  const { data, error } = await supabase
+    .from('sales_invoices')
+    .select('*, customers(*), sales_invoice_items(*, product_variants(size_ml,sku_suffix,products(name,name_ar))), payment_submissions(*)')
+    .eq('id', id)
+    .single();
+  if (error) throw error;
+  return data as any;
+}
+
+export async function createSalesInvoice(fields: {
+  customer_id: string; customer_name: string;
+  issue_date: string; due_date: string;
+  vat_amount?: number; order_id?: string;
+  items: { variant_id: string; quantity: number; unit_price: number; discount_pct: number; line_total: number; }[];
+}) {
+  const invNumber = await nextDocNumber('INV');
+  const subtotal = fields.items.reduce((s, i) => s + i.line_total, 0);
+  const vat = fields.vat_amount ?? 0;
+  const { data: inv, error } = await supabase
+    .from('sales_invoices')
+    .insert({
+      invoice_number: invNumber, customer_id: fields.customer_id,
+      customer_name: fields.customer_name, status: 'draft',
+      issue_date: fields.issue_date, due_date: fields.due_date,
+      subtotal, vat_amount: vat, total_amount: subtotal + vat,
+      amount_paid: 0, order_id: fields.order_id ?? null,
+    })
+    .select()
+    .single();
+  if (error) throw error;
+  if (fields.items.length > 0) {
+    const { error: ie } = await supabase.from('sales_invoice_items').insert(
+      fields.items.map(i => ({ ...i, invoice_id: inv.id }))
+    );
+    if (ie) throw ie;
+  }
+  return inv;
+}
+
+export async function confirmInvoice(invoiceId: string): Promise<void> {
+  const { error } = await supabase.rpc('confirm_invoice', { p_invoice_id: invoiceId });
+  if (error) throw error;
+}
+
+// Delivery notes
+export async function fetchDeliveryNotes(): Promise<DeliveryNote[]> {
+  const { data, error } = await supabase
+    .from('delivery_notes')
+    .select('*, customers(id,name,name_ar,customer_number)')
+    .order('created_at', { ascending: false });
+  if (error) throw error;
+  return (data ?? []) as any;
+}
+
+export async function createDeliveryNote(fields: {
+  customer_id: string; customer_name: string;
+  order_id?: string; warehouse_id: string;
+  dispatch_date: string; shipping_address?: string;
+  driver_name?: string; vehicle_ref?: string; notes?: string;
+  items: { variant_id: string; description: string; quantity_ordered: number; quantity_dispatched: number }[];
+}) {
+  const dnNumber = await nextDocNumber('DN');
+  const { data: dn, error } = await supabase
+    .from('delivery_notes')
+    .insert({
+      dn_number: dnNumber, customer_id: fields.customer_id,
+      customer_name: fields.customer_name, order_id: fields.order_id ?? null,
+      warehouse_id: fields.warehouse_id, dispatch_date: fields.dispatch_date,
+      shipping_address: fields.shipping_address ?? null, status: 'draft',
+      driver_name: fields.driver_name ?? null, vehicle_ref: fields.vehicle_ref ?? null,
+      notes: fields.notes ?? null,
+    })
+    .select()
+    .single();
+  if (error) throw error;
+  if (fields.items.length > 0) {
+    const { error: ie } = await supabase.from('delivery_note_items').insert(
+      fields.items.map(i => ({
+        variant_id: i.variant_id, description: i.description,
+        quantity_ordered: i.quantity_ordered, quantity_dispatched: i.quantity_dispatched,
+        dn_id: dn.id,
+      }))
+    );
+    if (ie) throw ie;
+  }
+  return dn;
+}
+
+export async function dispatchDeliveryNote(dnId: string): Promise<void> {
+  const { error } = await supabase.rpc('dispatch_delivery_note', { p_dn_id: dnId });
+  if (error) throw error;
+}
+
+// Payment workflow
+export async function submitPayment(params: {
+  amount: number; method: PaymentMethod; currency?: CurrencyCode;
+  invoice_id?: string; si_id?: string; payment_date?: string;
+  bank_reference?: string; evidence_url?: string; notes?: string;
+}): Promise<string> {
+  const { data, error } = await supabase.rpc('submit_payment', {
+    p_amount: params.amount,
+    p_method: params.method,
+    p_currency: params.currency ?? 'QAR',
+    p_invoice_id: params.invoice_id ?? null,
+    p_si_id: params.si_id ?? null,
+    p_payment_date: params.payment_date ?? new Date().toISOString().slice(0, 10),
+    p_bank_reference: params.bank_reference ?? null,
+    p_evidence_url: params.evidence_url ?? null,
+    p_notes: params.notes ?? null,
+  });
+  if (error) throw error;
+  return data as string;
+}
+
+export async function verifyPayment(submissionId: string, note?: string): Promise<void> {
+  const { error } = await supabase.rpc('verify_payment_submission', {
+    p_submission_id: submissionId, p_note: note ?? null,
+  });
+  if (error) throw error;
+}
+
+export async function approvePayment(submissionId: string): Promise<string> {
+  const { data, error } = await supabase.rpc('approve_payment_submission', {
+    p_submission_id: submissionId,
+  });
+  if (error) throw error;
+  return data as string;
+}
+
+async function nextDocNumber(type: string): Promise<string> {
+  const { data, error } = await supabase.rpc('next_document_number', { p_type: type });
+  if (error) throw error;
+  return data as string;
+}

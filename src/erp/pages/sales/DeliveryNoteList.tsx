@@ -1,0 +1,137 @@
+import { useEffect, useState } from 'react';
+import { Plus, Truck } from 'lucide-react';
+import { Shell } from '../../components/layout/Shell';
+import { DataTable, type Column } from '../../components/ui/DataTable';
+import { StatusPill } from '../../components/ui/StatusPill';
+import { SearchBar } from '../../components/ui/SearchBar';
+import { Drawer } from '../../components/ui/Drawer';
+import { FormField } from '../../components/ui/FormField';
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
+import { useLang } from '../../contexts/LangContext';
+import { t } from '../../i18n';
+import { fetchDeliveryNotes, createDeliveryNote, dispatchDeliveryNote } from '../../api/sales';
+import { fetchCustomers } from '../../api/customers';
+import { fetchAllVariants } from '../../api/products';
+import type { DeliveryNote } from '../../api/types';
+import { fmtDate, todayISO } from '../../lib/format';
+
+const DEFAULT_WAREHOUSE = '00000000-0000-0000-0001-000000000001';
+
+export function DeliveryNoteList() {
+  const { lang, isAr } = useLang();
+  const [rows, setRows] = useState<DeliveryNote[]>([]);
+  const [customers, setCustomers] = useState<any[]>([]);
+  const [variants, setVariants] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [dispatchTarget, setDispatchTarget] = useState<DeliveryNote | null>(null);
+  const [form, setForm] = useState({ customer_id: '', delivery_date: todayISO(), shipping_address: '', notes: '' });
+  const [items, setItems] = useState<{ variant_id: string; quantity: number }[]>([{ variant_id: '', quantity: 1 }]);
+  const [saving, setSaving] = useState(false);
+  const [msg, setMsg] = useState('');
+
+  const load = () => {
+    setLoading(true);
+    Promise.all([fetchDeliveryNotes(), fetchCustomers(), fetchAllVariants()])
+      .then(([dn, c, v]) => { setRows(dn); setCustomers(c); setVariants(v); })
+      .catch(e => setMsg(e.message))
+      .finally(() => setLoading(false));
+  };
+  useEffect(load, []);
+
+  const filtered = rows.filter(r => {
+    const q = search.toLowerCase();
+    const rr = r as any;
+    return !q || rr.dn_number?.toLowerCase().includes(q) || (r.customers as any)?.name_en?.toLowerCase().includes(q);
+  });
+
+  const handleCreate = async () => {
+    if (!form.customer_id) return;
+    const validItems = items.filter(i => i.variant_id && i.quantity > 0);
+    if (!validItems.length) return;
+    setSaving(true);
+    try {
+      await createDeliveryNote({ ...form, warehouse_id: DEFAULT_WAREHOUSE, items: validItems });
+      setDrawerOpen(false);
+      load();
+    } catch (e: any) { setMsg(e.message); }
+    finally { setSaving(false); }
+  };
+
+  const handleDispatch = async () => {
+    if (!dispatchTarget) return;
+    setSaving(true);
+    try {
+      await dispatchDeliveryNote(dispatchTarget.id);
+      setDispatchTarget(null);
+      load();
+    } catch (e: any) { setMsg(e.message); }
+    finally { setSaving(false); }
+  };
+
+  const columns: Column<DeliveryNote>[] = [
+    { key: 'id', header: lang === 'ar' ? 'رقم التسليم' : 'DN #', sortable: false, render: r => (r as any).dn_number || '—' },
+    { key: 'customer_id', header: t('sales.customer', lang), render: r => { const c = r.customers as any; return isAr ? c?.name_ar || c?.name_en || '—' : c?.name_en || '—'; } },
+    { key: 'delivery_date', header: lang === 'ar' ? 'تاريخ التسليم' : 'Delivery Date', render: r => fmtDate((r as any).dispatch_date || r.delivery_date) },
+    { key: 'status', header: t('common.status', lang), render: r => <StatusPill status={r.status} label={r.status} /> },
+    { key: 'notes', header: t('common.actions', lang), render: r => r.status === 'draft' ? (
+      <button onClick={e => { e.stopPropagation(); setDispatchTarget(r); }} className="inline-flex items-center gap-1 text-xs text-blue-600 hover:underline">
+        <Truck size={12} />{lang === 'ar' ? 'إرسال' : 'Dispatch'}
+      </button>
+    ) : null },
+  ];
+
+  return (
+    <Shell title={lang === 'ar' ? 'مذكرات التسليم' : 'Delivery Notes'}>
+      <div className="space-y-4">
+        {msg && <div className="text-sm text-red-600 bg-red-50 dark:bg-red-900/20 px-4 py-2 rounded-lg">{msg}</div>}
+        <div className="flex gap-3 items-center justify-between">
+          <SearchBar value={search} onChange={setSearch} />
+          <button onClick={() => { setForm({ customer_id: '', delivery_date: todayISO(), shipping_address: '', notes: '' }); setItems([{ variant_id: '', quantity: 1 }]); setDrawerOpen(true); }}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium">
+            <Plus size={15} /> {lang === 'ar' ? 'مذكرة تسليم جديدة' : 'New Delivery Note'}
+          </button>
+        </div>
+        <DataTable data={filtered as any[]} columns={columns as any} keyField="id" loading={loading} emptyMessage={t('common.noData', lang)} stickyHeader />
+      </div>
+
+      <ConfirmDialog open={!!dispatchTarget} onClose={() => setDispatchTarget(null)} onConfirm={handleDispatch} loading={saving}
+        title={lang === 'ar' ? 'تأكيد الإرسال' : 'Confirm Dispatch'}
+        message={lang === 'ar' ? `إرسال مذكرة ${dispatchTarget?.delivery_number}؟ سيتم خصم المخزون.` : `Dispatch ${dispatchTarget?.delivery_number}? Inventory will be deducted.`} />
+
+      <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)} title={lang === 'ar' ? 'مذكرة تسليم جديدة' : 'New Delivery Note'} width="w-[560px]"
+        footer={<>
+          <button onClick={() => setDrawerOpen(false)} className="px-4 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg text-gray-700 dark:text-gray-300">{t('common.cancel', lang)}</button>
+          <button onClick={handleCreate} disabled={saving} className="px-4 py-2 text-sm bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium disabled:opacity-50">{saving ? t('common.loading', lang) : t('common.save', lang)}</button>
+        </>}>
+        <div className="space-y-4">
+          <FormField as="select" label={t('sales.customer', lang)} required value={form.customer_id} onChange={e => setForm(p => ({ ...p, customer_id: e.target.value }))}>
+            <option value="">—</option>
+            {customers.map(c => <option key={c.id} value={c.id}>{isAr ? c.name_ar || c.name_en : c.name_en}</option>)}
+          </FormField>
+          <FormField label={lang === 'ar' ? 'تاريخ التسليم' : 'Delivery Date'} type="date" value={form.delivery_date} onChange={e => setForm(p => ({ ...p, delivery_date: e.target.value }))} />
+          <FormField label={lang === 'ar' ? 'عنوان التسليم' : 'Shipping Address'} as="textarea" value={form.shipping_address} onChange={e => setForm(p => ({ ...p, shipping_address: e.target.value }))} rows={2} />
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <p className="text-sm font-medium text-gray-700 dark:text-gray-300">{lang === 'ar' ? 'الأصناف' : 'Items'}</p>
+              <button onClick={() => setItems(p => [...p, { variant_id: '', quantity: 1 }])} className="text-xs text-blue-600 hover:underline">+</button>
+            </div>
+            {items.map((item, i) => (
+              <div key={i} className="grid grid-cols-[1fr_80px_24px] gap-1.5 items-center text-xs mb-1.5">
+                <select value={item.variant_id} onChange={e => setItems(p => p.map((l, idx) => idx === i ? { ...l, variant_id: e.target.value } : l))}
+                  className="rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5">
+                  <option value="">—</option>
+                  {variants.map(v => { const name = isAr ? v.products?.name_ar || v.products?.name_en : v.products?.name_en; return <option key={v.id} value={v.id}>{name} {v.size_ml}mL</option>; })}
+                </select>
+                <input type="number" min="1" value={item.quantity} onChange={e => setItems(p => p.map((l, idx) => idx === i ? { ...l, quantity: parseInt(e.target.value) || 1 } : l))}
+                  className="rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-center" />
+                <button onClick={() => setItems(p => p.filter((_, idx) => idx !== i))} className="text-gray-400 hover:text-red-500">×</button>
+              </div>
+            ))}
+          </div>
+        </div>
+      </Drawer>
+    </Shell>
+  );
+}

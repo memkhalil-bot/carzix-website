@@ -6,6 +6,29 @@ import { ErpDashboard } from './pages/Dashboard';
 import { InventoryList } from './pages/inventory/InventoryList';
 import { CompanySettings } from './pages/settings/CompanySettings';
 import { EmployeeList } from './pages/settings/Employees';
+import { ProductList } from './pages/products/ProductList';
+import { PriceList } from './pages/products/PriceList';
+import { DilutionCalc } from './pages/products/DilutionCalc';
+import { CustomerList } from './pages/customers/CustomerList';
+import { SupplierList } from './pages/suppliers/SupplierList';
+import { PurchaseOrderList } from './pages/procurement/PurchaseOrderList';
+import { GoodsReceiptList } from './pages/procurement/GoodsReceiptList';
+import { SupplierInvoiceList } from './pages/procurement/SupplierInvoiceList';
+import { LandedCostList } from './pages/procurement/LandedCostList';
+import { QuotationList } from './pages/sales/QuotationList';
+import { SalesOrderList } from './pages/sales/SalesOrderList';
+import { SalesInvoiceList } from './pages/sales/SalesInvoiceList';
+import { DeliveryNoteList } from './pages/sales/DeliveryNoteList';
+import { PaymentSubmissionList } from './pages/sales/PaymentSubmissionList';
+import { ExpenseList } from './pages/finance/ExpenseList';
+import { CreditNoteList } from './pages/finance/CreditNoteList';
+import { JournalList } from './pages/finance/JournalList';
+import { ChartOfAccounts } from './pages/finance/ChartOfAccounts';
+import { ProductRequests } from './pages/requests/ProductRequests';
+import { ContactMessages } from './pages/requests/ContactMessages';
+import { PermissionMatrix } from './pages/settings/PermissionMatrix';
+import { ApprovalLimits } from './pages/settings/ApprovalLimits';
+import { ExecutiveDashboard } from './pages/reports/ExecutiveDashboard';
 
 function GuardedRoutes() {
   const { user, loading } = useAuth();
@@ -22,14 +45,54 @@ function GuardedRoutes() {
 
   return (
     <Switch>
+      {/* Dashboard */}
       <Route path="/erp" component={ErpDashboard} />
+      <Route path="/erp/reports/dashboard" component={ExecutiveDashboard} />
+
+      {/* Inventory */}
       <Route path="/erp/inventory" component={InventoryList} />
+
+      {/* Products */}
+      <Route path="/erp/products" component={ProductList} />
+      <Route path="/erp/products/prices" component={PriceList} />
+      <Route path="/erp/products/dilution" component={DilutionCalc} />
+
+      {/* Customers & Suppliers */}
+      <Route path="/erp/customers" component={CustomerList} />
+      <Route path="/erp/suppliers" component={SupplierList} />
+
+      {/* Procurement */}
+      <Route path="/erp/procurement/purchase-orders" component={PurchaseOrderList} />
+      <Route path="/erp/procurement/goods-receipts" component={GoodsReceiptList} />
+      <Route path="/erp/procurement/supplier-invoices" component={SupplierInvoiceList} />
+      <Route path="/erp/procurement/landed-costs" component={LandedCostList} />
+
+      {/* Sales */}
+      <Route path="/erp/sales/quotations" component={QuotationList} />
+      <Route path="/erp/sales/orders" component={SalesOrderList} />
+      <Route path="/erp/sales/invoices" component={SalesInvoiceList} />
+      <Route path="/erp/sales/delivery-notes" component={DeliveryNoteList} />
+      <Route path="/erp/sales/payments" component={PaymentSubmissionList} />
+
+      {/* Finance */}
+      <Route path="/erp/finance/expenses" component={ExpenseList} />
+      <Route path="/erp/finance/credit-notes" component={CreditNoteList} />
+      <Route path="/erp/finance/journals" component={JournalList} />
+      <Route path="/erp/finance/chart-of-accounts" component={ChartOfAccounts} />
+
+      {/* Website Requests */}
+      <Route path="/erp/requests/products" component={ProductRequests} />
+      <Route path="/erp/requests/messages" component={ContactMessages} />
+
+      {/* Settings */}
       <Route path="/erp/settings" component={CompanySettings} />
       <Route path="/erp/employees" component={EmployeeList} />
-      {/* Phase 3: products, sales, procurement, finance, customers, requests, reports */}
+      <Route path="/erp/settings/permissions" component={PermissionMatrix} />
+      <Route path="/erp/settings/approval-limits" component={ApprovalLimits} />
+
       <Route>
         <div className="min-h-screen flex items-center justify-center text-gray-400 text-sm">
-          Module coming in Phase 3
+          Page not found
         </div>
       </Route>
     </Switch>

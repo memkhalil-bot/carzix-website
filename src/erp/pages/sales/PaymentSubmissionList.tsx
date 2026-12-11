@@ -1,0 +1,122 @@
+import { useEffect, useState } from 'react';
+import { Plus, CheckCircle, Shield } from 'lucide-react';
+import { Shell } from '../../components/layout/Shell';
+import { DataTable, type Column } from '../../components/ui/DataTable';
+import { StatusPill } from '../../components/ui/StatusPill';
+import { SearchBar } from '../../components/ui/SearchBar';
+import { Drawer } from '../../components/ui/Drawer';
+import { FormField } from '../../components/ui/FormField';
+import { useLang } from '../../contexts/LangContext';
+import { t } from '../../i18n';
+import { fetchPaymentSubmissions, submitPayment, verifyPaymentSubmission, approvePaymentSubmission } from '../../api/payments';
+import { fetchSalesInvoices } from '../../api/sales';
+import type { PaymentSubmission } from '../../api/types';
+import { fmtQAR, fmtDate, todayISO, uuid } from '../../lib/format';
+
+export function PaymentSubmissionList() {
+  const { lang } = useLang();
+  const [rows, setRows] = useState<PaymentSubmission[]>([]);
+  const [invoices, setInvoices] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [form, setForm] = useState({ invoice_id: '', amount: '', method: 'bank_transfer', payment_date: todayISO(), bank_reference: '', notes: '' });
+  const [saving, setSaving] = useState(false);
+  const [msg, setMsg] = useState('');
+
+  const load = () => {
+    setLoading(true);
+    Promise.all([fetchPaymentSubmissions(), fetchSalesInvoices()])
+      .then(([ps, inv]) => { setRows(ps); setInvoices(inv.filter(i => i.amount_due_qar > 0)); })
+      .catch(e => setMsg(e.message))
+      .finally(() => setLoading(false));
+  };
+  useEffect(load, []);
+
+  const filtered = rows.filter(r => {
+    const q = search.toLowerCase();
+    return !q || r.id.toLowerCase().includes(q);
+  });
+
+  const handleSubmit = async () => {
+    if (!form.invoice_id || !form.amount) return;
+    setSaving(true);
+    try {
+      await submitPayment({ invoice_id: form.invoice_id, amount: parseFloat(form.amount), method: form.method as any, payment_date: form.payment_date, bank_reference: form.bank_reference || undefined, notes: form.notes || undefined, idempotency_key: uuid() });
+      setDrawerOpen(false);
+      load();
+    } catch (e: any) { setMsg(e.message); }
+    finally { setSaving(false); }
+  };
+
+  const handleVerify = async (id: string) => {
+    try { await verifyPaymentSubmission(id); load(); }
+    catch (e: any) { setMsg(e.message); }
+  };
+
+  const handleApprove = async (id: string) => {
+    try { await approvePaymentSubmission(id); load(); }
+    catch (e: any) { setMsg(e.message); }
+  };
+
+  const columns: Column<PaymentSubmission>[] = [
+    { key: 'payment_date', header: lang === 'ar' ? 'تاريخ الدفع' : 'Date', render: r => fmtDate(r.payment_date) },
+    { key: 'invoice_id', header: lang === 'ar' ? 'الفاتورة' : 'Invoice', render: r => { const inv = invoices.find(i => i.id === r.invoice_id); return inv?.invoice_number || r.invoice_id?.slice(0, 8) || '—'; } },
+    { key: 'amount_qar', header: lang === 'ar' ? 'المبلغ' : 'Amount', align: 'right', render: r => fmtQAR(r.amount_qar) },
+    { key: 'payment_method', header: t('common.method', lang), render: r => r.payment_method },
+    { key: 'bank_reference', header: t('common.reference', lang), render: r => r.bank_reference || '—' },
+    { key: 'status', header: t('common.status', lang), render: r => <StatusPill status={r.status} label={r.status} /> },
+    { key: 'id', header: t('common.actions', lang), render: r => (
+      <div className="flex gap-2">
+        {r.status === 'submitted' && <button onClick={e => { e.stopPropagation(); handleVerify(r.id); }} className="inline-flex items-center gap-1 text-xs text-blue-600 hover:underline"><CheckCircle size={12} />{lang === 'ar' ? 'تحقق' : 'Verify'}</button>}
+        {r.status === 'verified' && <button onClick={e => { e.stopPropagation(); handleApprove(r.id); }} className="inline-flex items-center gap-1 text-xs text-green-600 hover:underline"><Shield size={12} />{lang === 'ar' ? 'اعتماد' : 'Approve'}</button>}
+      </div>
+    ) },
+  ];
+
+  return (
+    <Shell title={lang === 'ar' ? 'تقديم المدفوعات' : 'Payment Submissions'}>
+      <div className="space-y-4">
+        {msg && <div className="text-sm text-red-600 bg-red-50 dark:bg-red-900/20 px-4 py-2 rounded-lg">{msg}</div>}
+
+        <div className="bg-blue-50 dark:bg-blue-900/20 rounded-lg p-3 text-xs text-blue-700 dark:text-blue-300">
+          {lang === 'ar'
+            ? 'سير العمل: تقديم → تحقق → اعتماد → تسجيل محاسبي'
+            : 'Workflow: Submit → Verify → Approve → Post to accounting'}
+        </div>
+
+        <div className="flex gap-3 items-center justify-between">
+          <SearchBar value={search} onChange={setSearch} />
+          <button onClick={() => { setForm({ invoice_id: '', amount: '', method: 'bank_transfer', payment_date: todayISO(), bank_reference: '', notes: '' }); setDrawerOpen(true); }}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium">
+            <Plus size={15} /> {lang === 'ar' ? 'تقديم دفعة' : 'Submit Payment'}
+          </button>
+        </div>
+        <DataTable data={filtered as any[]} columns={columns as any} keyField="id" loading={loading} emptyMessage={t('common.noData', lang)} stickyHeader />
+      </div>
+
+      <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)} title={lang === 'ar' ? 'تقديم دفعة جديدة' : 'Submit Payment'} width="w-[440px]"
+        footer={<>
+          <button onClick={() => setDrawerOpen(false)} className="px-4 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg text-gray-700 dark:text-gray-300">{t('common.cancel', lang)}</button>
+          <button onClick={handleSubmit} disabled={saving} className="px-4 py-2 text-sm bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium disabled:opacity-50">{saving ? t('common.loading', lang) : lang === 'ar' ? 'تقديم' : 'Submit'}</button>
+        </>}>
+        <div className="space-y-4">
+          <FormField as="select" label={lang === 'ar' ? 'الفاتورة' : 'Invoice'} required value={form.invoice_id} onChange={e => setForm(p => ({ ...p, invoice_id: e.target.value }))}>
+            <option value="">—</option>
+            {invoices.map(i => <option key={i.id} value={i.id}>{i.invoice_number} — {fmtQAR(i.amount_due_qar)}</option>)}
+          </FormField>
+          <FormField label={lang === 'ar' ? 'المبلغ (ريال)' : 'Amount (QAR)'} type="number" min="0" step="0.01" required value={form.amount} onChange={e => setForm(p => ({ ...p, amount: e.target.value }))} />
+          <FormField as="select" label={t('common.method', lang)} value={form.method} onChange={e => setForm(p => ({ ...p, method: e.target.value }))}>
+            <option value="bank_transfer">{t('common.bank_transfer', lang)}</option>
+            <option value="cheque">{t('common.cheque', lang)}</option>
+            <option value="cash">{t('common.cash', lang)}</option>
+            <option value="card">{t('common.card', lang)}</option>
+          </FormField>
+          <FormField label={lang === 'ar' ? 'تاريخ الدفع' : 'Payment Date'} type="date" value={form.payment_date} onChange={e => setForm(p => ({ ...p, payment_date: e.target.value }))} />
+          <FormField label={t('common.reference', lang)} value={form.bank_reference} onChange={e => setForm(p => ({ ...p, bank_reference: e.target.value }))} />
+          <FormField as="textarea" label={t('common.notes', lang)} value={form.notes} onChange={e => setForm(p => ({ ...p, notes: e.target.value }))} rows={2} />
+        </div>
+      </Drawer>
+    </Shell>
+  );
+}

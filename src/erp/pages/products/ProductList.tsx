@@ -1,0 +1,184 @@
+import { useEffect, useState } from 'react';
+import { Plus, FlaskConical, List } from 'lucide-react';
+import { Shell } from '../../components/layout/Shell';
+import { DataTable, type Column } from '../../components/ui/DataTable';
+import { StatusPill } from '../../components/ui/StatusPill';
+import { SearchBar } from '../../components/ui/SearchBar';
+import { Drawer } from '../../components/ui/Drawer';
+import { FormField } from '../../components/ui/FormField';
+import { useLang } from '../../contexts/LangContext';
+import { t } from '../../i18n';
+import { fetchProducts, fetchCategories, upsertProduct, togglePublished } from '../../api/products';
+import type { Product, Category } from '../../api/types';
+import { Link } from 'wouter';
+
+export function ProductList() {
+  const { lang, isAr } = useLang();
+  const [products, setProducts] = useState<Product[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
+  const [catFilter, setCatFilter] = useState('');
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [editing, setEditing] = useState<Partial<Product> | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [msg, setMsg] = useState('');
+
+  const load = () => {
+    setLoading(true);
+    Promise.all([fetchProducts(), fetchCategories()])
+      .then(([p, c]) => { setProducts(p); setCategories(c); })
+      .catch(e => setMsg(e.message))
+      .finally(() => setLoading(false));
+  };
+
+  useEffect(load, []);
+
+  const filtered = products.filter(p => {
+    const q = search.toLowerCase();
+    const matchSearch = !q || p.name_en.toLowerCase().includes(q) || p.name_ar?.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q);
+    const matchCat = !catFilter || p.category_id === catFilter;
+    return matchSearch && matchCat;
+  });
+
+  const openNew = () => { setEditing({ is_published: false, features: [] }); setDrawerOpen(true); };
+  const openEdit = (p: Product) => { setEditing(p); setDrawerOpen(true); };
+
+  const handleSave = async () => {
+    if (!editing?.name_en || !editing?.sku) return;
+    setSaving(true);
+    try {
+      await upsertProduct(editing);
+      setDrawerOpen(false);
+      load();
+    } catch (e: any) {
+      setMsg(e.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleToggle = async (p: Product) => {
+    try {
+      await togglePublished(p.id, !p.is_published);
+      setProducts(prev => prev.map(x => x.id === p.id ? { ...x, is_published: !p.is_published } : x));
+    } catch (e: any) {
+      setMsg(e.message);
+    }
+  };
+
+  const columns: Column<Product>[] = [
+    { key: 'sku', header: t('products.sku', lang), sortable: true },
+    {
+      key: 'name_en',
+      header: t('products.nameEn', lang),
+      sortable: true,
+      render: p => isAr ? (p.name_ar || p.name_en) : p.name_en,
+    },
+    {
+      key: 'category_id',
+      header: t('products.category', lang),
+      render: p => {
+        const cat = p.product_categories as unknown as Category | undefined;
+        if (!cat) return '—';
+        return isAr ? cat.name_ar : cat.name_en;
+      },
+    },
+    {
+      key: 'is_published',
+      header: t('products.published', lang),
+      align: 'center',
+      render: p => (
+        <button onClick={e => { e.stopPropagation(); handleToggle(p); }}
+          className={`text-xs px-2 py-0.5 rounded-full font-medium transition-colors ${p.is_published ? 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-200' : 'bg-gray-100 text-gray-500 dark:bg-gray-700'}`}>
+          {p.is_published ? t('products.published', lang) : t('products.draft', lang)}
+        </button>
+      ),
+    },
+    {
+      key: 'product_variants',
+      header: t('products.variants', lang),
+      align: 'center',
+      render: p => (p.product_variants as any[])?.length ?? 0,
+    },
+    {
+      key: 'id',
+      header: t('common.actions', lang),
+      render: p => (
+        <button onClick={e => { e.stopPropagation(); openEdit(p); }}
+          className="text-xs text-blue-600 dark:text-blue-400 hover:underline">
+          {t('common.edit', lang)}
+        </button>
+      ),
+    },
+  ];
+
+  return (
+    <Shell title={t('products.title', lang)}>
+      <div className="space-y-4">
+        {msg && <div className="text-sm text-red-600 bg-red-50 dark:bg-red-900/20 px-4 py-2 rounded-lg">{msg}</div>}
+        <div className="flex flex-wrap gap-3 items-center justify-between">
+          <div className="flex gap-3 items-center">
+            <SearchBar value={search} onChange={setSearch} placeholder={`${t('common.search', lang)}…`} />
+            <select value={catFilter} onChange={e => setCatFilter(e.target.value)}
+              className="rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm">
+              <option value="">{t('products.category', lang)}: {lang === 'ar' ? 'الكل' : 'All'}</option>
+              {categories.map(c => (
+                <option key={c.id} value={c.id}>{isAr ? c.name_ar : c.name_en}</option>
+              ))}
+            </select>
+          </div>
+          <div className="flex gap-2">
+            <Link href="/erp/products/prices">
+              <a className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800">
+                <List size={15} /> {t('products.priceList', lang)}
+              </a>
+            </Link>
+            <Link href="/erp/products/dilution">
+              <a className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800">
+                <FlaskConical size={15} /> {t('products.dilutionCalc', lang)}
+              </a>
+            </Link>
+            <button onClick={openNew}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium">
+              <Plus size={15} /> {t('products.addProduct', lang)}
+            </button>
+          </div>
+        </div>
+        <DataTable data={filtered as any[]} columns={columns as any} keyField="id" loading={loading}
+          emptyMessage={t('common.noData', lang)} onRowClick={p => openEdit(p as unknown as Product)} stickyHeader />
+      </div>
+
+      <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)}
+        title={editing?.id ? t('common.edit', lang) : t('products.addProduct', lang)}
+        footer={
+          <>
+            <button onClick={() => setDrawerOpen(false)} className="px-4 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg text-gray-700 dark:text-gray-300">{t('common.cancel', lang)}</button>
+            <button onClick={handleSave} disabled={saving}
+              className="px-4 py-2 text-sm bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium disabled:opacity-50">
+              {saving ? t('common.loading', lang) : t('common.save', lang)}
+            </button>
+          </>
+        }>
+        <div className="space-y-4">
+          <FormField label={t('products.sku', lang)} required value={editing?.sku ?? ''}
+            onChange={e => setEditing(prev => ({ ...prev, sku: e.target.value }))} />
+          <FormField label={t('products.nameEn', lang)} required value={editing?.name_en ?? ''}
+            onChange={e => setEditing(prev => ({ ...prev, name_en: e.target.value }))} />
+          <FormField label={t('products.nameAr', lang)} value={editing?.name_ar ?? ''}
+            onChange={e => setEditing(prev => ({ ...prev, name_ar: e.target.value }))} />
+          <FormField as="select" label={t('products.category', lang)}
+            value={editing?.category_id ?? ''}
+            onChange={e => setEditing(prev => ({ ...prev, category_id: e.target.value || null }))}>
+            <option value="">—</option>
+            {categories.map(c => <option key={c.id} value={c.id}>{isAr ? c.name_ar : c.name_en}</option>)}
+          </FormField>
+          <FormField as="textarea" label={t('products.features', lang)}
+            hint="One feature per line"
+            value={(editing?.features ?? []).join('\n')}
+            onChange={e => setEditing(prev => ({ ...prev, features: e.target.value.split('\n').filter(Boolean) }))} />
+        </div>
+      </Drawer>
+    </Shell>
+  );
+}

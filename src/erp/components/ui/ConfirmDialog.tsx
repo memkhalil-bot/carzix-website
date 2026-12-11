@@ -1,0 +1,41 @@
+import { Modal } from './Modal';
+
+interface Props {
+  open: boolean;
+  onClose: () => void;
+  onConfirm: () => void;
+  title: string;
+  message: string;
+  confirmLabel?: string;
+  confirmClass?: string;
+  loading?: boolean;
+}
+
+export function ConfirmDialog({
+  open, onClose, onConfirm, title, message,
+  confirmLabel = 'Confirm', confirmClass = 'bg-red-600 hover:bg-red-700', loading,
+}: Props) {
+  return (
+    <Modal open={open} onClose={onClose} title={title} size="sm"
+      footer={
+        <>
+          <button onClick={onClose} disabled={loading}
+            className="px-4 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
+            Cancel
+          </button>
+          <button onClick={onConfirm} disabled={loading}
+            className={`px-4 py-2 text-sm rounded-lg text-white font-medium transition-colors disabled:opacity-50 ${confirmClass}`}>
+            {loading ? (
+              <span className="flex items-center gap-2">
+                <span className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                Processing…
+              </span>
+            ) : confirmLabel}
+          </button>
+        </>
+      }
+    >
+      <p className="text-sm text-gray-600 dark:text-gray-300">{message}</p>
+    </Modal>
+  );
+}

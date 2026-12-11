@@ -1,0 +1,114 @@
+import { useEffect, useState } from 'react';
+import { Plus } from 'lucide-react';
+import { Shell } from '../../components/layout/Shell';
+import { DataTable, type Column } from '../../components/ui/DataTable';
+import { SearchBar } from '../../components/ui/SearchBar';
+import { Drawer } from '../../components/ui/Drawer';
+import { FormField } from '../../components/ui/FormField';
+import { useLang } from '../../contexts/LangContext';
+import { t } from '../../i18n';
+import { fetchCustomers, upsertCustomer } from '../../api/customers';
+import type { Customer } from '../../api/types';
+import { fmtQAR } from '../../lib/format';
+
+export function CustomerList() {
+  const { lang, isAr } = useLang();
+  const [rows, setRows] = useState<Customer[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [editing, setEditing] = useState<Partial<Customer>>({});
+  const [saving, setSaving] = useState(false);
+  const [msg, setMsg] = useState('');
+
+  const load = () => {
+    setLoading(true);
+    fetchCustomers().then(setRows).catch(e => setMsg(e.message)).finally(() => setLoading(false));
+  };
+  useEffect(load, []);
+
+  const filtered = rows.filter(r => {
+    const q = search.toLowerCase();
+    return !q || r.name_en.toLowerCase().includes(q) || r.name_ar?.toLowerCase().includes(q) || r.code.toLowerCase().includes(q);
+  });
+
+  const openNew = () => { setEditing({ credit_limit_qar: 0, balance_qar: 0 }); setDrawerOpen(true); };
+  const openEdit = (r: Customer) => { setEditing(r); setDrawerOpen(true); };
+
+  const handleSave = async () => {
+    if (!editing.name_en) return;
+    setSaving(true);
+    try {
+      await upsertCustomer(editing);
+      setDrawerOpen(false);
+      load();
+    } catch (e: any) {
+      setMsg(e.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const columns: Column<Customer>[] = [
+    { key: 'code', header: t('customers.code', lang), sortable: true },
+    {
+      key: 'name_en', header: t('customers.nameEn', lang), sortable: true,
+      render: r => isAr ? (r.name_ar || r.name_en) : r.name_en,
+    },
+    { key: 'phone', header: t('customers.phone', lang), render: r => r.phone ?? '—' },
+    { key: 'city', header: t('customers.city', lang), render: r => r.city ?? '—' },
+    {
+      key: 'credit_limit_qar', header: t('customers.creditLimit', lang), align: 'right', sortable: true,
+      render: r => fmtQAR(r.credit_limit_qar),
+    },
+    {
+      key: 'balance_qar', header: t('customers.balance', lang), align: 'right', sortable: true,
+      render: r => <span className={r.balance_qar > 0 ? 'text-orange-600 dark:text-orange-400 font-semibold' : ''}>{fmtQAR(r.balance_qar)}</span>,
+    },
+  ];
+
+  return (
+    <Shell title={t('customers.title', lang)}>
+      <div className="space-y-4">
+        {msg && <div className="text-sm text-red-600 bg-red-50 dark:bg-red-900/20 px-4 py-2 rounded-lg">{msg}</div>}
+        <div className="flex gap-3 items-center justify-between">
+          <SearchBar value={search} onChange={setSearch} placeholder={`${t('common.search', lang)}…`} />
+          <button onClick={openNew}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium">
+            <Plus size={15} /> {t('customers.add', lang)}
+          </button>
+        </div>
+        <DataTable data={filtered as any[]} columns={columns as any} keyField="id"
+          loading={loading} emptyMessage={t('common.noData', lang)}
+          onRowClick={r => openEdit(r as unknown as Customer)} stickyHeader />
+      </div>
+
+      <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)}
+        title={editing.id ? t('common.edit', lang) : t('customers.add', lang)}
+        footer={
+          <>
+            <button onClick={() => setDrawerOpen(false)} className="px-4 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg text-gray-700 dark:text-gray-300">{t('common.cancel', lang)}</button>
+            <button onClick={handleSave} disabled={saving}
+              className="px-4 py-2 text-sm bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium disabled:opacity-50">
+              {saving ? t('common.loading', lang) : t('common.save', lang)}
+            </button>
+          </>
+        }>
+        <div className="space-y-4">
+          <FormField label={t('customers.nameEn', lang)} required value={editing.name_en ?? ''}
+            onChange={e => setEditing(p => ({ ...p, name_en: e.target.value }))} />
+          <FormField label={t('customers.nameAr', lang)} value={editing.name_ar ?? ''}
+            onChange={e => setEditing(p => ({ ...p, name_ar: e.target.value }))} />
+          <FormField label={t('customers.phone', lang)} type="tel" value={editing.phone ?? ''}
+            onChange={e => setEditing(p => ({ ...p, phone: e.target.value }))} />
+          <FormField label={lang === 'ar' ? 'البريد الإلكتروني' : 'Email'} type="email" value={editing.email ?? ''}
+            onChange={e => setEditing(p => ({ ...p, email: e.target.value }))} />
+          <FormField label={t('customers.city', lang)} value={editing.city ?? ''}
+            onChange={e => setEditing(p => ({ ...p, city: e.target.value }))} />
+          <FormField label={t('customers.creditLimit', lang)} type="number" min="0" step="100" value={editing.credit_limit_qar ?? 0}
+            onChange={e => setEditing(p => ({ ...p, credit_limit_qar: parseFloat(e.target.value) || 0 }))} />
+        </div>
+      </Drawer>
+    </Shell>
+  );
+}

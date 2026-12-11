@@ -1,0 +1,151 @@
+import { useEffect, useState } from 'react';
+import { Plus } from 'lucide-react';
+import { Shell } from '../../components/layout/Shell';
+import { DataTable, type Column } from '../../components/ui/DataTable';
+import { StatusPill } from '../../components/ui/StatusPill';
+import { SearchBar } from '../../components/ui/SearchBar';
+import { Drawer } from '../../components/ui/Drawer';
+import { FormField } from '../../components/ui/FormField';
+import { useLang } from '../../contexts/LangContext';
+import { t } from '../../i18n';
+import { fetchPurchaseOrders, createPurchaseOrder } from '../../api/procurement';
+import { fetchSuppliers } from '../../api/suppliers';
+import { fetchAllVariants } from '../../api/products';
+import type { PurchaseOrder } from '../../api/types';
+import { fmtUSD, fmtDate, todayISO } from '../../lib/format';
+
+interface LineItem { variant_id: string; quantity_ordered: number; unit_cost_usd: number; }
+
+export function PurchaseOrderList() {
+  const { lang, isAr } = useLang();
+  const [rows, setRows] = useState<PurchaseOrder[]>([]);
+  const [suppliers, setSuppliers] = useState<any[]>([]);
+  const [variants, setVariants] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [form, setForm] = useState({ supplier_id: '', order_date: todayISO(), expected_date: '', currency: 'USD' });
+  const [items, setItems] = useState<LineItem[]>([{ variant_id: '', quantity_ordered: 1, unit_cost_usd: 0 }]);
+  const [saving, setSaving] = useState(false);
+  const [msg, setMsg] = useState('');
+
+  const load = () => {
+    setLoading(true);
+    Promise.all([fetchPurchaseOrders(), fetchSuppliers(), fetchAllVariants()])
+      .then(([po, sup, vars]) => { setRows(po); setSuppliers(sup); setVariants(vars); })
+      .catch(e => setMsg(e.message))
+      .finally(() => setLoading(false));
+  };
+  useEffect(load, []);
+
+  const filtered = rows.filter(r => {
+    const q = search.toLowerCase();
+    return !q || r.po_number.toLowerCase().includes(q) || (r.suppliers as any)?.name_en?.toLowerCase().includes(q);
+  });
+
+  const addLine = () => setItems(prev => [...prev, { variant_id: '', quantity_ordered: 1, unit_cost_usd: 0 }]);
+  const updateLine = (i: number, key: keyof LineItem, val: string | number) =>
+    setItems(prev => prev.map((l, idx) => idx === i ? { ...l, [key]: val } : l));
+  const removeLine = (i: number) => setItems(prev => prev.filter((_, idx) => idx !== i));
+
+  const handleSave = async () => {
+    if (!form.supplier_id) return;
+    const validItems = items.filter(i => i.variant_id && i.quantity_ordered > 0);
+    if (validItems.length === 0) return;
+    setSaving(true);
+    try {
+      await createPurchaseOrder({ ...form, items: validItems });
+      setDrawerOpen(false);
+      load();
+    } catch (e: any) {
+      setMsg(e.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const columns: Column<PurchaseOrder>[] = [
+    { key: 'po_number', header: t('procurement.poNumber', lang), sortable: true },
+    {
+      key: 'supplier_id', header: t('procurement.supplier', lang), sortable: true,
+      render: r => {
+        const s = r.suppliers as any;
+        return isAr ? (s?.name_ar || s?.name_en || '—') : (s?.name_en || '—');
+      },
+    },
+    { key: 'order_date', header: t('procurement.orderDate', lang), render: r => fmtDate(r.order_date) },
+    { key: 'status', header: t('common.status', lang), render: r => <StatusPill status={r.status} label={r.status} /> },
+    { key: 'currency', header: t('suppliers.currency', lang) },
+    { key: 'total_usd', header: t('procurement.totalUSD', lang), align: 'right', sortable: true, render: r => fmtUSD(r.total_usd) },
+  ];
+
+  return (
+    <Shell title={t('procurement.po', lang)}>
+      <div className="space-y-4">
+        {msg && <div className="text-sm text-red-600 bg-red-50 dark:bg-red-900/20 px-4 py-2 rounded-lg">{msg}</div>}
+        <div className="flex gap-3 items-center justify-between">
+          <SearchBar value={search} onChange={setSearch} placeholder={`${t('common.search', lang)}…`} />
+          <button onClick={() => { setForm({ supplier_id: '', order_date: todayISO(), expected_date: '', currency: 'USD' }); setItems([{ variant_id: '', quantity_ordered: 1, unit_cost_usd: 0 }]); setDrawerOpen(true); }}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium">
+            <Plus size={15} /> {t('procurement.addPO', lang)}
+          </button>
+        </div>
+        <DataTable data={filtered as any[]} columns={columns as any} keyField="id" loading={loading} emptyMessage={t('common.noData', lang)} stickyHeader />
+      </div>
+
+      <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)} title={t('procurement.addPO', lang)} width="w-[560px]"
+        footer={
+          <>
+            <button onClick={() => setDrawerOpen(false)} className="px-4 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg text-gray-700 dark:text-gray-300">{t('common.cancel', lang)}</button>
+            <button onClick={handleSave} disabled={saving}
+              className="px-4 py-2 text-sm bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium disabled:opacity-50">
+              {saving ? t('common.loading', lang) : t('common.save', lang)}
+            </button>
+          </>
+        }>
+        <div className="space-y-4">
+          <FormField as="select" label={t('procurement.supplier', lang)} required
+            value={form.supplier_id} onChange={e => setForm(p => ({ ...p, supplier_id: e.target.value }))}>
+            <option value="">— {lang === 'ar' ? 'اختر مورد' : 'Select supplier'} —</option>
+            {suppliers.map(s => <option key={s.id} value={s.id}>{isAr ? s.name_ar || s.name_en : s.name_en}</option>)}
+          </FormField>
+          <div className="grid grid-cols-2 gap-3">
+            <FormField label={t('procurement.orderDate', lang)} type="date" value={form.order_date}
+              onChange={e => setForm(p => ({ ...p, order_date: e.target.value }))} />
+            <FormField label={t('procurement.expectedDate', lang)} type="date" value={form.expected_date}
+              onChange={e => setForm(p => ({ ...p, expected_date: e.target.value }))} />
+          </div>
+
+          <div className="mt-4">
+            <div className="flex items-center justify-between mb-2">
+              <p className="text-sm font-medium text-gray-700 dark:text-gray-300">{lang === 'ar' ? 'الأصناف' : 'Line Items'}</p>
+              <button onClick={addLine} className="text-xs text-blue-600 hover:underline">+ {lang === 'ar' ? 'إضافة صنف' : 'Add line'}</button>
+            </div>
+            <div className="space-y-2">
+              {items.map((item, i) => (
+                <div key={i} className="grid grid-cols-[1fr_80px_90px_28px] gap-2 items-center">
+                  <select value={item.variant_id} onChange={e => updateLine(i, 'variant_id', e.target.value)}
+                    className="rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-xs">
+                    <option value="">—</option>
+                    {variants.map(v => {
+                      const name = isAr ? v.products?.name_ar || v.products?.name_en : v.products?.name_en;
+                      return <option key={v.id} value={v.id}>{name} {v.size_ml}mL</option>;
+                    })}
+                  </select>
+                  <input type="number" min="1" value={item.quantity_ordered} onChange={e => updateLine(i, 'quantity_ordered', parseInt(e.target.value) || 1)}
+                    className="rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-xs text-center" />
+                  <input type="number" min="0" step="0.01" value={item.unit_cost_usd} onChange={e => updateLine(i, 'unit_cost_usd', parseFloat(e.target.value) || 0)}
+                    className="rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-xs text-right" />
+                  <button onClick={() => removeLine(i)} className="text-gray-400 hover:text-red-500 text-xs">×</button>
+                </div>
+              ))}
+            </div>
+            <div className="text-right text-sm font-semibold text-gray-700 dark:text-gray-300 mt-3">
+              {t('common.total', lang)}: {fmtUSD(items.reduce((s, i) => s + i.quantity_ordered * i.unit_cost_usd, 0))}
+            </div>
+          </div>
+        </div>
+      </Drawer>
+    </Shell>
+  );
+}
