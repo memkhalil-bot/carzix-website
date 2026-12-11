@@ -1,0 +1,19 @@
+{
+  "created": "2026-12-11",
+  "source_project": "kryiituxmejqfszinicu",
+  "files": {
+    "products.json":          { "records": 16, "checksum_note": "All 16 active products with AR/EN names, features, sizes, image URLs" },
+    "inventory.json":         { "records": 19, "checksum_note": "19 inventory SKUs with verified USD cost prices; selling_price=0 (unapproved)" },
+    "expenses.json":          { "records": 6,  "checksum_note": "6 historical expenses, total QAR 2,817" }
+  },
+  "document_sequences": {
+    "last_quotation": "DIT-CARZIX-QTN-2026-0001",
+    "last_invoice":   "INV-2026-001",
+    "note": "Both are test documents; next numbers set to 2 in company_settings"
+  },
+  "storage_buckets": {
+    "products": "Public bucket — 16 product images. Must migrate to new project before going live.",
+    "payment-evidence": "Private bucket — empty."
+  },
+  "restoration_procedure": "1) Create new Supabase project. 2) Run migrations 001-013 in order. 3) Copy product images from old storage bucket to new 'products' bucket. 4) Verify expense totals match QAR 2,817. 5) Verify 19 inventory rows exist. 6) Create first admin employee and assign 'owner' role."
+}

@@ -1,0 +1,8 @@
+[
+  {"id":"1d6e9686-7b82-4f1a-bd78-4ae254372aa3","expense_date":"2026-07-03","category":"purchases","description":"شراء ايميل لمدة شهر-يوليو 2026","amount":29,"currency":"QAR","method":"bank","reference":null},
+  {"id":"dd7fffa1-89a4-4298-822e-ef40b703a899","expense_date":"2026-07-04","category":"purchases","description":"شراء جهاز موبيل ماركة ساسمونج","amount":400,"currency":"QAR","method":"bank","reference":null},
+  {"id":"83b8b8fd-931d-4ceb-bb43-03e3cbf11735","expense_date":"2026-07-04","category":"admin","description":"تجديد السجل التجارى","amount":1670,"currency":"QAR","method":"bank","reference":null},
+  {"id":"84fff8a2-b3c7-40c9-af32-a31a7120476b","expense_date":"2026-07-04","category":"purchases","description":"شراء دومين بأسم carzix","amount":89,"currency":"QAR","method":"bank","reference":null},
+  {"id":"ceea26dd-bc73-4dd4-951c-337b324cfd03","expense_date":"2026-07-04","category":"other","description":"شراء ايميل لمدة شهر-يونيو 2026","amount":29,"currency":"QAR","method":"bank","reference":null},
+  {"id":"e7df5088-3f85-46ff-b3b4-a753345d2115","expense_date":"2026-07-04","category":"admin","description":"اضافة نشاط للسجل التجارى","amount":600,"currency":"QAR","method":"bank","reference":null}
+]

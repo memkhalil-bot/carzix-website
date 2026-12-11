@@ -118,12 +118,25 @@ BEGIN
     p_unit_cost_usd, p_reference_type, p_reference_id, p_note, erp_my_employee()
   ) RETURNING id INTO v_txn_id;
 
-  -- Update or create inventory row
+  -- Update or insert inventory row; recompute moving weighted average cost on inbound movements
   SET LOCAL app.bypass_inventory_guard = 'true';
-  INSERT INTO inventory (variant_id, warehouse_id, quantity_on_hand)
-  VALUES (p_variant_id, p_warehouse_id, p_quantity)
+  INSERT INTO inventory (variant_id, warehouse_id, quantity_on_hand, average_cost_usd)
+  VALUES (
+    p_variant_id,
+    p_warehouse_id,
+    p_quantity,
+    COALESCE(p_unit_cost_usd, 0)
+  )
   ON CONFLICT (variant_id, warehouse_id)
   DO UPDATE SET
+    -- moving weighted average: only update cost on inbound (positive quantity)
+    average_cost_usd = CASE
+      WHEN p_quantity > 0 AND p_unit_cost_usd IS NOT NULL
+        THEN (inventory.quantity_on_hand * inventory.average_cost_usd
+              + p_quantity * p_unit_cost_usd)
+             / NULLIF(inventory.quantity_on_hand + p_quantity, 0)
+      ELSE inventory.average_cost_usd
+    END,
     quantity_on_hand = inventory.quantity_on_hand + p_quantity,
     updated_at = now();
 
