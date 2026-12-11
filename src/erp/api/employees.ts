@@ -76,7 +76,7 @@ export async function fetchApprovalEscalations() {
 export async function fetchAllEmployees() {
   const { data, error } = await supabase
     .from('employees')
-    .select('id,full_name,full_name_ar,email,job_title,status,employee_roles(roles(name))')
+    .select('id,full_name,full_name_ar,email,job_title,status,employee_roles!employee_roles_employee_id_fkey(roles(name))')
     .order('full_name');
   if (error) throw error;
   return (data ?? []).map((e: any) => ({
