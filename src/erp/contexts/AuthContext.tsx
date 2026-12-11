@@ -40,7 +40,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .from('employees')
       .select(`
         id, full_name, full_name_ar, email, job_title, avatar_url,
-        employee_roles ( roles ( name ) )
+        employee_roles!employee_roles_employee_id_fkey( roles ( name ) )
       `)
       .eq('auth_user_id', userId)
       .eq('status', 'active')
