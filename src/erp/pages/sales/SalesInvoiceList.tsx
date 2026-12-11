@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Plus, CheckCircle, CreditCard } from 'lucide-react';
+import { Plus, CheckCircle, CreditCard, Printer } from 'lucide-react';
 import { Shell } from '../../components/layout/Shell';
 import { DataTable, type Column } from '../../components/ui/DataTable';
 import { StatusPill } from '../../components/ui/StatusPill';
@@ -14,6 +14,7 @@ import { fetchCustomers } from '../../api/customers';
 import { fetchAllVariants } from '../../api/products';
 import type { SalesInvoice } from '../../api/types';
 import { fmtQAR, fmtDate, todayISO, uuid } from '../../lib/format';
+import { printReceiptVoucher } from '../../lib/vouchers';
 
 interface LineItem { variant_id: string; quantity: number; unit_price_qar: number; discount_pct: number; line_total_qar: number; }
 
@@ -98,9 +99,26 @@ export function SalesInvoiceList() {
     { key: 'total_qar', header: t('common.total', lang), align: 'right', sortable: true, render: r => fmtQAR(r.total_qar) },
     { key: 'amount_due_qar', header: t('sales.amountDue', lang), align: 'right', render: r => <span className={r.amount_due_qar > 0 ? 'text-orange-600 dark:text-orange-400 font-semibold' : ''}>{fmtQAR(r.amount_due_qar)}</span> },
     { key: 'id', header: t('common.actions', lang), render: r => (
-      <div className="flex gap-2">
+      <div className="flex gap-2 items-center">
         {r.status === 'draft' && <button onClick={e => { e.stopPropagation(); handleConfirm(r); }} className="inline-flex items-center gap-1 text-xs text-green-600 hover:underline"><CheckCircle size={12} />{t('sales.confirmInvoice', lang)}</button>}
         {r.status === 'confirmed' && r.amount_due_qar > 0 && <button onClick={e => { e.stopPropagation(); setPayModal(r); setPayForm({ amount: String(r.amount_due_qar), method: 'bank_transfer', payment_date: todayISO(), bank_reference: '' }); }} className="inline-flex items-center gap-1 text-xs text-blue-600 hover:underline"><CreditCard size={12} />{t('sales.recordPayment', lang)}</button>}
+        <button onClick={e => {
+          e.stopPropagation();
+          printReceiptVoucher({
+            number: r.invoice_number,
+            date: r.issue_date,
+            receivedFrom: (r.customers as any)?.name_en || '—',
+            amount: r.amount_paid_qar ?? 0,
+            currency: 'QAR',
+            method: '—',
+            reference: null,
+            invoiceNumber: r.invoice_number,
+            notes: null,
+            companyName: 'CARZIX',
+          });
+        }} className="inline-flex items-center gap-1 text-xs text-gray-400 hover:text-gray-700 dark:hover:text-gray-200" title={lang === 'ar' ? 'طباعة' : 'Print'}>
+          <Printer size={12} />
+        </button>
       </div>
     ) },
   ];

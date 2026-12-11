@@ -2,51 +2,164 @@ import { clsx } from 'clsx';
 import {
   LayoutDashboard, Package, Warehouse, ShoppingCart, Truck,
   DollarSign, Users, MessageSquare, Settings, BarChart2, LogOut, X,
+  ChevronDown, FileText, Receipt, CreditCard, FlaskConical,
+  Tag, ArrowDownToLine, Boxes, Layers, Target, Globe,
+  BookOpen, Building2, UserCog, PieChart,
 } from 'lucide-react';
-import { Link, useRoute } from 'wouter';
+import { useState } from 'react';
+import { Link, useRoute, useLocation } from 'wouter';
 import { useLang } from '../../contexts/LangContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { t } from '../../i18n';
 
-const NAV = [
-  { key: 'dashboard',   path: '/erp',              icon: LayoutDashboard },
-  { key: 'products',    path: '/erp/products',      icon: Package },
-  { key: 'inventory',   path: '/erp/inventory',     icon: Warehouse },
-  { key: 'sales',       path: '/erp/sales',         icon: ShoppingCart },
-  { key: 'procurement', path: '/erp/procurement',   icon: Truck },
-  { key: 'finance',     path: '/erp/finance',       icon: DollarSign },
-  { key: 'customers',   path: '/erp/customers',     icon: Users },
-  { key: 'requests',    path: '/erp/requests',      icon: MessageSquare },
-  { key: 'reports',     path: '/erp/reports',       icon: BarChart2 },
-  { key: 'employees',   path: '/erp/employees',     icon: Users },
-  { key: 'settings',    path: '/erp/settings',      icon: Settings },
-];
-
-interface Props {
-  open: boolean;
-  onClose: () => void;
+interface NavChild { labelKey: string; path: string; icon: React.ElementType; }
+interface NavGroup {
+  key: string;
+  labelKey: string;
+  icon: React.ElementType;
+  path?: string;         // set for single-page items (no children)
+  children?: NavChild[]; // set for expandable groups
 }
 
-function NavItem({ navKey, path, icon: Icon, onClose }: {
-  navKey: string; path: string; icon: typeof LayoutDashboard; onClose: () => void;
-}) {
-  const { lang } = useLang();
-  const [active] = useRoute(path === '/erp' ? '/erp' : `${path}*`);
+const NAV: NavGroup[] = [
+  { key: 'dashboard',   labelKey: 'nav.dashboard',   icon: LayoutDashboard, path: '/erp' },
+  {
+    key: 'products', labelKey: 'nav.products', icon: Package,
+    children: [
+      { labelKey: 'nav.productList',   path: '/erp/products',           icon: Package },
+      { labelKey: 'nav.pricelist',     path: '/erp/products/prices',    icon: Tag },
+      { labelKey: 'nav.dilution',      path: '/erp/products/dilution',  icon: FlaskConical },
+    ],
+  },
+  { key: 'inventory',  labelKey: 'nav.inventory',  icon: Warehouse, path: '/erp/inventory' },
+  { key: 'customers',  labelKey: 'nav.customers',  icon: Users,     path: '/erp/customers' },
+  { key: 'suppliers',  labelKey: 'nav.suppliers',  icon: Building2, path: '/erp/suppliers' },
+  {
+    key: 'sales', labelKey: 'nav.sales', icon: ShoppingCart,
+    children: [
+      { labelKey: 'nav.quotations',    path: '/erp/sales/quotations',     icon: FileText },
+      { labelKey: 'nav.salesOrders',   path: '/erp/sales/orders',         icon: Layers },
+      { labelKey: 'nav.salesInvoices', path: '/erp/sales/invoices',       icon: Receipt },
+      { labelKey: 'nav.deliveryNotes', path: '/erp/sales/delivery-notes', icon: Boxes },
+      { labelKey: 'nav.payments',      path: '/erp/sales/payments',       icon: CreditCard },
+      { labelKey: 'nav.targets',       path: '/erp/sales/targets',        icon: Target },
+    ],
+  },
+  {
+    key: 'procurement', labelKey: 'nav.procurement', icon: Truck,
+    children: [
+      { labelKey: 'nav.purchaseOrders',    path: '/erp/procurement/purchase-orders',   icon: FileText },
+      { labelKey: 'nav.goodsReceipts',     path: '/erp/procurement/goods-receipts',    icon: ArrowDownToLine },
+      { labelKey: 'nav.supplierInvoices',  path: '/erp/procurement/supplier-invoices', icon: Receipt },
+      { labelKey: 'nav.landedCosts',       path: '/erp/procurement/landed-costs',      icon: Layers },
+    ],
+  },
+  {
+    key: 'finance', labelKey: 'nav.finance', icon: DollarSign,
+    children: [
+      { labelKey: 'nav.expenses',       path: '/erp/finance/expenses',         icon: Receipt },
+      { labelKey: 'nav.creditNotes',    path: '/erp/finance/credit-notes',     icon: CreditCard },
+      { labelKey: 'nav.commissions',    path: '/erp/finance/commissions',      icon: Target },
+      { labelKey: 'nav.journals',       path: '/erp/finance/journals',         icon: BookOpen },
+      { labelKey: 'nav.chartOfAccounts',path: '/erp/finance/chart-of-accounts',icon: PieChart },
+    ],
+  },
+  {
+    key: 'requests', labelKey: 'nav.requests', icon: MessageSquare,
+    children: [
+      { labelKey: 'nav.productRequests', path: '/erp/requests/products', icon: Package },
+      { labelKey: 'nav.messages',        path: '/erp/requests/messages', icon: MessageSquare },
+    ],
+  },
+  {
+    key: 'reports', labelKey: 'nav.reports', icon: BarChart2,
+    children: [
+      { labelKey: 'nav.execDashboard', path: '/erp/reports/dashboard', icon: BarChart2 },
+    ],
+  },
+  {
+    key: 'settings', labelKey: 'nav.settings', icon: Settings,
+    children: [
+      { labelKey: 'nav.company',          path: '/erp/settings',                  icon: Building2 },
+      { labelKey: 'nav.employees',        path: '/erp/employees',                 icon: Users },
+      { labelKey: 'nav.permissions',      path: '/erp/settings/permissions',      icon: UserCog },
+      { labelKey: 'nav.approvalLimits',   path: '/erp/settings/approval-limits',  icon: Globe },
+    ],
+  },
+];
 
+function SubItem({ item, onClose }: { item: NavChild; onClose: () => void }) {
+  const { lang } = useLang();
+  const [active] = useRoute(item.path);
+  const Icon = item.icon;
   return (
-    <Link href={path} onClick={onClose}>
+    <Link href={item.path} onClick={onClose}>
       <a className={clsx(
-        'flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors',
+        'flex items-center gap-2.5 pl-9 pr-3 py-2 rounded-md text-sm transition-colors',
         active
-          ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300'
-          : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-900 dark:hover:text-gray-100'
+          ? 'text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/40 font-medium'
+          : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-800'
       )}>
-        <Icon size={18} />
-        <span>{t(`nav.${navKey}`, lang)}</span>
+        <Icon size={15} />
+        <span>{t(item.labelKey, lang)}</span>
       </a>
     </Link>
   );
 }
+
+function NavSection({ group, onClose }: { group: NavGroup; onClose: () => void }) {
+  const { lang } = useLang();
+  const [location] = useLocation();
+  const Icon = group.icon;
+
+  // Single-page item (no children)
+  if (!group.children) {
+    const path = group.path!;
+    const active = path === '/erp' ? location === '/erp' : location.startsWith(path);
+    return (
+      <Link href={path} onClick={onClose}>
+        <a className={clsx(
+          'flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors',
+          active
+            ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300'
+            : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-900 dark:hover:text-gray-100'
+        )}>
+          <Icon size={18} />
+          <span>{t(group.labelKey, lang)}</span>
+        </a>
+      </Link>
+    );
+  }
+
+  // Expandable group: auto-open if any child is active
+  const anyChildActive = group.children.some(c => location.startsWith(c.path));
+  const [open, setOpen] = useState(anyChildActive);
+
+  return (
+    <div>
+      <button
+        onClick={() => setOpen(o => !o)}
+        className={clsx(
+          'w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors',
+          anyChildActive
+            ? 'text-blue-700 dark:text-blue-300'
+            : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-900 dark:hover:text-gray-100'
+        )}
+      >
+        <Icon size={18} />
+        <span className="flex-1 text-left">{t(group.labelKey, lang)}</span>
+        <ChevronDown size={14} className={clsx('transition-transform', open && 'rotate-180')} />
+      </button>
+      {open && (
+        <div className="mt-0.5 space-y-0.5">
+          {group.children.map(c => <SubItem key={c.path} item={c} onClose={onClose} />)}
+        </div>
+      )}
+    </div>
+  );
+}
+
+interface Props { open: boolean; onClose: () => void; }
 
 export function Sidebar({ open, onClose }: Props) {
   const { lang, isAr } = useLang();
@@ -54,15 +167,10 @@ export function Sidebar({ open, onClose }: Props) {
 
   return (
     <>
-      {/* Mobile overlay */}
       {open && (
-        <div
-          className="fixed inset-0 z-20 bg-black/40 lg:hidden"
-          onClick={onClose}
-        />
+        <div className="fixed inset-0 z-20 bg-black/40 lg:hidden" onClick={onClose} />
       )}
 
-      {/* Sidebar panel */}
       <aside className={clsx(
         'fixed inset-y-0 z-30 flex flex-col w-64 bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-700/50 transition-transform duration-200',
         isAr ? 'right-0 border-l' : 'left-0 border-r',
@@ -70,29 +178,24 @@ export function Sidebar({ open, onClose }: Props) {
         'lg:translate-x-0 lg:static lg:z-auto lg:flex'
       )}>
         {/* Logo */}
-        <div className="flex items-center justify-between h-16 px-4 border-b border-gray-100 dark:border-gray-700/50">
+        <div className="flex items-center justify-between h-16 px-4 border-b border-gray-100 dark:border-gray-700/50 flex-shrink-0">
           <div className="flex items-center gap-2">
             <span className="text-lg font-bold text-blue-600 dark:text-blue-400">CARZIX</span>
             <span className="text-xs bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 px-1.5 py-0.5 rounded font-mono">ERP</span>
           </div>
-          <button
-            onClick={onClose}
-            className="lg:hidden text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
-          >
+          <button onClick={onClose} className="lg:hidden text-gray-400 hover:text-gray-600 dark:hover:text-gray-200">
             <X size={20} />
           </button>
         </div>
 
         {/* Nav */}
-        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
-          {NAV.map(item => (
-            <NavItem key={item.key} navKey={item.key} path={item.path} icon={item.icon} onClose={onClose} />
-          ))}
+        <nav className="flex-1 overflow-y-auto px-3 py-3 space-y-0.5">
+          {NAV.map(group => <NavSection key={group.key} group={group} onClose={onClose} />)}
         </nav>
 
         {/* User / Sign out */}
         {employee && (
-          <div className="border-t border-gray-100 dark:border-gray-700/50 px-3 py-3">
+          <div className="border-t border-gray-100 dark:border-gray-700/50 px-3 py-3 flex-shrink-0">
             <div className="flex items-center gap-3 px-2 py-2">
               <div className="w-8 h-8 rounded-full bg-blue-100 dark:bg-blue-900/40 flex items-center justify-center text-blue-700 dark:text-blue-300 text-sm font-semibold flex-shrink-0">
                 {employee.full_name[0].toUpperCase()}
@@ -101,7 +204,7 @@ export function Sidebar({ open, onClose }: Props) {
                 <p className="text-sm font-medium text-gray-900 dark:text-white truncate">
                   {isAr ? (employee.full_name_ar || employee.full_name) : employee.full_name}
                 </p>
-                <p className="text-xs text-gray-400 truncate">{employee.roles[0] ?? '—'}</p>
+                <p className="text-xs text-gray-400 truncate">{employee.roles?.[0] ?? '—'}</p>
               </div>
             </div>
             <button

@@ -20,6 +20,7 @@ import { SalesOrderList } from './pages/sales/SalesOrderList';
 import { SalesInvoiceList } from './pages/sales/SalesInvoiceList';
 import { DeliveryNoteList } from './pages/sales/DeliveryNoteList';
 import { PaymentSubmissionList } from './pages/sales/PaymentSubmissionList';
+import { SalesTargets } from './pages/sales/SalesTargets';
 import { ExpenseList } from './pages/finance/ExpenseList';
 import { CreditNoteList } from './pages/finance/CreditNoteList';
 import { JournalList } from './pages/finance/JournalList';
@@ -73,6 +74,7 @@ function GuardedRoutes() {
       <Route path="/erp/sales/invoices" component={SalesInvoiceList} />
       <Route path="/erp/sales/delivery-notes" component={DeliveryNoteList} />
       <Route path="/erp/sales/payments" component={PaymentSubmissionList} />
+      <Route path="/erp/sales/targets" component={SalesTargets} />
 
       {/* Finance */}
       <Route path="/erp/finance/expenses" component={ExpenseList} />

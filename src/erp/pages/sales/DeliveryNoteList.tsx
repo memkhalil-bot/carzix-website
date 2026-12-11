@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Plus, Truck } from 'lucide-react';
+import { Plus, Truck, Printer } from 'lucide-react';
 import { Shell } from '../../components/layout/Shell';
 import { DataTable, type Column } from '../../components/ui/DataTable';
 import { StatusPill } from '../../components/ui/StatusPill';
@@ -14,6 +14,7 @@ import { fetchCustomers } from '../../api/customers';
 import { fetchAllVariants } from '../../api/products';
 import type { DeliveryNote } from '../../api/types';
 import { fmtDate, todayISO } from '../../lib/format';
+import { printDeliveryNote } from '../../lib/vouchers';
 
 const DEFAULT_WAREHOUSE = '00000000-0000-0000-0001-000000000001';
 
@@ -75,11 +76,50 @@ export function DeliveryNoteList() {
     { key: 'customer_id', header: t('sales.customer', lang), render: r => { const c = r.customers as any; return isAr ? c?.name_ar || c?.name_en || '—' : c?.name_en || '—'; } },
     { key: 'delivery_date', header: lang === 'ar' ? 'تاريخ التسليم' : 'Delivery Date', render: r => fmtDate((r as any).dispatch_date || r.delivery_date) },
     { key: 'status', header: t('common.status', lang), render: r => <StatusPill status={r.status} label={r.status} /> },
-    { key: 'notes', header: t('common.actions', lang), render: r => r.status === 'draft' ? (
-      <button onClick={e => { e.stopPropagation(); setDispatchTarget(r); }} className="inline-flex items-center gap-1 text-xs text-blue-600 hover:underline">
-        <Truck size={12} />{lang === 'ar' ? 'إرسال' : 'Dispatch'}
-      </button>
-    ) : null },
+    {
+      key: 'notes', header: t('common.actions', lang),
+      render: r => (
+        <div className="flex gap-2 items-center">
+          {r.status === 'draft' && (
+            <button onClick={e => { e.stopPropagation(); setDispatchTarget(r); }}
+              className="inline-flex items-center gap-1 text-xs text-blue-600 hover:underline">
+              <Truck size={12} />{lang === 'ar' ? 'إرسال' : 'Dispatch'}
+            </button>
+          )}
+          <button
+            onClick={e => {
+              e.stopPropagation();
+              const rr = r as any;
+              printDeliveryNote({
+                number: rr.dn_number || r.id,
+                date: rr.dispatch_date || r.delivery_date || '',
+                customerName: isAr
+                  ? (r.customers as any)?.name_ar || (r.customers as any)?.name_en || '—'
+                  : (r.customers as any)?.name_en || '—',
+                customerAddress: (r as any).shipping_address || null,
+                salesOrderNumber: (r as any).so_number || null,
+                driverName: (r as any).driver_name || null,
+                vehicleRef: (r as any).vehicle_ref || null,
+                items: ((r as any).delivery_note_items || []).map((i: any) => ({
+                  sku: i.product_variants?.sku_suffix || '—',
+                  name: isAr ? i.product_variants?.products?.name_ar || i.product_variants?.products?.name_en || '—'
+                             : i.product_variants?.products?.name_en || '—',
+                  size: `${i.product_variants?.size_ml ?? ''}mL`,
+                  quantity: i.quantity_dispatched,
+                  unit: lang === 'ar' ? 'وحدة' : 'pcs',
+                })),
+                notes: r.notes || null,
+                companyName: 'CARZIX',
+              });
+            }}
+            className="inline-flex items-center gap-1 text-xs text-gray-500 hover:text-gray-900 dark:hover:text-gray-100"
+            title={lang === 'ar' ? 'طباعة' : 'Print'}
+          >
+            <Printer size={12} />
+          </button>
+        </div>
+      ),
+    },
   ];
 
   return (

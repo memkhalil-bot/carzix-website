@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Plus, CreditCard } from 'lucide-react';
+import { Plus, CreditCard, Printer } from 'lucide-react';
 import { Shell } from '../../components/layout/Shell';
 import { DataTable, type Column } from '../../components/ui/DataTable';
 import { StatusPill } from '../../components/ui/StatusPill';
@@ -13,6 +13,7 @@ import { fetchSupplierInvoices, createSupplierInvoice, fetchGoodsReceipts, fetch
 import { fetchSuppliers } from '../../api/suppliers';
 import type { SupplierInvoice } from '../../api/types';
 import { fmtQAR, fmtUSD, fmtDate, todayISO, uuid } from '../../lib/format';
+import { printPaymentVoucher } from '../../lib/vouchers';
 
 export function SupplierInvoiceList() {
   const { lang, isAr } = useLang();
@@ -85,11 +86,34 @@ export function SupplierInvoiceList() {
     { key: 'status', header: t('common.status', lang), render: r => <StatusPill status={r.status} label={r.status} /> },
     { key: 'amount_usd', header: t('procurement.amountUSD', lang), align: 'right', render: r => fmtUSD(r.amount_usd) },
     { key: 'amount_qar', header: t('procurement.amountQAR', lang), align: 'right', render: r => fmtQAR(r.amount_qar) },
-    { key: 'id', header: t('common.actions', lang), render: r => r.status !== 'paid' && (
-      <button onClick={e => { e.stopPropagation(); setPayModal(r); setPayForm({ amount_qar: String(r.amount_qar), amount_usd: String(r.amount_usd), exchange_rate: String(r.exchange_rate), method: 'bank_transfer', payment_date: todayISO(), bank_reference: '' }); }}
-        className="inline-flex items-center gap-1 text-xs text-blue-600 dark:text-blue-400 hover:underline">
-        <CreditCard size={12} /> {lang === 'ar' ? 'دفع' : 'Pay'}
-      </button>
+    { key: 'id', header: t('common.actions', lang), render: r => (
+      <div className="flex gap-2 items-center">
+        {r.status !== 'paid' && (
+          <button onClick={e => { e.stopPropagation(); setPayModal(r); setPayForm({ amount_qar: String(r.amount_qar), amount_usd: String(r.amount_usd), exchange_rate: String(r.exchange_rate), method: 'bank_transfer', payment_date: todayISO(), bank_reference: '' }); }}
+            className="inline-flex items-center gap-1 text-xs text-blue-600 dark:text-blue-400 hover:underline">
+            <CreditCard size={12} /> {lang === 'ar' ? 'دفع' : 'Pay'}
+          </button>
+        )}
+        <button onClick={e => {
+          e.stopPropagation();
+          printPaymentVoucher({
+            number: r.si_number,
+            date: r.invoice_date,
+            paidTo: (r.suppliers as any)?.name_en || (r.suppliers as any)?.name || '—',
+            amount: r.amount_usd,
+            currency: 'USD',
+            exchangeRate: r.exchange_rate,
+            amountQar: r.amount_qar,
+            method: '—',
+            reference: null,
+            invoiceNumber: r.si_number,
+            notes: r.notes || null,
+            companyName: 'CARZIX',
+          });
+        }} className="inline-flex items-center gap-1 text-xs text-gray-400 hover:text-gray-700 dark:hover:text-gray-200" title={lang === 'ar' ? 'سند صرف' : 'Print payment voucher'}>
+          <Printer size={12} />
+        </button>
+      </div>
     ) },
   ];
 
