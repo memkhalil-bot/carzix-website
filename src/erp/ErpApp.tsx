@@ -107,7 +107,7 @@ export function ErpApp() {
       <AuthProvider>
         <Switch>
           <Route path="/erp/login" component={ErpLogin} />
-          <Route path="/erp*" component={GuardedRoutes} />
+          <Route path="/erp(.*)" component={GuardedRoutes} />
         </Switch>
       </AuthProvider>
     </LangProvider>

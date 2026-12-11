@@ -227,6 +227,22 @@ export async function approvePayment(submissionId: string): Promise<string> {
   return data as string;
 }
 
+export async function recordPayment(params: {
+  invoice_id: string; amount: number; currency?: string; method: PaymentMethod;
+  payment_date?: string; bank_reference?: string; idempotency_key: string;
+}): Promise<string> {
+  const { data, error } = await supabase.rpc('record_payment', {
+    p_idempotency_key: params.idempotency_key,
+    p_invoice_id: params.invoice_id,
+    p_amount: params.amount,
+    p_method: params.method,
+    p_payment_date: params.payment_date ?? new Date().toISOString().slice(0, 10),
+    p_reference: params.bank_reference ?? null,
+  });
+  if (error) throw error;
+  return data as string;
+}
+
 async function nextDocNumber(type: string): Promise<string> {
   const { data, error } = await supabase.rpc('next_document_number', { p_type: type });
   if (error) throw error;

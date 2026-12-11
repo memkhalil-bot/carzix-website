@@ -22,7 +22,7 @@ export default function App() {
   return (
     <Switch>
       {/* ERP — separate app, its own providers and auth */}
-      <Route path="/erp*" component={ErpApp} />
+      <Route path="/erp(.*)" component={ErpApp} />
 
       <Route path="/admin/login">
         <Suspense fallback={<div className="min-h-screen" style={{ background: "#0A0A0A" }} />}>
