@@ -46,7 +46,7 @@ export function DilutionCalc() {
               <option value="">— {lang === 'ar' ? 'اختر' : 'Select'} —</option>
               {inventory.map(i => {
                 const v = i.product_variants as any;
-                const name = isAr ? v?.products?.name_ar || v?.products?.name_en : v?.products?.name_en;
+                const name = isAr ? v?.products?.name_ar || v?.products?.name : v?.products?.name;
                 return <option key={i.variant_id} value={i.variant_id}>{name} — {v?.size_ml}mL</option>;
               })}
             </FormField>

@@ -35,7 +35,7 @@ export function ExpenseList() {
 
   const filtered = rows.filter(r => {
     const q = search.toLowerCase();
-    const matchSearch = !q || r.description?.toLowerCase().includes(q) || r.receipt_reference?.toLowerCase().includes(q);
+    const matchSearch = !q || r.description?.toLowerCase().includes(q) || r.reference?.toLowerCase().includes(q);
     const matchCat = !categoryFilter || r.category_id === categoryFilter;
     return matchSearch && matchCat;
   });
@@ -44,7 +44,7 @@ export function ExpenseList() {
     if (!form.category_id || !form.amount_qar) return;
     setSaving(true);
     try {
-      await createExpense({ ...form, amount_qar: parseFloat(form.amount_qar) });
+      await createExpense({ category_id: form.category_id, amount: parseFloat(form.amount_qar), description: form.description, expense_date: form.expense_date, reference: form.receipt_reference || undefined });
       setDrawerOpen(false);
       load();
     } catch (e: any) { setMsg(e.message); }
@@ -58,9 +58,9 @@ export function ExpenseList() {
 
   const columns: Column<Expense>[] = [
     { key: 'expense_date', header: t('finance.date', lang), render: r => fmtDate(r.expense_date), sortable: true },
-    { key: 'category_id', header: t('finance.category', lang), render: r => { const c = categories.find(c => c.id === r.category_id); return lang === 'ar' ? c?.name_ar || c?.name_en || '—' : c?.name_en || '—'; } },
+    { key: 'category_id', header: t('finance.category', lang), render: r => { const c = categories.find(c => c.id === r.category_id); return lang === 'ar' ? c?.name_ar || c?.name || '—' : c?.name || '—'; } },
     { key: 'description', header: t('common.description', lang) },
-    { key: 'receipt_reference', header: t('common.reference', lang), render: r => r.receipt_reference || '—' },
+    { key: 'reference', header: t('common.reference', lang), render: r => r.reference || '—' },
     { key: 'amount_qar', header: lang === 'ar' ? 'المبلغ' : 'Amount', align: 'right', sortable: true, render: r => fmtQAR(r.amount_qar) },
     { key: 'status', header: t('common.status', lang), render: r => <StatusPill status={r.status || 'pending'} label={r.status || 'pending'} /> },
     { key: 'id', header: t('common.actions', lang), render: r => r.status === 'pending' ? (
@@ -80,7 +80,7 @@ export function ExpenseList() {
             <select value={categoryFilter} onChange={e => setCategoryFilter(e.target.value)}
               className="rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-700 dark:text-gray-200">
               <option value="">{lang === 'ar' ? 'جميع الفئات' : 'All Categories'}</option>
-              {categories.map(c => <option key={c.id} value={c.id}>{lang === 'ar' ? c.name_ar || c.name_en : c.name_en}</option>)}
+              {categories.map(c => <option key={c.id} value={c.id}>{lang === 'ar' ? c.name_ar || c.name : c.name}</option>)}
             </select>
           </div>
           <button onClick={() => { setForm({ category_id: '', amount_qar: '', description: '', expense_date: todayISO(), receipt_reference: '' }); setDrawerOpen(true); }}
@@ -99,7 +99,7 @@ export function ExpenseList() {
         <div className="space-y-4">
           <FormField as="select" label={t('finance.category', lang)} required value={form.category_id} onChange={e => setForm(p => ({ ...p, category_id: e.target.value }))}>
             <option value="">—</option>
-            {categories.map(c => <option key={c.id} value={c.id}>{lang === 'ar' ? c.name_ar || c.name_en : c.name_en}</option>)}
+            {categories.map(c => <option key={c.id} value={c.id}>{lang === 'ar' ? c.name_ar || c.name : c.name}</option>)}
           </FormField>
           <FormField label={lang === 'ar' ? 'المبلغ (ريال)' : 'Amount (QAR)'} type="number" min="0" step="0.01" required value={form.amount_qar} onChange={e => setForm(p => ({ ...p, amount_qar: e.target.value }))} />
           <FormField label={t('common.description', lang)} required value={form.description} onChange={e => setForm(p => ({ ...p, description: e.target.value }))} />

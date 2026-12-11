@@ -29,14 +29,14 @@ export function CustomerList() {
 
   const filtered = rows.filter(r => {
     const q = search.toLowerCase();
-    return !q || r.name_en.toLowerCase().includes(q) || r.name_ar?.toLowerCase().includes(q) || r.code.toLowerCase().includes(q);
+    return !q || r.name.toLowerCase().includes(q) || r.name_ar?.toLowerCase().includes(q) || r.customer_number.toLowerCase().includes(q);
   });
 
   const openNew = () => { setEditing({ credit_limit_qar: 0, balance_qar: 0 }); setDrawerOpen(true); };
   const openEdit = (r: Customer) => { setEditing(r); setDrawerOpen(true); };
 
   const handleSave = async () => {
-    if (!editing.name_en) return;
+    if (!editing.name) return;
     setSaving(true);
     try {
       await upsertCustomer(editing);
@@ -50,10 +50,10 @@ export function CustomerList() {
   };
 
   const columns: Column<Customer>[] = [
-    { key: 'code', header: t('customers.code', lang), sortable: true },
+    { key: 'customer_number', header: t('customers.code', lang), sortable: true },
     {
-      key: 'name_en', header: t('customers.nameEn', lang), sortable: true,
-      render: r => isAr ? (r.name_ar || r.name_en) : r.name_en,
+      key: 'name', header: t('customers.nameEn', lang), sortable: true,
+      render: r => isAr ? (r.name_ar || r.name) : r.name,
     },
     { key: 'phone', header: t('customers.phone', lang), render: r => r.phone ?? '—' },
     { key: 'city', header: t('customers.city', lang), render: r => r.city ?? '—' },
@@ -78,9 +78,9 @@ export function CustomerList() {
             <Plus size={15} /> {t('customers.add', lang)}
           </button>
         </div>
-        <DataTable data={filtered as any[]} columns={columns as any} keyField="id"
+        <DataTable data={filtered} columns={columns} keyField="id"
           loading={loading} emptyMessage={t('common.noData', lang)}
-          onRowClick={r => openEdit(r as unknown as Customer)} stickyHeader />
+          onRowClick={openEdit} stickyHeader />
       </div>
 
       <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)}
@@ -95,8 +95,8 @@ export function CustomerList() {
           </>
         }>
         <div className="space-y-4">
-          <FormField label={t('customers.nameEn', lang)} required value={editing.name_en ?? ''}
-            onChange={e => setEditing(p => ({ ...p, name_en: e.target.value }))} />
+          <FormField label={t('customers.nameEn', lang)} required value={editing.name ?? ''}
+            onChange={e => setEditing(p => ({ ...p, name: e.target.value }))} />
           <FormField label={t('customers.nameAr', lang)} value={editing.name_ar ?? ''}
             onChange={e => setEditing(p => ({ ...p, name_ar: e.target.value }))} />
           <FormField label={t('customers.phone', lang)} type="tel" value={editing.phone ?? ''}

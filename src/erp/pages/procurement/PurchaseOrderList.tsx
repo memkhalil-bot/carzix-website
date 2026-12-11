@@ -40,7 +40,7 @@ export function PurchaseOrderList() {
 
   const filtered = rows.filter(r => {
     const q = search.toLowerCase();
-    return !q || r.po_number.toLowerCase().includes(q) || (r.suppliers as any)?.name_en?.toLowerCase().includes(q);
+    return !q || r.po_number.toLowerCase().includes(q) || (r.suppliers as any)?.name?.toLowerCase().includes(q);
   });
 
   const addLine = () => setItems(prev => [...prev, { variant_id: '', quantity_ordered: 1, unit_cost_usd: 0 }]);
@@ -70,7 +70,7 @@ export function PurchaseOrderList() {
       key: 'supplier_id', header: t('procurement.supplier', lang), sortable: true,
       render: r => {
         const s = r.suppliers as any;
-        return isAr ? (s?.name_ar || s?.name_en || '—') : (s?.name_en || '—');
+        return isAr ? (s?.name_ar || s?.name || '—') : (s?.name || '—');
       },
     },
     { key: 'order_date', header: t('procurement.orderDate', lang), render: r => fmtDate(r.order_date) },
@@ -107,7 +107,7 @@ export function PurchaseOrderList() {
           <FormField as="select" label={t('procurement.supplier', lang)} required
             value={form.supplier_id} onChange={e => setForm(p => ({ ...p, supplier_id: e.target.value }))}>
             <option value="">— {lang === 'ar' ? 'اختر مورد' : 'Select supplier'} —</option>
-            {suppliers.map(s => <option key={s.id} value={s.id}>{isAr ? s.name_ar || s.name_en : s.name_en}</option>)}
+            {suppliers.map(s => <option key={s.id} value={s.id}>{isAr ? s.name_ar || s.name : s.name}</option>)}
           </FormField>
           <div className="grid grid-cols-2 gap-3">
             <FormField label={t('procurement.orderDate', lang)} type="date" value={form.order_date}
@@ -128,7 +128,7 @@ export function PurchaseOrderList() {
                     className="rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-xs">
                     <option value="">—</option>
                     {variants.map(v => {
-                      const name = isAr ? v.products?.name_ar || v.products?.name_en : v.products?.name_en;
+                      const name = isAr ? v.products?.name_ar || v.products?.name : v.products?.name;
                       return <option key={v.id} value={v.id}>{name} {v.size_ml}mL</option>;
                     })}
                   </select>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { TrendingUp, TrendingDown, Package, Users, ShoppingCart, DollarSign, AlertCircle, RefreshCw } from 'lucide-react';
+import { TrendingUp, TrendingDown, Package, Users, DollarSign, AlertCircle, RefreshCw } from 'lucide-react';
 import { Shell } from '../../components/layout/Shell';
 import { StatCard } from '../../components/ui/StatCard';
 import { useLang } from '../../contexts/LangContext';
@@ -21,8 +21,8 @@ interface DashboardData {
   active_customers_30d: number;
   pending_invoices: number;
   overdue_invoices: number;
-  top_products: Array<{ name_en: string; total_sold: number; revenue_qar: number }>;
-  low_stock_items: Array<{ name_en: string; size_ml: number; quantity_available: number }>;
+  top_products: Array<{ name: string; total_sold: number; revenue_qar: number }>;
+  low_stock_items: Array<{ name: string; size_ml: number; quantity_available: number }>;
   expenses_mtd: number;
   expenses_ytd: number;
 }
@@ -63,7 +63,7 @@ export function ExecutiveDashboard() {
         supabase.from('customers').select('id, last_purchase_date'),
         supabase.from('sales_invoices').select('status, total_qar, amount_due_qar, due_date').eq('status', 'confirmed'),
         (async () => { try { return await supabase.rpc('erp_top_products', { p_limit: 5 }); } catch { return { data: null }; } })(),
-        supabase.from('inventory').select('product_variants(size_ml, products(name_en)), quantity_available').lt('quantity_available', 10).limit(5),
+        supabase.from('inventory').select('product_variants(size_ml, products(name)), quantity_available').lt('quantity_available', 10).limit(5),
         supabase.from('expenses').select('amount_qar, expense_date'),
       ]);
 
@@ -100,7 +100,7 @@ export function ExecutiveDashboard() {
         pending_invoices: confirmedInvoices.filter((i: any) => i.amount_due_qar > 0).length,
         overdue_invoices: overdueInvoices.length,
         top_products: topProds || [],
-        low_stock_items: (lowStock || []).map((i: any) => ({ name_en: i.product_variants?.products?.name_en || '—', size_ml: i.product_variants?.size_ml || 0, quantity_available: i.quantity_available })),
+        low_stock_items: (lowStock || []).map((i: any) => ({ name: i.product_variants?.products?.name || '—', size_ml: i.product_variants?.size_ml || 0, quantity_available: i.quantity_available })),
         expenses_mtd: expMtd,
         expenses_ytd: expYtd,
       });
@@ -128,29 +128,29 @@ export function ExecutiveDashboard() {
         <section>
           <h2 className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-3">{lang === 'ar' ? 'الإيرادات والربح' : 'Revenue & Profit'}</h2>
           <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-            <StatCard icon={TrendingUp} color="green" label={lang === 'ar' ? 'إيرادات الشهر' : 'Revenue MTD'} value={fmtQAR(data.revenue_mtd)} />
-            <StatCard icon={TrendingUp} color="blue" label={lang === 'ar' ? 'إيرادات السنة' : 'Revenue YTD'} value={fmtQAR(data.revenue_ytd)} />
-            <StatCard icon={TrendingDown} color="orange" label={lang === 'ar' ? 'تكلفة البضاعة' : 'COGS YTD'} value={fmtQAR(data.cogs_ytd)} />
-            <StatCard icon={DollarSign} color={margin >= 40 ? 'green' : margin >= 20 ? 'blue' : 'red'} label={lang === 'ar' ? 'هامش الربح الإجمالي' : 'Gross Margin'} value={`${margin.toFixed(1)}%`} subtitle={fmtQAR(data.gross_profit_ytd)} />
+            <StatCard icon={TrendingUp} color="green" title={lang === 'ar' ? 'إيرادات الشهر' : 'Revenue MTD'} value={fmtQAR(data.revenue_mtd)} />
+            <StatCard icon={TrendingUp} color="blue" title={lang === 'ar' ? 'إيرادات السنة' : 'Revenue YTD'} value={fmtQAR(data.revenue_ytd)} />
+            <StatCard icon={TrendingDown} color="orange" title={lang === 'ar' ? 'تكلفة البضاعة' : 'COGS YTD'} value={fmtQAR(data.cogs_ytd)} />
+            <StatCard icon={DollarSign} color={margin >= 40 ? 'green' : margin >= 20 ? 'blue' : 'red'} title={lang === 'ar' ? 'هامش الربح الإجمالي' : 'Gross Margin'} value={`${margin.toFixed(1)}%`} subtitle={fmtQAR(data.gross_profit_ytd)} />
           </div>
         </section>
 
         <section>
           <h2 className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-3">{lang === 'ar' ? 'الذمم والمديونيات' : 'Receivables & Payables'}</h2>
           <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-            <StatCard icon={TrendingUp} color="blue" label={lang === 'ar' ? 'ذمم مدينة' : 'Outstanding Receivables'} value={fmtQAR(data.outstanding_receivables)} />
-            <StatCard icon={TrendingDown} color="red" label={lang === 'ar' ? 'ذمم دائنة' : 'Outstanding Payables'} value={fmtQAR(data.outstanding_payables)} />
-            <StatCard icon={AlertCircle} color={data.overdue_invoices > 0 ? 'red' : 'green'} label={lang === 'ar' ? 'فواتير متأخرة' : 'Overdue Invoices'} value={String(data.overdue_invoices)} subtitle={lang === 'ar' ? `${data.pending_invoices} معلقة` : `${data.pending_invoices} pending`} />
-            <StatCard icon={DollarSign} color="orange" label={lang === 'ar' ? 'مصاريف السنة' : 'Expenses YTD'} value={fmtQAR(data.expenses_ytd)} subtitle={lang === 'ar' ? `الشهر: ${fmtQAR(data.expenses_mtd)}` : `MTD: ${fmtQAR(data.expenses_mtd)}`} />
+            <StatCard icon={TrendingUp} color="blue" title={lang === 'ar' ? 'ذمم مدينة' : 'Outstanding Receivables'} value={fmtQAR(data.outstanding_receivables)} />
+            <StatCard icon={TrendingDown} color="red" title={lang === 'ar' ? 'ذمم دائنة' : 'Outstanding Payables'} value={fmtQAR(data.outstanding_payables)} />
+            <StatCard icon={AlertCircle} color={data.overdue_invoices > 0 ? 'red' : 'green'} title={lang === 'ar' ? 'فواتير متأخرة' : 'Overdue Invoices'} value={String(data.overdue_invoices)} subtitle={lang === 'ar' ? `${data.pending_invoices} معلقة` : `${data.pending_invoices} pending`} />
+            <StatCard icon={DollarSign} color="orange" title={lang === 'ar' ? 'مصاريف السنة' : 'Expenses YTD'} value={fmtQAR(data.expenses_ytd)} subtitle={lang === 'ar' ? `الشهر: ${fmtQAR(data.expenses_mtd)}` : `MTD: ${fmtQAR(data.expenses_mtd)}`} />
           </div>
         </section>
 
         <section>
           <h2 className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-3">{lang === 'ar' ? 'المخزون والعملاء' : 'Inventory & Customers'}</h2>
           <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-            <StatCard icon={Package} color="blue" label={lang === 'ar' ? 'قيمة المخزون (دولار)' : 'Inventory (USD)'} value={`$ ${data.inventory_value_usd.toLocaleString('en', { maximumFractionDigits: 0 })}`} />
-            <StatCard icon={Package} color="blue" label={lang === 'ar' ? 'قيمة المخزون (ريال)' : 'Inventory (QAR)'} value={fmtQAR(data.inventory_value_qar)} />
-            <StatCard icon={Users} color="green" label={lang === 'ar' ? 'إجمالي العملاء' : 'Total Customers'} value={String(data.total_customers)} subtitle={lang === 'ar' ? `${data.active_customers_30d} نشط (30 يوم)` : `${data.active_customers_30d} active (30d)`} />
+            <StatCard icon={Package} color="blue" title={lang === 'ar' ? 'قيمة المخزون (دولار)' : 'Inventory (USD)'} value={`$ ${data.inventory_value_usd.toLocaleString('en', { maximumFractionDigits: 0 })}`} />
+            <StatCard icon={Package} color="blue" title={lang === 'ar' ? 'قيمة المخزون (ريال)' : 'Inventory (QAR)'} value={fmtQAR(data.inventory_value_qar)} />
+            <StatCard icon={Users} color="green" title={lang === 'ar' ? 'إجمالي العملاء' : 'Total Customers'} value={String(data.total_customers)} subtitle={lang === 'ar' ? `${data.active_customers_30d} نشط (30 يوم)` : `${data.active_customers_30d} active (30d)`} />
           </div>
         </section>
 
@@ -164,7 +164,7 @@ export function ExecutiveDashboard() {
               <div className="space-y-2">
                 {data.low_stock_items.map((item, i) => (
                   <div key={i} className="flex justify-between text-sm">
-                    <span className="text-gray-700 dark:text-gray-300">{item.name_en} {item.size_ml}mL</span>
+                    <span className="text-gray-700 dark:text-gray-300">{item.name} {item.size_ml}mL</span>
                     <span className={`font-semibold tabular-nums ${item.quantity_available <= 0 ? 'text-red-600' : 'text-orange-600'}`}>{item.quantity_available}</span>
                   </div>
                 ))}
@@ -180,7 +180,7 @@ export function ExecutiveDashboard() {
               <div className="space-y-2">
                 {data.top_products.map((p, i) => (
                   <div key={i} className="flex justify-between text-sm">
-                    <span className="text-gray-700 dark:text-gray-300">{p.name_en}</span>
+                    <span className="text-gray-700 dark:text-gray-300">{p.name}</span>
                     <div className="text-right">
                       <span className="text-gray-900 dark:text-white font-medium">{fmtQAR(p.revenue_qar)}</span>
                       <span className="text-gray-400 text-xs ml-2">×{p.total_sold}</span>

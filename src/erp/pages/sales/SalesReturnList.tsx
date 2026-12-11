@@ -186,7 +186,7 @@ export function SalesReturnList() {
 
       <DataTable
         data={filtered as unknown as Record<string, unknown>[]}
-        columns={cols as Column<Record<string, unknown>>[]}
+        columns={cols as unknown as Column<object>[]}
         keyField="id"
         loading={loading}
         emptyMessage={ar ? 'لا مرتجعات حتى الآن' : 'No returns yet'}

@@ -74,7 +74,7 @@ export function CashFlow() {
 
       <DataTable
         data={rows as unknown as Record<string, unknown>[]}
-        columns={cols as Column<Record<string, unknown>>[]}
+        columns={cols as unknown as Column<object>[]}
         keyField="entry_date"
         loading={loading}
         emptyMessage={ar ? 'لا حركات نقدية للفترة المحددة' : 'No cash movements for the selected period'}

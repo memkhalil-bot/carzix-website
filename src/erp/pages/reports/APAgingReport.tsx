@@ -63,7 +63,7 @@ export function APAgingReport() {
 
       <DataTable
         data={rows as unknown as Record<string, unknown>[]}
-        columns={cols as Column<Record<string, unknown>>[]}
+        columns={cols as unknown as Column<object>[]}
         keyField="supplier_id"
         loading={loading}
         emptyMessage={ar ? 'لا ذمم دائنة مستحقة' : 'No outstanding payables'}

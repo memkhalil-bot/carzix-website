@@ -28,11 +28,11 @@ export function SupplierList() {
 
   const filtered = rows.filter(r => {
     const q = search.toLowerCase();
-    return !q || r.name_en.toLowerCase().includes(q) || r.code.toLowerCase().includes(q);
+    return !q || r.name.toLowerCase().includes(q) || r.code.toLowerCase().includes(q);
   });
 
   const handleSave = async () => {
-    if (!editing.name_en) return;
+    if (!editing.name) return;
     setSaving(true);
     try {
       await upsertSupplier(editing);
@@ -48,8 +48,8 @@ export function SupplierList() {
   const columns: Column<Supplier>[] = [
     { key: 'code', header: t('suppliers.code', lang), sortable: true },
     {
-      key: 'name_en', header: t('suppliers.nameEn', lang), sortable: true,
-      render: r => isAr ? (r.name_ar || r.name_en) : r.name_en,
+      key: 'name', header: t('suppliers.nameEn', lang), sortable: true,
+      render: r => isAr ? (r.name_ar || r.name) : r.name,
     },
     { key: 'phone', header: t('customers.phone', lang), render: r => r.phone ?? '—' },
     { key: 'currency', header: t('suppliers.currency', lang) },
@@ -85,8 +85,8 @@ export function SupplierList() {
           </>
         }>
         <div className="space-y-4">
-          <FormField label={t('suppliers.nameEn', lang)} required value={editing.name_en ?? ''}
-            onChange={e => setEditing(p => ({ ...p, name_en: e.target.value }))} />
+          <FormField label={t('suppliers.nameEn', lang)} required value={editing.name ?? ''}
+            onChange={e => setEditing(p => ({ ...p, name: e.target.value }))} />
           <FormField label={lang === 'ar' ? 'الاسم (عربي)' : 'Name (AR)'} value={editing.name_ar ?? ''}
             onChange={e => setEditing(p => ({ ...p, name_ar: e.target.value }))} />
           <FormField label={t('customers.phone', lang)} value={editing.phone ?? ''}

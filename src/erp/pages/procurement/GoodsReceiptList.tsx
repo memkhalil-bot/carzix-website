@@ -22,7 +22,7 @@ export function GoodsReceiptList() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [form, setForm] = useState({ po_id: '', warehouse_id: '00000000-0000-0000-0001-000000000001', received_date: todayISO(), notes: '' });
+  const [form, setForm] = useState({ po_id: '', warehouse_id: '00000000-0000-0000-0001-000000000001', receipt_date: todayISO(), notes: '' });
   const [items, setItems] = useState<LineItem[]>([{ variant_id: '', quantity_received: 1, unit_cost_usd: 0 }]);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState('');
@@ -67,7 +67,7 @@ export function GoodsReceiptList() {
       key: 'po_id', header: t('procurement.poNumber', lang),
       render: r => (r.purchase_orders as any)?.po_number ?? '—',
     },
-    { key: 'received_date', header: t('procurement.receivedDate', lang), render: r => fmtDate(r.received_date) },
+    { key: 'receipt_date', header: t('procurement.receivedDate', lang), render: r => fmtDate(r.receipt_date) },
     { key: 'notes', header: t('common.notes', lang), render: r => r.notes ?? '—' },
   ];
 
@@ -77,7 +77,7 @@ export function GoodsReceiptList() {
         {msg && <div className="text-sm text-red-600 bg-red-50 dark:bg-red-900/20 px-4 py-2 rounded-lg">{msg}</div>}
         <div className="flex gap-3 items-center justify-between">
           <SearchBar value={search} onChange={setSearch} placeholder={`${t('common.search', lang)}…`} />
-          <button onClick={() => { setForm({ po_id: '', warehouse_id: '00000000-0000-0000-0001-000000000001', received_date: todayISO(), notes: '' }); setItems([{ variant_id: '', quantity_received: 1, unit_cost_usd: 0 }]); setDrawerOpen(true); }}
+          <button onClick={() => { setForm({ po_id: '', warehouse_id: '00000000-0000-0000-0001-000000000001', receipt_date: todayISO(), notes: '' }); setItems([{ variant_id: '', quantity_received: 1, unit_cost_usd: 0 }]); setDrawerOpen(true); }}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium">
             <Plus size={15} /> {t('procurement.addGRN', lang)}
           </button>
@@ -101,8 +101,8 @@ export function GoodsReceiptList() {
             <option value="">— {lang === 'ar' ? 'بدون أمر شراء' : 'Without PO'} —</option>
             {pos.map(po => <option key={po.id} value={po.id}>{po.po_number}</option>)}
           </FormField>
-          <FormField label={t('procurement.receivedDate', lang)} type="date" value={form.received_date}
-            onChange={e => setForm(p => ({ ...p, received_date: e.target.value }))} />
+          <FormField label={t('procurement.receivedDate', lang)} type="date" value={form.receipt_date}
+            onChange={e => setForm(p => ({ ...p, receipt_date: e.target.value }))} />
           <FormField as="textarea" label={t('common.notes', lang)} value={form.notes}
             onChange={e => setForm(p => ({ ...p, notes: e.target.value }))} />
 
@@ -118,7 +118,7 @@ export function GoodsReceiptList() {
                     className="rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-xs">
                     <option value="">—</option>
                     {variants.map(v => {
-                      const name = isAr ? v.products?.name_ar || v.products?.name_en : v.products?.name_en;
+                      const name = isAr ? v.products?.name_ar || v.products?.name : v.products?.name;
                       return <option key={v.id} value={v.id}>{name} {v.size_ml}mL</option>;
                     })}
                   </select>

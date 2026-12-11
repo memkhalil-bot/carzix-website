@@ -89,7 +89,7 @@ export function TrialBalance() {
 
       <DataTable
         data={rows as unknown as Record<string, unknown>[]}
-        columns={cols as Column<Record<string, unknown>>[]}
+        columns={cols as unknown as Column<object>[]}
         keyField="account_id"
         loading={loading}
         emptyMessage={ar ? 'لا بيانات للفترة المحددة' : 'No data for the selected period'}

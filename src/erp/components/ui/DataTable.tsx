@@ -21,7 +21,7 @@ interface Props<T> {
   stickyHeader?: boolean;
 }
 
-export function DataTable<T extends Record<string, unknown>>({
+export function DataTable<T extends object>({
   data, columns, keyField, loading, emptyMessage = 'No data yet',
   onRowClick, stickyHeader,
 }: Props<T>) {
@@ -33,10 +33,12 @@ export function DataTable<T extends Record<string, unknown>>({
     else { setSortKey(key); setSortDir('asc'); }
   };
 
+  const getVal = (row: T, key: string) => (row as Record<string, unknown>)[key];
+
   const sorted = sortKey
     ? [...data].sort((a, b) => {
-        const av = a[sortKey] ?? '';
-        const bv = b[sortKey] ?? '';
+        const av = getVal(a, sortKey) ?? '';
+        const bv = getVal(b, sortKey) ?? '';
         const cmp = String(av).localeCompare(String(bv), undefined, { numeric: true });
         return sortDir === 'asc' ? cmp : -cmp;
       })
@@ -89,7 +91,7 @@ export function DataTable<T extends Record<string, unknown>>({
             </tr>
           ) : sorted.map(row => (
             <tr
-              key={String(row[keyField])}
+              key={String(getVal(row, String(keyField)))}
               onClick={onRowClick ? () => onRowClick(row) : undefined}
               className={clsx(
                 'bg-white dark:bg-gray-900 transition-colors',
@@ -107,7 +109,7 @@ export function DataTable<T extends Record<string, unknown>>({
                 >
                   {col.render
                     ? col.render(row)
-                    : String(row[String(col.key) as keyof T] ?? '—')}
+                    : String(getVal(row, String(col.key)) ?? '—')}
                 </td>
               ))}
             </tr>

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { Shell } from '../../components/layout/Shell';
-import { DataTable, type Column } from '../../components/ui/DataTable';
+import { type Column } from '../../components/ui/DataTable';
 import { SearchBar } from '../../components/ui/SearchBar';
 import { useLang } from '../../contexts/LangContext';
 import { t } from '../../i18n';
@@ -100,7 +100,7 @@ export function JournalList() {
                             <tbody>
                               {((row.journal_lines as any[]) || []).map((line: any, i: number) => (
                                 <tr key={i} className="border-t border-gray-200/50">
-                                  <td className="py-1 text-gray-700 dark:text-gray-300">{line.chart_of_accounts?.account_name_en || line.account_id}</td>
+                                  <td className="py-1 text-gray-700 dark:text-gray-300">{line.chart_of_accounts?.account_name || line.account_id}</td>
                                   <td className="py-1 text-right font-mono text-green-700">{line.debit_qar > 0 ? fmtQAR(line.debit_qar) : ''}</td>
                                   <td className="py-1 text-right font-mono text-red-700">{line.credit_qar > 0 ? fmtQAR(line.credit_qar) : ''}</td>
                                 </tr>

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Plus, FlaskConical, List } from 'lucide-react';
 import { Shell } from '../../components/layout/Shell';
 import { DataTable, type Column } from '../../components/ui/DataTable';
-import { StatusPill } from '../../components/ui/StatusPill';
+
 import { SearchBar } from '../../components/ui/SearchBar';
 import { Drawer } from '../../components/ui/Drawer';
 import { FormField } from '../../components/ui/FormField';
@@ -36,7 +36,7 @@ export function ProductList() {
 
   const filtered = products.filter(p => {
     const q = search.toLowerCase();
-    const matchSearch = !q || p.name_en.toLowerCase().includes(q) || p.name_ar?.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q);
+    const matchSearch = !q || p.name.toLowerCase().includes(q) || p.name_ar?.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q);
     const matchCat = !catFilter || p.category_id === catFilter;
     return matchSearch && matchCat;
   });
@@ -45,7 +45,7 @@ export function ProductList() {
   const openEdit = (p: Product) => { setEditing(p); setDrawerOpen(true); };
 
   const handleSave = async () => {
-    if (!editing?.name_en || !editing?.sku) return;
+    if (!editing?.name || !editing?.sku) return;
     setSaving(true);
     try {
       await upsertProduct(editing);
@@ -70,10 +70,10 @@ export function ProductList() {
   const columns: Column<Product>[] = [
     { key: 'sku', header: t('products.sku', lang), sortable: true },
     {
-      key: 'name_en',
+      key: 'name',
       header: t('products.nameEn', lang),
       sortable: true,
-      render: p => isAr ? (p.name_ar || p.name_en) : p.name_en,
+      render: p => isAr ? (p.name_ar || p.name) : p.name,
     },
     {
       key: 'category_id',
@@ -81,7 +81,7 @@ export function ProductList() {
       render: p => {
         const cat = p.product_categories as unknown as Category | undefined;
         if (!cat) return '—';
-        return isAr ? cat.name_ar : cat.name_en;
+        return isAr ? cat.name_ar : cat.name;
       },
     },
     {
@@ -124,7 +124,7 @@ export function ProductList() {
               className="rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm">
               <option value="">{t('products.category', lang)}: {lang === 'ar' ? 'الكل' : 'All'}</option>
               {categories.map(c => (
-                <option key={c.id} value={c.id}>{isAr ? c.name_ar : c.name_en}</option>
+                <option key={c.id} value={c.id}>{isAr ? c.name_ar : c.name}</option>
               ))}
             </select>
           </div>
@@ -163,15 +163,15 @@ export function ProductList() {
         <div className="space-y-4">
           <FormField label={t('products.sku', lang)} required value={editing?.sku ?? ''}
             onChange={e => setEditing(prev => ({ ...prev, sku: e.target.value }))} />
-          <FormField label={t('products.nameEn', lang)} required value={editing?.name_en ?? ''}
-            onChange={e => setEditing(prev => ({ ...prev, name_en: e.target.value }))} />
+          <FormField label={t('products.nameEn', lang)} required value={editing?.name ?? ''}
+            onChange={e => setEditing(prev => ({ ...prev, name: e.target.value }))} />
           <FormField label={t('products.nameAr', lang)} value={editing?.name_ar ?? ''}
             onChange={e => setEditing(prev => ({ ...prev, name_ar: e.target.value }))} />
           <FormField as="select" label={t('products.category', lang)}
             value={editing?.category_id ?? ''}
             onChange={e => setEditing(prev => ({ ...prev, category_id: e.target.value || null }))}>
             <option value="">—</option>
-            {categories.map(c => <option key={c.id} value={c.id}>{isAr ? c.name_ar : c.name_en}</option>)}
+            {categories.map(c => <option key={c.id} value={c.id}>{isAr ? c.name_ar : c.name}</option>)}
           </FormField>
           <FormField as="textarea" label={t('products.features', lang)}
             hint="One feature per line"

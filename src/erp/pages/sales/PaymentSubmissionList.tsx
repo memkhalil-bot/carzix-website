@@ -27,7 +27,7 @@ export function PaymentSubmissionList() {
   const load = () => {
     setLoading(true);
     Promise.all([fetchPaymentSubmissions(), fetchSalesInvoices()])
-      .then(([ps, inv]) => { setRows(ps); setInvoices(inv.filter(i => i.amount_due_qar > 0)); })
+      .then(([ps, inv]) => { setRows(ps); setInvoices(inv.filter(i => i.amount_due > 0)); })
       .catch(e => setMsg(e.message))
       .finally(() => setLoading(false));
   };
@@ -62,13 +62,13 @@ export function PaymentSubmissionList() {
   const columns: Column<PaymentSubmission>[] = [
     { key: 'payment_date', header: lang === 'ar' ? 'تاريخ الدفع' : 'Date', render: r => fmtDate(r.payment_date) },
     { key: 'invoice_id', header: lang === 'ar' ? 'الفاتورة' : 'Invoice', render: r => { const inv = invoices.find(i => i.id === r.invoice_id); return inv?.invoice_number || r.invoice_id?.slice(0, 8) || '—'; } },
-    { key: 'amount_qar', header: lang === 'ar' ? 'المبلغ' : 'Amount', align: 'right', render: r => fmtQAR(r.amount_qar) },
-    { key: 'payment_method', header: t('common.method', lang), render: r => r.payment_method },
+    { key: 'amount', header: lang === 'ar' ? 'المبلغ' : 'Amount', align: 'right', render: r => fmtQAR(r.amount) },
+    { key: 'method', header: t('common.method', lang), render: r => r.method },
     { key: 'bank_reference', header: t('common.reference', lang), render: r => r.bank_reference || '—' },
     { key: 'status', header: t('common.status', lang), render: r => <StatusPill status={r.status} label={r.status} /> },
     { key: 'id', header: t('common.actions', lang), render: r => (
       <div className="flex gap-2">
-        {r.status === 'submitted' && <button onClick={e => { e.stopPropagation(); handleVerify(r.id); }} className="inline-flex items-center gap-1 text-xs text-blue-600 hover:underline"><CheckCircle size={12} />{lang === 'ar' ? 'تحقق' : 'Verify'}</button>}
+        {r.status === 'pending' && <button onClick={e => { e.stopPropagation(); handleVerify(r.id); }} className="inline-flex items-center gap-1 text-xs text-blue-600 hover:underline"><CheckCircle size={12} />{lang === 'ar' ? 'تحقق' : 'Verify'}</button>}
         {r.status === 'verified' && <button onClick={e => { e.stopPropagation(); handleApprove(r.id); }} className="inline-flex items-center gap-1 text-xs text-green-600 hover:underline"><Shield size={12} />{lang === 'ar' ? 'اعتماد' : 'Approve'}</button>}
       </div>
     ) },

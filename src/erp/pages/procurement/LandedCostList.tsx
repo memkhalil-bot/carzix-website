@@ -11,7 +11,7 @@ import { t } from '../../i18n';
 import { fetchLandedCosts, createLandedCost, applyLandedCosts } from '../../api/landed-costs';
 import { fetchGoodsReceipts } from '../../api/procurement';
 import type { LandedCost } from '../../api/types';
-import { fmtUSD, fmtDate, todayISO } from '../../lib/format';
+import { fmtUSD, fmtDate } from '../../lib/format';
 
 export function LandedCostList() {
   const { lang } = useLang();
@@ -37,7 +37,7 @@ export function LandedCostList() {
     if (!form.grn_id) return;
     setSaving(true);
     try {
-      await createLandedCost({ ...form, freight_usd: parseFloat(form.freight_usd) || 0, customs_usd: parseFloat(form.customs_usd) || 0, insurance_usd: parseFloat(form.insurance_usd) || 0, other_usd: parseFloat(form.other_usd) || 0 });
+      await createLandedCost({ grn_id: form.grn_id, description: form.notes || '', notes: form.notes || undefined, allocation_method: form.method, freight_amount_usd: parseFloat(form.freight_usd) || 0, customs_amount_usd: parseFloat(form.customs_usd) || 0, insurance_amount_usd: parseFloat(form.insurance_usd) || 0, other_amount_usd: parseFloat(form.other_usd) || 0 });
       setDrawerOpen(false);
       load();
     } catch (e: any) { setMsg(e.message); }
@@ -62,8 +62,8 @@ export function LandedCostList() {
     { key: 'lc_number', header: 'LC #', sortable: true },
     { key: 'grn_id', header: t('procurement.grnNumber', lang), render: r => (r.goods_receipts as any)?.grn_number ?? '—' },
     { key: 'status', header: t('common.status', lang), render: r => <StatusPill status={r.status} label={r.status} /> },
-    { key: 'method', header: lang === 'ar' ? 'طريقة التوزيع' : 'Method', render: r => r.method },
-    { key: 'total_usd', header: lang === 'ar' ? 'الإجمالي (USD)' : 'Total (USD)', align: 'right', render: r => fmtUSD(r.total_usd) },
+    { key: 'allocation_method', header: lang === 'ar' ? 'طريقة التوزيع' : 'Method', render: r => r.allocation_method },
+    { key: 'total_amount_usd', header: lang === 'ar' ? 'الإجمالي (USD)' : 'Total (USD)', align: 'right', render: r => fmtUSD(r.total_amount_usd) },
     { key: 'id', header: t('common.actions', lang), render: r => r.status === 'draft' && (
       <button onClick={e => { e.stopPropagation(); setApplyTarget(r); }}
         className="inline-flex items-center gap-1 text-xs text-blue-600 dark:text-blue-400 hover:underline">
@@ -93,7 +93,7 @@ export function LandedCostList() {
         <div className="space-y-4">
           <FormField as="select" label={t('procurement.grnNumber', lang)} required value={form.grn_id} onChange={e => setForm(p => ({ ...p, grn_id: e.target.value }))}>
             <option value="">—</option>
-            {grns.map(g => <option key={g.id} value={g.id}>{g.grn_number} — {fmtDate(g.received_date)}</option>)}
+            {grns.map(g => <option key={g.id} value={g.id}>{g.grn_number} — {fmtDate(g.receipt_date)}</option>)}
           </FormField>
           <FormField as="select" label={lang === 'ar' ? 'طريقة التوزيع' : 'Allocation Method'} value={form.method} onChange={e => setForm(p => ({ ...p, method: e.target.value }))}>
             <option value="by_value">By Value</option>
@@ -121,8 +121,8 @@ export function LandedCostList() {
         loading={saving}
         title={t('procurement.allocate', lang)}
         message={lang === 'ar'
-          ? `سيتم توزيع تكاليف الشحن ${fmtUSD(applyTarget?.total_usd)} على أصناف الاستلام وتحديث متوسط التكلفة.`
-          : `This will allocate ${fmtUSD(applyTarget?.total_usd)} across GRN items and update average costs. This cannot be undone.`}
+          ? `سيتم توزيع تكاليف الشحن ${fmtUSD(applyTarget?.total_amount_usd)} على أصناف الاستلام وتحديث متوسط التكلفة.`
+          : `This will allocate ${fmtUSD(applyTarget?.total_amount_usd)} across GRN items and update average costs. This cannot be undone.`}
         confirmLabel={t('procurement.allocate', lang)}
         confirmClass="bg-blue-600 hover:bg-blue-700"
       />

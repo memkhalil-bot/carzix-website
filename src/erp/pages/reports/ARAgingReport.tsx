@@ -63,7 +63,7 @@ export function ARAgingReport() {
 
       <DataTable
         data={rows as unknown as Record<string, unknown>[]}
-        columns={cols as Column<Record<string, unknown>>[]}
+        columns={cols as unknown as Column<object>[]}
         keyField="customer_id"
         loading={loading}
         emptyMessage={ar ? 'لا ذمم مدينة مستحقة' : 'No outstanding receivables'}

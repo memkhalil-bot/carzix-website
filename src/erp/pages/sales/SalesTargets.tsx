@@ -219,14 +219,14 @@ export function SalesTargets() {
 
         {tab === 'targets' && (
           filteredTargets.length === 0 && !loading
-            ? <EmptyState icon={Target} message={lang === 'ar' ? 'لا توجد أهداف' : 'No targets yet'} />
-            : <DataTable columns={targetCols} data={filteredTargets} loading={loading} />
+            ? <EmptyState icon={Target} title={lang === 'ar' ? 'لا توجد أهداف' : 'No targets yet'} />
+            : <DataTable columns={targetCols} data={filteredTargets} loading={loading} keyField="id" />
         )}
 
         {tab === 'commissions' && (
           filteredComms.length === 0 && !loading
-            ? <EmptyState icon={Target} message={lang === 'ar' ? 'لا توجد عمولات' : 'No commissions yet'} />
-            : <DataTable columns={commCols} data={filteredComms} loading={loading} />
+            ? <EmptyState icon={Target} title={lang === 'ar' ? 'لا توجد عمولات' : 'No commissions yet'} />
+            : <DataTable columns={commCols} data={filteredComms} loading={loading} keyField="id" />
         )}
       </div>
 

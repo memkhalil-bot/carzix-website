@@ -14,9 +14,9 @@ import { reserveStock } from '../../api/inventory';
 import { fetchCustomers } from '../../api/customers';
 import { fetchAllVariants } from '../../api/products';
 import type { SalesOrder } from '../../api/types';
-import { fmtQAR, fmtDate, todayISO, uuid } from '../../lib/format';
+import { fmtQAR, fmtDate, todayISO } from '../../lib/format';
 
-interface LineItem { variant_id: string; quantity: number; unit_price_qar: number; discount_pct: number; }
+interface LineItem { variant_id: string; quantity_ordered: number; unit_price: number; discount_pct: number; }
 
 const DEFAULT_WAREHOUSE = '00000000-0000-0000-0001-000000000001';
 
@@ -30,7 +30,7 @@ export function SalesOrderList() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [reserveTarget, setReserveTarget] = useState<SalesOrder | null>(null);
   const [form, setForm] = useState({ customer_id: '', order_date: todayISO(), required_date: '', notes: '' });
-  const [items, setItems] = useState<LineItem[]>([{ variant_id: '', quantity: 1, unit_price_qar: 0, discount_pct: 0 }]);
+  const [items, setItems] = useState<LineItem[]>([{ variant_id: '', quantity_ordered: 1, unit_price: 0, discount_pct: 0 }]);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState('');
 
@@ -46,18 +46,18 @@ export function SalesOrderList() {
   const filtered = rows.filter(r => {
     const q = search.toLowerCase();
     const rr = r as any;
-    return !q || rr.so_number?.toLowerCase().includes(q) || (r.customers as any)?.name_en?.toLowerCase().includes(q);
+    return !q || rr.so_number?.toLowerCase().includes(q) || (r.customers as any)?.name?.toLowerCase().includes(q);
   });
 
-  const lineTotal = (i: LineItem) => i.quantity * i.unit_price_qar * (1 - i.discount_pct / 100);
+  const lineTotal = (i: LineItem) => i.quantity_ordered * i.unit_price * (1 - i.discount_pct / 100);
   const subtotal = items.reduce((s, i) => s + lineTotal(i), 0);
   const updateLine = (i: number, patch: Partial<LineItem>) => setItems(p => p.map((l, idx) => idx === i ? { ...l, ...patch } : l));
-  const addLine = () => setItems(p => [...p, { variant_id: '', quantity: 1, unit_price_qar: 0, discount_pct: 0 }]);
+  const addLine = () => setItems(p => [...p, { variant_id: '', quantity_ordered: 1, unit_price: 0, discount_pct: 0 }]);
   const removeLine = (i: number) => setItems(p => p.filter((_, idx) => idx !== i));
 
   const handleCreate = async () => {
     if (!form.customer_id) return;
-    const validItems = items.filter(i => i.variant_id && i.quantity > 0);
+    const validItems = items.filter(i => i.variant_id && i.quantity_ordered > 0);
     if (!validItems.length) return;
     setSaving(true);
     try {
@@ -74,7 +74,7 @@ export function SalesOrderList() {
     try {
       const lines = ((reserveTarget as any).sales_order_items as any[]) || [];
       for (const line of lines) {
-        await reserveStock({ variant_id: line.variant_id, warehouse_id: DEFAULT_WAREHOUSE, quantity: line.quantity_ordered ?? line.quantity, reference_type: 'sales_order', reference_id: reserveTarget.id, idempotency_key: uuid() });
+        await reserveStock({ orderItemId: line.id, warehouseId: DEFAULT_WAREHOUSE, quantity: line.quantity_ordered ?? line.quantity });
       }
       setReserveTarget(null);
       load();
@@ -84,11 +84,11 @@ export function SalesOrderList() {
 
   const columns: Column<SalesOrder>[] = [
     { key: 'id', header: lang === 'ar' ? 'رقم الطلب' : 'Order #', sortable: false, render: r => (r as any).so_number || '—' },
-    { key: 'customer_id', header: t('sales.customer', lang), render: r => { const c = r.customers as any; return isAr ? c?.name_ar || c?.name_en || '—' : c?.name_en || '—'; } },
+    { key: 'customer_id', header: t('sales.customer', lang), render: r => { const c = r.customers as any; return isAr ? c?.name_ar || c?.name || '—' : c?.name || '—'; } },
     { key: 'order_date', header: lang === 'ar' ? 'تاريخ الطلب' : 'Order Date', render: r => fmtDate(r.order_date) },
     { key: 'order_date', header: lang === 'ar' ? 'تاريخ التسليم' : 'Required', render: r => { const rr = r as any; return rr.requested_date ? fmtDate(rr.requested_date) : '—'; } },
     { key: 'status', header: t('common.status', lang), render: r => <StatusPill status={r.status} label={r.status} /> },
-    { key: 'total_qar', header: t('common.total', lang), align: 'right', render: r => fmtQAR(r.total_qar || 0) },
+    { key: 'total_amount', header: t('common.total', lang), align: 'right', render: r => fmtQAR(r.total_amount || 0) },
     { key: 'id', header: t('common.actions', lang), render: r => r.status === 'confirmed' ? (
       <button onClick={e => { e.stopPropagation(); setReserveTarget(r); }} className="inline-flex items-center gap-1 text-xs text-orange-600 hover:underline">
         <Package size={12} />{lang === 'ar' ? 'حجز المخزون' : 'Reserve Stock'}
@@ -102,7 +102,7 @@ export function SalesOrderList() {
         {msg && <div className="text-sm text-red-600 bg-red-50 dark:bg-red-900/20 px-4 py-2 rounded-lg">{msg}</div>}
         <div className="flex gap-3 items-center justify-between">
           <SearchBar value={search} onChange={setSearch} />
-          <button onClick={() => { setForm({ customer_id: '', order_date: todayISO(), required_date: '', notes: '' }); setItems([{ variant_id: '', quantity: 1, unit_price_qar: 0, discount_pct: 0 }]); setDrawerOpen(true); }}
+          <button onClick={() => { setForm({ customer_id: '', order_date: todayISO(), required_date: '', notes: '' }); setItems([{ variant_id: '', quantity_ordered: 1, unit_price: 0, discount_pct: 0 }]); setDrawerOpen(true); }}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium">
             <Plus size={15} /> {lang === 'ar' ? 'أمر بيع جديد' : 'New Order'}
           </button>
@@ -122,7 +122,7 @@ export function SalesOrderList() {
         <div className="space-y-4">
           <FormField as="select" label={t('sales.customer', lang)} required value={form.customer_id} onChange={e => setForm(p => ({ ...p, customer_id: e.target.value }))}>
             <option value="">—</option>
-            {customers.map(c => <option key={c.id} value={c.id}>{isAr ? c.name_ar || c.name_en : c.name_en}</option>)}
+            {customers.map(c => <option key={c.id} value={c.id}>{isAr ? c.name_ar || c.name : c.name}</option>)}
           </FormField>
           <div className="grid grid-cols-2 gap-3">
             <FormField label={lang === 'ar' ? 'تاريخ الطلب' : 'Order Date'} type="date" value={form.order_date} onChange={e => setForm(p => ({ ...p, order_date: e.target.value }))} />
@@ -139,10 +139,10 @@ export function SalesOrderList() {
                 <select value={item.variant_id} onChange={e => updateLine(i, { variant_id: e.target.value })}
                   className="rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5">
                   <option value="">—</option>
-                  {variants.map(v => { const name = isAr ? v.products?.name_ar || v.products?.name_en : v.products?.name_en; return <option key={v.id} value={v.id}>{name} {v.size_ml}mL</option>; })}
+                  {variants.map(v => { const name = isAr ? v.products?.name_ar || v.products?.name : v.products?.name; return <option key={v.id} value={v.id}>{name} {v.size_ml}mL</option>; })}
                 </select>
-                <input type="number" min="1" value={item.quantity} onChange={e => updateLine(i, { quantity: parseInt(e.target.value) || 1 })} className="rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-center" />
-                <input type="number" min="0" step="0.01" value={item.unit_price_qar} onChange={e => updateLine(i, { unit_price_qar: parseFloat(e.target.value) || 0 })} className="rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-right" />
+                <input type="number" min="1" value={item.quantity_ordered} onChange={e => updateLine(i, { quantity_ordered: parseInt(e.target.value) || 1 })} className="rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-center" />
+                <input type="number" min="0" step="0.01" value={item.unit_price} onChange={e => updateLine(i, { unit_price: parseFloat(e.target.value) || 0 })} className="rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-right" />
                 <input type="number" min="0" max="100" step="0.1" value={item.discount_pct} onChange={e => updateLine(i, { discount_pct: parseFloat(e.target.value) || 0 })} className="rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-center" />
                 <span className="text-right font-medium tabular-nums">{fmtQAR(lineTotal(item))}</span>
                 <button onClick={() => removeLine(i)} className="text-gray-400 hover:text-red-500">×</button>

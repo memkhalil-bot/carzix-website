@@ -44,7 +44,7 @@ export function DeliveryNoteList() {
   const filtered = rows.filter(r => {
     const q = search.toLowerCase();
     const rr = r as any;
-    return !q || rr.dn_number?.toLowerCase().includes(q) || (r.customers as any)?.name_en?.toLowerCase().includes(q);
+    return !q || rr.dn_number?.toLowerCase().includes(q) || (r.customers as any)?.name?.toLowerCase().includes(q);
   });
 
   const handleCreate = async () => {
@@ -52,8 +52,21 @@ export function DeliveryNoteList() {
     const validItems = items.filter(i => i.variant_id && i.quantity > 0);
     if (!validItems.length) return;
     setSaving(true);
+    const customerRec = customers.find(c => c.id === form.customer_id);
+    const customerName = customerRec ? (isAr ? customerRec.name_ar || customerRec.name : customerRec.name) : '';
     try {
-      await createDeliveryNote({ ...form, warehouse_id: DEFAULT_WAREHOUSE, items: validItems });
+      await createDeliveryNote({
+        customer_id: form.customer_id,
+        customer_name: customerName,
+        dispatch_date: form.delivery_date,
+        warehouse_id: DEFAULT_WAREHOUSE,
+        shipping_address: form.shipping_address || undefined,
+        notes: form.notes || undefined,
+        items: validItems.map(i => {
+          const v = variants.find(vr => vr.id === i.variant_id);
+          return { variant_id: i.variant_id, description: v ? (isAr ? v.products?.name_ar || v.products?.name : v.products?.name) || '' : '', quantity_ordered: i.quantity, quantity_dispatched: i.quantity };
+        }),
+      });
       setDrawerOpen(false);
       load();
     } catch (e: any) { setMsg(e.message); }
@@ -73,8 +86,8 @@ export function DeliveryNoteList() {
 
   const columns: Column<DeliveryNote>[] = [
     { key: 'id', header: lang === 'ar' ? 'رقم التسليم' : 'DN #', sortable: false, render: r => (r as any).dn_number || '—' },
-    { key: 'customer_id', header: t('sales.customer', lang), render: r => { const c = r.customers as any; return isAr ? c?.name_ar || c?.name_en || '—' : c?.name_en || '—'; } },
-    { key: 'delivery_date', header: lang === 'ar' ? 'تاريخ التسليم' : 'Delivery Date', render: r => fmtDate((r as any).dispatch_date || r.delivery_date) },
+    { key: 'customer_id', header: t('sales.customer', lang), render: r => { const c = r.customers as any; return isAr ? c?.name_ar || c?.name || '—' : c?.name || '—'; } },
+    { key: 'dispatch_date', header: lang === 'ar' ? 'تاريخ التسليم' : 'Delivery Date', render: r => fmtDate(r.dispatch_date) },
     { key: 'status', header: t('common.status', lang), render: r => <StatusPill status={r.status} label={r.status} /> },
     {
       key: 'notes', header: t('common.actions', lang),
@@ -92,18 +105,18 @@ export function DeliveryNoteList() {
               const rr = r as any;
               printDeliveryNote({
                 number: rr.dn_number || r.id,
-                date: rr.dispatch_date || r.delivery_date || '',
+                date: rr.dispatch_date || '',
                 customerName: isAr
-                  ? (r.customers as any)?.name_ar || (r.customers as any)?.name_en || '—'
-                  : (r.customers as any)?.name_en || '—',
+                  ? (r.customers as any)?.name_ar || (r.customers as any)?.name || '—'
+                  : (r.customers as any)?.name || '—',
                 customerAddress: (r as any).shipping_address || null,
                 salesOrderNumber: (r as any).so_number || null,
                 driverName: (r as any).driver_name || null,
                 vehicleRef: (r as any).vehicle_ref || null,
                 items: ((r as any).delivery_note_items || []).map((i: any) => ({
                   sku: i.product_variants?.sku_suffix || '—',
-                  name: isAr ? i.product_variants?.products?.name_ar || i.product_variants?.products?.name_en || '—'
-                             : i.product_variants?.products?.name_en || '—',
+                  name: isAr ? i.product_variants?.products?.name_ar || i.product_variants?.products?.name || '—'
+                             : i.product_variants?.products?.name || '—',
                   size: `${i.product_variants?.size_ml ?? ''}mL`,
                   quantity: i.quantity_dispatched,
                   unit: lang === 'ar' ? 'وحدة' : 'pcs',
@@ -138,7 +151,7 @@ export function DeliveryNoteList() {
 
       <ConfirmDialog open={!!dispatchTarget} onClose={() => setDispatchTarget(null)} onConfirm={handleDispatch} loading={saving}
         title={lang === 'ar' ? 'تأكيد الإرسال' : 'Confirm Dispatch'}
-        message={lang === 'ar' ? `إرسال مذكرة ${dispatchTarget?.delivery_number}؟ سيتم خصم المخزون.` : `Dispatch ${dispatchTarget?.delivery_number}? Inventory will be deducted.`} />
+        message={lang === 'ar' ? `إرسال مذكرة ${(dispatchTarget as any)?.dn_number}؟ سيتم خصم المخزون.` : `Dispatch ${(dispatchTarget as any)?.dn_number}? Inventory will be deducted.`} />
 
       <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)} title={lang === 'ar' ? 'مذكرة تسليم جديدة' : 'New Delivery Note'} width="w-[560px]"
         footer={<>
@@ -148,7 +161,7 @@ export function DeliveryNoteList() {
         <div className="space-y-4">
           <FormField as="select" label={t('sales.customer', lang)} required value={form.customer_id} onChange={e => setForm(p => ({ ...p, customer_id: e.target.value }))}>
             <option value="">—</option>
-            {customers.map(c => <option key={c.id} value={c.id}>{isAr ? c.name_ar || c.name_en : c.name_en}</option>)}
+            {customers.map(c => <option key={c.id} value={c.id}>{isAr ? c.name_ar || c.name : c.name}</option>)}
           </FormField>
           <FormField label={lang === 'ar' ? 'تاريخ التسليم' : 'Delivery Date'} type="date" value={form.delivery_date} onChange={e => setForm(p => ({ ...p, delivery_date: e.target.value }))} />
           <FormField label={lang === 'ar' ? 'عنوان التسليم' : 'Shipping Address'} as="textarea" value={form.shipping_address} onChange={e => setForm(p => ({ ...p, shipping_address: e.target.value }))} rows={2} />
@@ -162,7 +175,7 @@ export function DeliveryNoteList() {
                 <select value={item.variant_id} onChange={e => setItems(p => p.map((l, idx) => idx === i ? { ...l, variant_id: e.target.value } : l))}
                   className="rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5">
                   <option value="">—</option>
-                  {variants.map(v => { const name = isAr ? v.products?.name_ar || v.products?.name_en : v.products?.name_en; return <option key={v.id} value={v.id}>{name} {v.size_ml}mL</option>; })}
+                  {variants.map(v => { const name = isAr ? v.products?.name_ar || v.products?.name : v.products?.name; return <option key={v.id} value={v.id}>{name} {v.size_ml}mL</option>; })}
                 </select>
                 <input type="number" min="1" value={item.quantity} onChange={e => setItems(p => p.map((l, idx) => idx === i ? { ...l, quantity: parseInt(e.target.value) || 1 } : l))}
                   className="rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-center" />

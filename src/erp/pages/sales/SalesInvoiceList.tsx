@@ -16,7 +16,7 @@ import type { SalesInvoice } from '../../api/types';
 import { fmtQAR, fmtDate, todayISO, uuid } from '../../lib/format';
 import { printReceiptVoucher } from '../../lib/vouchers';
 
-interface LineItem { variant_id: string; quantity: number; unit_price_qar: number; discount_pct: number; line_total_qar: number; }
+interface LineItem { variant_id: string; quantity: number; unit_price: number; discount_pct: number; line_total: number; }
 
 export function SalesInvoiceList() {
   const { lang, isAr } = useLang();
@@ -28,7 +28,7 @@ export function SalesInvoiceList() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [payModal, setPayModal] = useState<SalesInvoice | null>(null);
   const [form, setForm] = useState({ customer_id: '', issue_date: todayISO(), due_date: '', tax_qar: '0' });
-  const [items, setItems] = useState<LineItem[]>([{ variant_id: '', quantity: 1, unit_price_qar: 0, discount_pct: 0, line_total_qar: 0 }]);
+  const [items, setItems] = useState<LineItem[]>([{ variant_id: '', quantity: 1, unit_price: 0, discount_pct: 0, line_total: 0 }]);
   const [payForm, setPayForm] = useState({ amount: '', method: 'bank_transfer', payment_date: todayISO(), bank_reference: '' });
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState('');
@@ -44,20 +44,20 @@ export function SalesInvoiceList() {
 
   const filtered = rows.filter(r => {
     const q = search.toLowerCase();
-    return !q || r.invoice_number.toLowerCase().includes(q) || (r.customers as any)?.name_en?.toLowerCase().includes(q);
+    return !q || r.invoice_number.toLowerCase().includes(q) || (r.customers as any)?.name?.toLowerCase().includes(q);
   });
 
   const calcLine = (item: LineItem): LineItem => {
-    const lt = item.quantity * item.unit_price_qar * (1 - item.discount_pct / 100);
-    return { ...item, line_total_qar: Math.round(lt * 100) / 100 };
+    const lt = item.quantity * item.unit_price * (1 - item.discount_pct / 100);
+    return { ...item, line_total: Math.round(lt * 100) / 100 };
   };
   const updateLine = (i: number, patch: Partial<LineItem>) => {
     setItems(prev => prev.map((l, idx) => idx === i ? calcLine({ ...l, ...patch }) : l));
   };
-  const addLine = () => setItems(prev => [...prev, { variant_id: '', quantity: 1, unit_price_qar: 0, discount_pct: 0, line_total_qar: 0 }]);
+  const addLine = () => setItems(prev => [...prev, { variant_id: '', quantity: 1, unit_price: 0, discount_pct: 0, line_total: 0 }]);
   const removeLine = (i: number) => setItems(prev => prev.filter((_, idx) => idx !== i));
 
-  const subtotal = items.reduce((s, i) => s + i.line_total_qar, 0);
+  const subtotal = items.reduce((s, i) => s + i.line_total, 0);
 
   const handleCreate = async () => {
     if (!form.customer_id || !form.due_date) return;
@@ -65,7 +65,9 @@ export function SalesInvoiceList() {
     if (validItems.length === 0) return;
     setSaving(true);
     try {
-      await createSalesInvoice({ ...form, tax_qar: parseFloat(form.tax_qar) || 0, items: validItems });
+      const customerRec = customers.find(c => c.id === form.customer_id);
+      const customerName = customerRec ? (isAr ? customerRec.name_ar || customerRec.name : customerRec.name) : '';
+      await createSalesInvoice({ customer_id: form.customer_id, customer_name: customerName, issue_date: form.issue_date, due_date: form.due_date, vat_amount: parseFloat(form.tax_qar) || 0, items: validItems });
       setDrawerOpen(false);
       load();
     } catch (e: any) { setMsg(e.message); }
@@ -92,23 +94,23 @@ export function SalesInvoiceList() {
 
   const columns: Column<SalesInvoice>[] = [
     { key: 'invoice_number', header: t('sales.invoiceNumber', lang), sortable: true },
-    { key: 'customer_id', header: t('sales.customer', lang), render: r => { const c = r.customers as any; return isAr ? c?.name_ar || c?.name_en || '—' : c?.name_en || '—'; } },
+    { key: 'customer_id', header: t('sales.customer', lang), render: r => { const c = r.customers as any; return isAr ? c?.name_ar || c?.name || '—' : c?.name || '—'; } },
     { key: 'issue_date', header: t('sales.issueDate', lang), render: r => fmtDate(r.issue_date) },
     { key: 'due_date', header: t('sales.dueDate', lang), render: r => fmtDate(r.due_date) },
     { key: 'status', header: t('common.status', lang), render: r => <StatusPill status={r.status} label={r.status} /> },
-    { key: 'total_qar', header: t('common.total', lang), align: 'right', sortable: true, render: r => fmtQAR(r.total_qar) },
-    { key: 'amount_due_qar', header: t('sales.amountDue', lang), align: 'right', render: r => <span className={r.amount_due_qar > 0 ? 'text-orange-600 dark:text-orange-400 font-semibold' : ''}>{fmtQAR(r.amount_due_qar)}</span> },
+    { key: 'total_amount', header: t('common.total', lang), align: 'right', sortable: true, render: r => fmtQAR(r.total_amount) },
+    { key: 'amount_due', header: t('sales.amountDue', lang), align: 'right', render: r => <span className={r.amount_due > 0 ? 'text-orange-600 dark:text-orange-400 font-semibold' : ''}>{fmtQAR(r.amount_due)}</span> },
     { key: 'id', header: t('common.actions', lang), render: r => (
       <div className="flex gap-2 items-center">
         {r.status === 'draft' && <button onClick={e => { e.stopPropagation(); handleConfirm(r); }} className="inline-flex items-center gap-1 text-xs text-green-600 hover:underline"><CheckCircle size={12} />{t('sales.confirmInvoice', lang)}</button>}
-        {r.status === 'confirmed' && r.amount_due_qar > 0 && <button onClick={e => { e.stopPropagation(); setPayModal(r); setPayForm({ amount: String(r.amount_due_qar), method: 'bank_transfer', payment_date: todayISO(), bank_reference: '' }); }} className="inline-flex items-center gap-1 text-xs text-blue-600 hover:underline"><CreditCard size={12} />{t('sales.recordPayment', lang)}</button>}
+        {r.status === 'confirmed' && r.amount_due > 0 && <button onClick={e => { e.stopPropagation(); setPayModal(r); setPayForm({ amount: String(r.amount_due), method: 'bank_transfer', payment_date: todayISO(), bank_reference: '' }); }} className="inline-flex items-center gap-1 text-xs text-blue-600 hover:underline"><CreditCard size={12} />{t('sales.recordPayment', lang)}</button>}
         <button onClick={e => {
           e.stopPropagation();
           printReceiptVoucher({
             number: r.invoice_number,
             date: r.issue_date,
-            receivedFrom: (r.customers as any)?.name_en || '—',
-            amount: r.amount_paid_qar ?? 0,
+            receivedFrom: (r.customers as any)?.name || '—',
+            amount: r.amount_paid ?? 0,
             currency: 'QAR',
             method: '—',
             reference: null,
@@ -129,7 +131,7 @@ export function SalesInvoiceList() {
         {msg && <div className="text-sm text-red-600 bg-red-50 dark:bg-red-900/20 px-4 py-2 rounded-lg">{msg}</div>}
         <div className="flex gap-3 items-center justify-between">
           <SearchBar value={search} onChange={setSearch} />
-          <button onClick={() => { setForm({ customer_id: '', issue_date: todayISO(), due_date: '', tax_qar: '0' }); setItems([{ variant_id: '', quantity: 1, unit_price_qar: 0, discount_pct: 0, line_total_qar: 0 }]); setDrawerOpen(true); }}
+          <button onClick={() => { setForm({ customer_id: '', issue_date: todayISO(), due_date: '', tax_qar: '0' }); setItems([{ variant_id: '', quantity: 1, unit_price: 0, discount_pct: 0, line_total: 0 }]); setDrawerOpen(true); }}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium">
             <Plus size={15} /> {t('sales.addInvoice', lang)}
           </button>
@@ -145,7 +147,7 @@ export function SalesInvoiceList() {
         <div className="space-y-4">
           <FormField as="select" label={t('sales.customer', lang)} required value={form.customer_id} onChange={e => setForm(p => ({ ...p, customer_id: e.target.value }))}>
             <option value="">—</option>
-            {customers.map(c => <option key={c.id} value={c.id}>{isAr ? c.name_ar || c.name_en : c.name_en}</option>)}
+            {customers.map(c => <option key={c.id} value={c.id}>{isAr ? c.name_ar || c.name : c.name}</option>)}
           </FormField>
           <div className="grid grid-cols-2 gap-3">
             <FormField label={t('sales.issueDate', lang)} type="date" value={form.issue_date} onChange={e => setForm(p => ({ ...p, issue_date: e.target.value }))} />
@@ -163,12 +165,12 @@ export function SalesInvoiceList() {
                   <select value={item.variant_id} onChange={e => updateLine(i, { variant_id: e.target.value })}
                     className="rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5">
                     <option value="">—</option>
-                    {variants.map(v => { const name = isAr ? v.products?.name_ar || v.products?.name_en : v.products?.name_en; return <option key={v.id} value={v.id}>{name} {v.size_ml}mL</option>; })}
+                    {variants.map(v => { const name = isAr ? v.products?.name_ar || v.products?.name : v.products?.name; return <option key={v.id} value={v.id}>{name} {v.size_ml}mL</option>; })}
                   </select>
                   <input type="number" min="1" value={item.quantity} onChange={e => updateLine(i, { quantity: parseInt(e.target.value) || 1 })} className="rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-center" />
-                  <input type="number" min="0" step="0.01" value={item.unit_price_qar} onChange={e => updateLine(i, { unit_price_qar: parseFloat(e.target.value) || 0 })} className="rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-right" />
+                  <input type="number" min="0" step="0.01" value={item.unit_price} onChange={e => updateLine(i, { unit_price: parseFloat(e.target.value) || 0 })} className="rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-right" />
                   <input type="number" min="0" max="100" step="0.1" value={item.discount_pct} onChange={e => updateLine(i, { discount_pct: parseFloat(e.target.value) || 0 })} className="rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-center" />
-                  <span className="text-right text-gray-700 dark:text-gray-300 font-medium tabular-nums">{fmtQAR(item.line_total_qar)}</span>
+                  <span className="text-right text-gray-700 dark:text-gray-300 font-medium tabular-nums">{fmtQAR(item.line_total)}</span>
                   <button onClick={() => removeLine(i)} className="text-gray-400 hover:text-red-500">×</button>
                 </div>
               ))}
@@ -193,7 +195,7 @@ export function SalesInvoiceList() {
           <button onClick={handlePay} disabled={saving} className="px-4 py-2 text-sm bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium disabled:opacity-50">{saving ? t('common.loading', lang) : t('common.confirm', lang)}</button>
         </>}>
         <div className="space-y-3">
-          <p className="text-xs text-gray-500">{lang === 'ar' ? 'المستحق:' : 'Due:'} <strong>{fmtQAR(payModal?.amount_due_qar)}</strong></p>
+          <p className="text-xs text-gray-500">{lang === 'ar' ? 'المستحق:' : 'Due:'} <strong>{fmtQAR(payModal?.amount_due)}</strong></p>
           <FormField label={lang === 'ar' ? 'مبلغ الدفع (ريال)' : 'Amount (QAR)'} type="number" min="0" step="0.01" value={payForm.amount} onChange={e => setPayForm(p => ({ ...p, amount: e.target.value }))} />
           <FormField as="select" label={t('common.method', lang)} value={payForm.method} onChange={e => setPayForm(p => ({ ...p, method: e.target.value }))}>
             <option value="bank_transfer">{t('common.bank_transfer', lang)}</option>

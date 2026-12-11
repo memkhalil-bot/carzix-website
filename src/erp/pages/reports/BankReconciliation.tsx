@@ -71,7 +71,7 @@ export function BankReconciliation() {
 
       <DataTable
         data={rows as unknown as Record<string, unknown>[]}
-        columns={cols as Column<Record<string, unknown>>[]}
+        columns={cols as unknown as Column<object>[]}
         keyField="entry_number"
         loading={loading}
         emptyMessage={ar ? 'لا حركات نقدية مرحلة للفترة المحددة' : 'No posted bank/cash movements for the selected period'}

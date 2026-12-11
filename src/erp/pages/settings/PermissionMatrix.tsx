@@ -56,13 +56,13 @@ export function PermissionMatrix() {
 
   const handleDelete = async () => {
     if (!deleteTarget) return;
-    try { await deletePermissionOverride(deleteTarget.employee_id, deleteTarget.permission_key); setDeleteTarget(null); load(); }
+    try { await deletePermissionOverride(deleteTarget.employee_id, `${deleteTarget.resource}.${deleteTarget.action}`); setDeleteTarget(null); load(); }
     catch (e: any) { setMsg(e.message); }
   };
 
   const columns: Column<PermissionOverride>[] = [
     { key: 'employee_id', header: lang === 'ar' ? 'الموظف' : 'Employee', render: r => { const e = employees.find(e => e.id === r.employee_id); return e?.full_name || r.employee_id; } },
-    { key: 'permission_key', header: lang === 'ar' ? 'الصلاحية' : 'Permission', render: r => <code className="text-xs bg-gray-100 dark:bg-gray-800 px-1.5 py-0.5 rounded">{r.permission_key}</code> },
+    { key: 'resource', header: lang === 'ar' ? 'الصلاحية' : 'Permission', render: r => <code className="text-xs bg-gray-100 dark:bg-gray-800 px-1.5 py-0.5 rounded">{`${r.resource}.${r.action}`}</code> },
     { key: 'is_granted', header: lang === 'ar' ? 'النوع' : 'Type', render: r => (
       <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${r.is_granted ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300' : 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300'}`}>
         {r.is_granted ? (lang === 'ar' ? 'منح' : 'Grant') : (lang === 'ar' ? 'منع' : 'Deny')}
@@ -91,7 +91,7 @@ export function PermissionMatrix() {
 
       <ConfirmDialog open={!!deleteTarget} onClose={() => setDeleteTarget(null)} onConfirm={handleDelete}
         title={lang === 'ar' ? 'حذف الاستثناء' : 'Remove Override'}
-        message={lang === 'ar' ? `هل تريد حذف الاستثناء "${deleteTarget?.permission_key}"؟` : `Remove override "${deleteTarget?.permission_key}"?`} />
+        message={lang === 'ar' ? `هل تريد حذف الاستثناء "${deleteTarget?.resource ?? ''}.${deleteTarget?.action ?? ''}"؟` : `Remove override "${deleteTarget?.resource ?? ''}.${deleteTarget?.action ?? ''}"?`} />
 
       <Modal open={addOpen} onClose={() => setAddOpen(false)} title={lang === 'ar' ? 'إضافة استثناء' : 'Add Permission Override'} size="sm"
         footer={<>

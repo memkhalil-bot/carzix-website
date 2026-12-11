@@ -4,7 +4,7 @@ import { Shell } from '../../components/layout/Shell';
 import { useLang } from '../../contexts/LangContext';
 import { t } from '../../i18n';
 import { fetchAllPrices, fetchPriceTiers, upsertPrice } from '../../api/products';
-import { fmtQAR } from '../../lib/format';
+
 
 export function PriceList() {
   const { lang, isAr } = useLang();
@@ -47,7 +47,7 @@ export function PriceList() {
 
   const grouped = rows.reduce((acc: Record<string, typeof rows>, r) => {
     const v = r.product_variants;
-    const pName = isAr ? v?.products?.name_ar || v?.products?.name_en : v?.products?.name_en;
+    const pName = isAr ? v?.products?.name_ar || v?.products?.name : v?.products?.name;
     const key = `${pName}_${v?.id}`;
     if (!acc[key]) acc[key] = [];
     acc[key].push(r);
@@ -83,7 +83,7 @@ export function PriceList() {
                 return (
                   <tr key={key} className="bg-white dark:bg-gray-900">
                     <td className="px-4 py-3 text-gray-800 dark:text-gray-200">
-                      {isAr ? v?.products?.name_ar || v?.products?.name_en : v?.products?.name_en}
+                      {isAr ? v?.products?.name_ar || v?.products?.name : v?.products?.name}
                     </td>
                     <td className="px-4 py-3 text-gray-500">{v?.size_ml} mL</td>
                     {tiers.map(tier => {

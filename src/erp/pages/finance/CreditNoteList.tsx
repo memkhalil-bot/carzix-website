@@ -41,14 +41,16 @@ export function CreditNoteList() {
   const filtered = rows.filter(r => {
     const q = search.toLowerCase();
     const rr = r as any;
-    return !q || rr.cn_number?.toLowerCase().includes(q) || (r.customers as any)?.name_en?.toLowerCase().includes(q);
+    return !q || rr.cn_number?.toLowerCase().includes(q) || (r.customers as any)?.name?.toLowerCase().includes(q);
   });
 
   const handleCreate = async () => {
     if (!form.customer_id || !form.amount_qar) return;
     setSaving(true);
+    const customerRec = customers.find(c => c.id === form.customer_id);
+    const customerName = customerRec ? (isAr ? customerRec.name_ar || customerRec.name : customerRec.name) : '';
     try {
-      await createCreditNote({ ...form, amount_qar: parseFloat(form.amount_qar) });
+      await createCreditNote({ customer_id: form.customer_id, customer_name: customerName, invoice_id: form.invoice_id || undefined, total_amount: parseFloat(form.amount_qar), reason_code: 'other', reason_detail: form.reason, issue_date: form.issue_date });
       setDrawerOpen(false);
       load();
     } catch (e: any) { setMsg(e.message); }
@@ -68,14 +70,14 @@ export function CreditNoteList() {
 
   const columns: Column<CreditNote>[] = [
     { key: 'id', header: lang === 'ar' ? 'رقم الإشعار' : 'CN #', sortable: false, render: r => (r as any).cn_number || '—' },
-    { key: 'customer_id', header: t('sales.customer', lang), render: r => { const c = r.customers as any; return isAr ? c?.name_ar || c?.name_en || '—' : c?.name_en || '—'; } },
+    { key: 'customer_id', header: t('sales.customer', lang), render: r => { const c = r.customers as any; return isAr ? c?.name_ar || c?.name || '—' : c?.name || '—'; } },
     { key: 'issue_date', header: t('sales.issueDate', lang), render: r => fmtDate(r.issue_date) },
-    { key: 'amount_qar', header: lang === 'ar' ? 'المبلغ الأصلي' : 'Amount', align: 'right', render: r => fmtQAR(r.amount_qar) },
-    { key: 'balance_qar', header: lang === 'ar' ? 'الرصيد المتبقي' : 'Balance', align: 'right', render: r => <span className={r.balance_qar > 0 ? 'text-green-600 font-semibold' : 'text-gray-400'}>{fmtQAR(r.balance_qar || 0)}</span> },
+    { key: 'total_amount', header: lang === 'ar' ? 'المبلغ الأصلي' : 'Amount', align: 'right', render: r => fmtQAR(r.total_amount) },
+    { key: 'amount_remaining', header: lang === 'ar' ? 'الرصيد المتبقي' : 'Balance', align: 'right', render: r => <span className={(r.amount_remaining || 0) > 0 ? 'text-green-600 font-semibold' : 'text-gray-400'}>{fmtQAR(r.amount_remaining || 0)}</span> },
     { key: 'status', header: t('common.status', lang), render: r => <StatusPill status={r.status} label={r.status} /> },
-    { key: 'reason', header: lang === 'ar' ? 'السبب' : 'Reason', render: r => r.reason || '—' },
-    { key: 'id', header: t('common.actions', lang), render: r => r.status === 'active' && (r.balance_qar || 0) > 0 ? (
-      <button onClick={e => { e.stopPropagation(); setApplyTarget(r); setApplyForm({ invoice_id: '', amount: String(r.balance_qar || '') }); }} className="inline-flex items-center gap-1 text-xs text-blue-600 hover:underline">
+    { key: 'reason_code', header: lang === 'ar' ? 'السبب' : 'Reason', render: r => r.reason_code || '—' },
+    { key: 'id', header: t('common.actions', lang), render: r => r.status === 'confirmed' && (r.amount_remaining || 0) > 0 ? (
+      <button onClick={e => { e.stopPropagation(); setApplyTarget(r); setApplyForm({ invoice_id: '', amount: String(r.amount_remaining || '') }); }} className="inline-flex items-center gap-1 text-xs text-blue-600 hover:underline">
         <ArrowLeft size={12} />{lang === 'ar' ? 'تطبيق' : 'Apply'}
       </button>
     ) : null },
@@ -101,7 +103,7 @@ export function CreditNoteList() {
           <button onClick={handleApply} disabled={saving} className="px-4 py-2 text-sm bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium disabled:opacity-50">{saving ? t('common.loading', lang) : lang === 'ar' ? 'تطبيق' : 'Apply'}</button>
         </>}>
         <div className="space-y-3">
-          <p className="text-xs text-gray-500">{lang === 'ar' ? 'الرصيد المتاح:' : 'Available balance:'} <strong>{fmtQAR(applyTarget?.balance_qar || 0)}</strong></p>
+          <p className="text-xs text-gray-500">{lang === 'ar' ? 'الرصيد المتاح:' : 'Available balance:'} <strong>{fmtQAR(applyTarget?.amount_remaining || 0)}</strong></p>
           <FormField as="select" label={lang === 'ar' ? 'الفاتورة' : 'Invoice'} required value={applyForm.invoice_id} onChange={e => setApplyForm(p => ({ ...p, invoice_id: e.target.value }))}>
             <option value="">—</option>
             {invoices.filter(i => i.amount_due_qar > 0).map(i => <option key={i.id} value={i.id}>{i.invoice_number} — {fmtQAR(i.amount_due_qar)}</option>)}
@@ -118,7 +120,7 @@ export function CreditNoteList() {
         <div className="space-y-4">
           <FormField as="select" label={t('sales.customer', lang)} required value={form.customer_id} onChange={e => setForm(p => ({ ...p, customer_id: e.target.value }))}>
             <option value="">—</option>
-            {customers.map(c => <option key={c.id} value={c.id}>{isAr ? c.name_ar || c.name_en : c.name_en}</option>)}
+            {customers.map(c => <option key={c.id} value={c.id}>{isAr ? c.name_ar || c.name : c.name}</option>)}
           </FormField>
           <FormField as="select" label={lang === 'ar' ? 'الفاتورة المرتبطة (اختياري)' : 'Related Invoice (optional)'} value={form.invoice_id} onChange={e => setForm(p => ({ ...p, invoice_id: e.target.value }))}>
             <option value="">—</option>

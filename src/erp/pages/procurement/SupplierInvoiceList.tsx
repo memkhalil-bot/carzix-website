@@ -9,7 +9,7 @@ import { FormField } from '../../components/ui/FormField';
 import { Modal } from '../../components/ui/Modal';
 import { useLang } from '../../contexts/LangContext';
 import { t } from '../../i18n';
-import { fetchSupplierInvoices, createSupplierInvoice, fetchGoodsReceipts, fetchPurchaseOrders, recordSupplierPayment } from '../../api/procurement';
+import { fetchSupplierInvoices, createSupplierInvoice, fetchGoodsReceipts, recordSupplierPayment } from '../../api/procurement';
 import { fetchSuppliers } from '../../api/suppliers';
 import type { SupplierInvoice } from '../../api/types';
 import { fmtQAR, fmtUSD, fmtDate, todayISO, uuid } from '../../lib/format';
@@ -40,7 +40,7 @@ export function SupplierInvoiceList() {
 
   const filtered = rows.filter(r => {
     const q = search.toLowerCase();
-    return !q || r.si_number.toLowerCase().includes(q) || (r.suppliers as any)?.name_en?.toLowerCase().includes(q);
+    return !q || r.si_number.toLowerCase().includes(q) || (r.suppliers as any)?.name?.toLowerCase().includes(q);
   });
 
   const handleCreate = async () => {
@@ -81,7 +81,7 @@ export function SupplierInvoiceList() {
 
   const columns: Column<SupplierInvoice>[] = [
     { key: 'si_number', header: t('procurement.siNumber', lang), sortable: true },
-    { key: 'supplier_id', header: t('procurement.supplier', lang), render: r => { const s = r.suppliers as any; return isAr ? s?.name_ar || s?.name_en || '—' : s?.name_en || '—'; } },
+    { key: 'supplier_id', header: t('procurement.supplier', lang), render: r => { const s = r.suppliers as any; return isAr ? s?.name_ar || s?.name || '—' : s?.name || '—'; } },
     { key: 'invoice_date', header: lang === 'ar' ? 'تاريخ الفاتورة' : 'Invoice Date', render: r => fmtDate(r.invoice_date) },
     { key: 'status', header: t('common.status', lang), render: r => <StatusPill status={r.status} label={r.status} /> },
     { key: 'amount_usd', header: t('procurement.amountUSD', lang), align: 'right', render: r => fmtUSD(r.amount_usd) },
@@ -99,7 +99,7 @@ export function SupplierInvoiceList() {
           printPaymentVoucher({
             number: r.si_number,
             date: r.invoice_date,
-            paidTo: (r.suppliers as any)?.name_en || (r.suppliers as any)?.name || '—',
+            paidTo: (r.suppliers as any)?.name || (r.suppliers as any)?.name || '—',
             amount: r.amount_usd,
             currency: 'USD',
             exchangeRate: r.exchange_rate,
@@ -139,7 +139,7 @@ export function SupplierInvoiceList() {
         <div className="space-y-4">
           <FormField as="select" label={t('procurement.supplier', lang)} required value={form.supplier_id} onChange={e => setForm(p => ({ ...p, supplier_id: e.target.value }))}>
             <option value="">—</option>
-            {suppliers.map(s => <option key={s.id} value={s.id}>{isAr ? s.name_ar || s.name_en : s.name_en}</option>)}
+            {suppliers.map(s => <option key={s.id} value={s.id}>{isAr ? s.name_ar || s.name : s.name}</option>)}
           </FormField>
           <FormField as="select" label={t('procurement.grnNumber', lang)} value={form.grn_id} onChange={e => setForm(p => ({ ...p, grn_id: e.target.value }))}>
             <option value="">—</option>

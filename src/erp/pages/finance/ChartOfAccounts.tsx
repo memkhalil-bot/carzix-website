@@ -44,9 +44,9 @@ function AccountRow({ node, depth, lang }: { node: AccountNode; depth: number; l
                 {open ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
               </button>
             ) : <span className="w-4" />}
-            <span className="font-mono text-xs text-gray-500 w-16 flex-shrink-0">{node.account_code}</span>
+            <span className="font-mono text-xs text-gray-500 w-16 flex-shrink-0">{node.code}</span>
             <span className={`text-sm ${depth === 0 ? 'font-semibold text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300'}`}>
-              {isAr ? node.account_name_ar || node.account_name_en : node.account_name_en}
+              {isAr ? node.name_ar || node.name : node.name}
             </span>
           </div>
         </td>
@@ -55,8 +55,7 @@ function AccountRow({ node, depth, lang }: { node: AccountNode; depth: number; l
             {node.account_type}
           </span>
         </td>
-        <td className="px-4 py-2.5 text-xs text-gray-500">{node.is_control_account ? (isAr ? 'حساب رقابي' : 'Control') : ''}</td>
-        <td className="px-4 py-2.5 text-xs text-gray-500">{node.currency}</td>
+        <td className="px-4 py-2.5 text-xs text-gray-500">{node.is_control ? (isAr ? 'حساب رقابي' : 'Control') : ''}</td>
       </tr>
       {open && node.children.map(child => <AccountRow key={child.id} node={child} depth={depth + 1} lang={lang} />)}
     </>
