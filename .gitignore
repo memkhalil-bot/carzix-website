@@ -100,6 +100,10 @@ jspm_packages/
 tmp/
 temp/
 
+# Playwright test output
+playwright-report/
+test-results/
+
 # Database
 *.db
 *.sqlite
