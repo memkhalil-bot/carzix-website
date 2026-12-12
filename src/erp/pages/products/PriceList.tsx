@@ -64,7 +64,7 @@ export function PriceList() {
             <Save size={15} /> {saving ? t('common.loading', lang) : t('common.save', lang)}
           </button>
         </div>
-        <div className="rounded-xl border border-gray-200 dark:border-gray-700 overflow-x-auto">
+        <div className="rounded-xl border border-erp-border dark:border-gray-700 overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="bg-gray-50 dark:bg-gray-800/60">
               <tr>
@@ -96,7 +96,7 @@ export function PriceList() {
                             step="0.01"
                             defaultValue={pr.price_qar}
                             onChange={e => handleEdit(pr.id, e.target.value)}
-                            className="w-28 text-right rounded border border-gray-200 dark:border-gray-700 px-2 py-1 text-sm bg-transparent focus:outline-none focus:ring-1 focus:ring-erp-primary"
+                            className="w-28 text-right rounded border border-erp-border dark:border-gray-700 px-2 py-1 text-sm bg-transparent focus:outline-none focus:ring-1 focus:ring-erp-primary"
                           />
                         </td>
                       );

@@ -55,7 +55,7 @@ export function JournalList() {
 
         <SearchBar value={search} onChange={setSearch} />
 
-        <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
+        <div className="bg-white dark:bg-gray-900 rounded-xl border border-erp-border dark:border-gray-700 overflow-hidden">
           {loading ? (
             <div className="p-8 text-center text-sm text-gray-500">{t('common.loading', lang)}</div>
           ) : filtered.length === 0 ? (

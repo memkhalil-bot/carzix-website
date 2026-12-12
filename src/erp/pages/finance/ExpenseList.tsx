@@ -78,7 +78,7 @@ export function ExpenseList() {
           <div className="flex gap-2 flex-1">
             <SearchBar value={search} onChange={setSearch} />
             <select value={categoryFilter} onChange={e => setCategoryFilter(e.target.value)}
-              className="rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-700 dark:text-gray-200">
+              className="rounded-lg border border-erp-border dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-700 dark:text-gray-200">
               <option value="">{lang === 'ar' ? 'جميع الفئات' : 'All Categories'}</option>
               {categories.map(c => <option key={c.id} value={c.id}>{lang === 'ar' ? c.name_ar || c.name : c.name}</option>)}
             </select>

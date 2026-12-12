@@ -32,7 +32,7 @@ export function DilutionCalc() {
   return (
     <Shell title={t('products.dilutionCalc', lang)}>
       <div className="max-w-lg mx-auto space-y-6">
-        <div className="rounded-xl border border-gray-200 dark:border-gray-700 p-6 bg-white dark:bg-gray-900 space-y-4">
+        <div className="rounded-xl border border-erp-border dark:border-gray-700 p-6 bg-white dark:bg-gray-900 space-y-4">
           <div className="flex items-center gap-2 mb-2">
             <FlaskConical size={20} className="text-blue-600" />
             <h2 className="text-base font-semibold text-gray-900 dark:text-white">{t('products.dilutionCalc', lang)}</h2>

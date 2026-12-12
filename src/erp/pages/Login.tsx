@@ -35,7 +35,7 @@ export function ErpLogin() {
           <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">{t('auth.signInSubtitle', lang)}</p>
         </div>
 
-        <form onSubmit={handleSubmit} className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-700 p-6 shadow-sm space-y-4">
+        <form onSubmit={handleSubmit} className="bg-white dark:bg-gray-900 rounded-2xl border border-erp-border dark:border-gray-700 p-6 shadow-sm space-y-4">
           {error && (
             <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg px-3 py-2 text-sm text-red-700 dark:text-red-300">
               {error}

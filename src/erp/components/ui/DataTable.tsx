@@ -45,7 +45,7 @@ export function DataTable<T extends object>({
     : data;
 
   return (
-    <div className="overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-700">
+    <div className="overflow-x-auto rounded-xl border border-erp-border dark:border-gray-700">
       <table className="w-full text-sm">
         <thead className={clsx(
           'bg-gray-50 dark:bg-gray-800/60',
@@ -78,7 +78,7 @@ export function DataTable<T extends object>({
             <tr>
               <td colSpan={columns.length} className="px-4 py-10 text-center text-gray-400">
                 <div className="flex items-center justify-center gap-2">
-                  <div className="w-4 h-4 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
+                  <div className="w-4 h-4 border-2 border-erp-primary border-t-transparent rounded-full animate-spin" />
                   Loading…
                 </div>
               </td>

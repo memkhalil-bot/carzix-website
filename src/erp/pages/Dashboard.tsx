@@ -190,7 +190,7 @@ export function ErpDashboard() {
 
         {/* Chart placeholders — built in P3 */}
         <div className="grid lg:grid-cols-2 gap-4">
-          <div className="rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 p-6">
+          <div className="rounded-xl border border-erp-border dark:border-gray-700 bg-white dark:bg-gray-900 p-6">
             <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-4">
               {lang === 'ar' ? 'المبيعات الشهرية' : 'Monthly Sales'}
             </h3>
@@ -198,7 +198,7 @@ export function ErpDashboard() {
               {lang === 'ar' ? 'الرسم البياني قريباً — المرحلة 3' : 'Chart coming in Phase 3'}
             </div>
           </div>
-          <div className="rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 p-6">
+          <div className="rounded-xl border border-erp-border dark:border-gray-700 bg-white dark:bg-gray-900 p-6">
             <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-4">
               {lang === 'ar' ? 'المصاريف حسب الفئة' : 'Expenses by Category'}
             </h3>

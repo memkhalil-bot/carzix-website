@@ -69,7 +69,7 @@ export function CompanySettings() {
             </div>
           )}
 
-          <section className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-5 space-y-4">
+          <section className="bg-white dark:bg-gray-900 rounded-xl border border-erp-border dark:border-gray-700 p-5 space-y-4">
             <h3 className="text-sm font-semibold text-gray-900 dark:text-white">
               {lang === 'ar' ? 'بيانات الشركة' : 'Company Identity'}
             </h3>
@@ -79,7 +79,7 @@ export function CompanySettings() {
             {field('vat_number',      t('settings.vatNumber', lang))}
           </section>
 
-          <section className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-5 space-y-4">
+          <section className="bg-white dark:bg-gray-900 rounded-xl border border-erp-border dark:border-gray-700 p-5 space-y-4">
             <h3 className="text-sm font-semibold text-gray-900 dark:text-white">
               {lang === 'ar' ? 'معلومات الاتصال' : 'Contact'}
             </h3>
@@ -88,7 +88,7 @@ export function CompanySettings() {
             {field('website', t('settings.website', lang))}
           </section>
 
-          <section className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-5 space-y-4">
+          <section className="bg-white dark:bg-gray-900 rounded-xl border border-erp-border dark:border-gray-700 p-5 space-y-4">
             <h3 className="text-sm font-semibold text-gray-900 dark:text-white">
               {lang === 'ar' ? 'الإعدادات المالية' : 'Financial'}
             </h3>

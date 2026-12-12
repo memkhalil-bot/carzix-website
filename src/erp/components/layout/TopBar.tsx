@@ -100,7 +100,7 @@ export function TopBar({ title, onMenuClick, icon, actions }: Props) {
             </button>
 
             {dropdownOpen && (
-              <div className="absolute end-0 mt-1 w-56 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl shadow-lg z-50 py-1">
+              <div className="absolute end-0 mt-1 w-56 bg-white dark:bg-gray-900 border border-erp-border dark:border-gray-700 rounded-xl shadow-lg z-50 py-1">
                 {/* Identity block */}
                 <div className="px-4 py-3 border-b border-gray-100 dark:border-gray-700">
                   <p className="text-sm font-semibold text-gray-900 dark:text-white truncate">{displayName}</p>

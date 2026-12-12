@@ -182,7 +182,7 @@ export function SalesInvoiceList() {
             <div className="flex items-center gap-2 justify-between text-sm text-gray-500">
               <span>{t('sales.tax', lang)}</span>
               <input type="number" min="0" step="0.01" value={form.tax_qar} onChange={e => setForm(p => ({ ...p, tax_qar: e.target.value }))}
-                className="w-28 text-right rounded border border-gray-200 dark:border-gray-700 px-2 py-1 text-sm bg-transparent focus:outline-none focus:ring-1 focus:ring-erp-primary" />
+                className="w-28 text-right rounded border border-erp-border dark:border-gray-700 px-2 py-1 text-sm bg-transparent focus:outline-none focus:ring-1 focus:ring-erp-primary" />
             </div>
             <div className="flex justify-between text-sm font-semibold text-gray-900 dark:text-white"><span>{t('common.total', lang)}</span><span>{fmtQAR(subtotal + (parseFloat(form.tax_qar) || 0))}</span></div>
           </div>

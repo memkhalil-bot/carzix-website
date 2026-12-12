@@ -156,7 +156,7 @@ export function ExecutiveDashboard() {
 
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {data.low_stock_items.length > 0 && (
-            <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-4">
+            <div className="bg-white dark:bg-gray-900 rounded-xl border border-erp-border dark:border-gray-700 p-4">
               <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-3 flex items-center gap-2">
                 <AlertCircle size={14} className="text-orange-500" />
                 {lang === 'ar' ? 'مخزون منخفض' : 'Low Stock Alert'}
@@ -172,7 +172,7 @@ export function ExecutiveDashboard() {
             </div>
           )}
           {data.top_products.length > 0 && (
-            <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-4">
+            <div className="bg-white dark:bg-gray-900 rounded-xl border border-erp-border dark:border-gray-700 p-4">
               <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-3 flex items-center gap-2">
                 <TrendingUp size={14} className="text-green-500" />
                 {lang === 'ar' ? 'أفضل المنتجات' : 'Top Products'}
