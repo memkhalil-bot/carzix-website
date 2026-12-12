@@ -218,6 +218,9 @@ export function SalesReturnList() {
         loading={loading}
         emptyMessage={ar ? 'لا مرتجعات حتى الآن' : 'No returns yet'}
         stickyHeader
+        defaultPageSize={25}
+        exportFilename="sales-returns"
+        lang={lang}
       />
 
       {/* Create return drawer */}

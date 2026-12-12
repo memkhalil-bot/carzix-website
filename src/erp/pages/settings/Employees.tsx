@@ -235,6 +235,9 @@ export function EmployeeList() {
           keyField="id"
           loading={loading}
           emptyMessage={t('common.noData', lang)}
+          stickyHeader
+          defaultPageSize={25}
+          lang={lang}
         />
       </div>
 

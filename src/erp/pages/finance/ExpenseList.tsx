@@ -88,7 +88,7 @@ export function ExpenseList() {
             <Plus size={15} /> {lang === 'ar' ? 'إضافة مصروف' : 'Add Expense'}
           </button>
         </div>
-        <DataTable data={filtered as any[]} columns={columns as any} keyField="id" loading={loading} emptyMessage={t('common.noData', lang)} stickyHeader />
+        <DataTable data={filtered as any[]} columns={columns as any} keyField="id" loading={loading} emptyMessage={t('common.noData', lang)} stickyHeader defaultPageSize={25} exportFilename="expenses" lang={lang} />
       </div>
 
       <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)} title={lang === 'ar' ? 'إضافة مصروف' : 'Add Expense'}

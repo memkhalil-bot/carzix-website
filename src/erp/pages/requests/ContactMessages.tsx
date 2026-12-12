@@ -63,7 +63,8 @@ export function ContactMessages() {
         <SearchBar value={search} onChange={setSearch} />
         <DataTable data={filtered as any[]} columns={columns as any} keyField="id" loading={loading}
           emptyMessage={t('common.noData', lang)} stickyHeader
-          onRowClick={row => handleOpen(row as unknown as ContactMessage)} />
+          onRowClick={row => handleOpen(row as unknown as ContactMessage)}
+          defaultPageSize={25} lang={lang} />
       </div>
 
       <Modal open={!!selected} onClose={() => setSelected(null)} title={selected?.subject || (lang === 'ar' ? 'رسالة' : 'Message')} size="md">

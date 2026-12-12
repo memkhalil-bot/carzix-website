@@ -128,6 +128,9 @@ export function InventoryList() {
           loading={loading}
           emptyMessage={t('common.noData', lang)}
           stickyHeader
+          defaultPageSize={25}
+          exportFilename="inventory"
+          lang={lang}
         />
       </div>
     </Shell>

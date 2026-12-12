@@ -146,7 +146,8 @@ export function ProductList() {
           </div>
         </div>
         <DataTable data={filtered as any[]} columns={columns as any} keyField="id" loading={loading}
-          emptyMessage={t('common.noData', lang)} onRowClick={p => openEdit(p as unknown as Product)} stickyHeader />
+          emptyMessage={t('common.noData', lang)} onRowClick={p => openEdit(p as unknown as Product)} stickyHeader
+          defaultPageSize={25} exportFilename="products" lang={lang} />
       </div>
 
       <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)}

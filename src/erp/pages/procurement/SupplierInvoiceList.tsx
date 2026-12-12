@@ -128,7 +128,7 @@ export function SupplierInvoiceList() {
             <Plus size={15} /> {t('procurement.addSI', lang)}
           </button>
         </div>
-        <DataTable data={filtered as any[]} columns={columns as any} keyField="id" loading={loading} emptyMessage={t('common.noData', lang)} stickyHeader />
+        <DataTable data={filtered as any[]} columns={columns as any} keyField="id" loading={loading} emptyMessage={t('common.noData', lang)} stickyHeader defaultPageSize={25} exportFilename="supplier-invoices" lang={lang} />
       </div>
 
       <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)} title={t('procurement.addSI', lang)}

@@ -80,7 +80,7 @@ export function CustomerList() {
         </div>
         <DataTable data={filtered} columns={columns} keyField="id"
           loading={loading} emptyMessage={t('common.noData', lang)}
-          onRowClick={openEdit} stickyHeader defaultPageSize={25} />
+          onRowClick={openEdit} stickyHeader defaultPageSize={25} exportFilename="customers" lang={lang} />
       </div>
 
       <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)}

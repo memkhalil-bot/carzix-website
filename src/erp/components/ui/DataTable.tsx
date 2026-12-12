@@ -1,16 +1,24 @@
 import { clsx } from 'clsx';
-import { ChevronUp, ChevronDown } from 'lucide-react';
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { ChevronUp, ChevronDown, SlidersHorizontal, Download, FileSpreadsheet } from 'lucide-react';
+import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import * as XLSX from 'xlsx';
 import { Pagination } from './Pagination';
+import { exportCsv } from '../../lib/export';
 
 export interface Column<T> {
   key: keyof T | string;
   header: string;
   render?: (row: T) => React.ReactNode;
   sortable?: boolean;
-  /** Use 'end' for numeric/currency columns (RTL-aware). 'right'/'left' accepted for backwards compat. */
+  /** Use 'end' for numeric/currency columns (RTL-aware). 'right'/'left' accepted for compat. */
   align?: 'start' | 'end' | 'center' | 'left' | 'right';
   className?: string;
+  /** Text/number value for CSV/XLSX export. Falls back to row[key] when omitted. */
+  exportValue?: (row: T) => string | number;
+  /** Whether this column can be hidden via the column visibility control. Default true. */
+  hideable?: boolean;
+  /** Column starts hidden in visibility control. */
+  defaultHidden?: boolean;
 }
 
 export interface ServerPagination {
@@ -37,22 +45,31 @@ interface Props<T> {
   emptyMessage?: string;
   onRowClick?: (row: T) => void;
   stickyHeader?: boolean;
-  /** Enable client-side pagination. Set to a number > 0 to activate (e.g. defaultPageSize={25}). */
+  /** Enable client-side pagination. Set to a number > 0 (e.g. defaultPageSize={25}). */
   defaultPageSize?: number;
-  /** Page size options shown in the selector. Defaults to [5, 10, 25, 50, 80, 100]. */
+  /** Page size options. Defaults to [5, 10, 25, 50, 80, 100]. */
   pageSizeOptions?: number[];
-  /** Override for server-side pagination. When set, disables client-side paging. */
+  /** Server-side pagination override. Disables client-side paging when set. */
   pagination?: ServerPagination;
   /** Enable row checkboxes for multi-select. */
   selectable?: boolean;
-  /** Controlled selected row keys. Use with onSelectionChange for controlled mode. */
+  /** Controlled selected row keys. */
   selectedKeys?: Set<string>;
   onSelectionChange?: (keys: Set<string>) => void;
   /**
    * Render a bulk-action bar above the table when rows are selected.
-   * Receives the current selected key set and a clearSelection function.
+   * Receives current selected key set and a clearSelection function.
    */
   renderBulkActions?: (selectedKeys: Set<string>, clearSelection: () => void) => React.ReactNode;
+  /**
+   * Enable column visibility toggle and CSV/XLSX export controls.
+   * Value is used as the export filename (without extension).
+   */
+  exportFilename?: string;
+  /** Show column visibility toggle even without export. */
+  columnVisibility?: boolean;
+  /** Language for toolbar labels ('ar' shows Arabic). */
+  lang?: 'en' | 'ar';
 }
 
 export function DataTable<T extends object>({
@@ -70,17 +87,38 @@ export function DataTable<T extends object>({
   selectedKeys: controlledKeys,
   onSelectionChange,
   renderBulkActions,
+  exportFilename,
+  columnVisibility: showColVisibility,
+  lang = 'en',
 }: Props<T>) {
+  const ar = lang === 'ar';
+
+  // Sorting
   const [sortKey, setSortKey] = useState<string | null>(null);
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
+
+  // Pagination
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(defaultPageSize ?? 25);
+
+  // Column visibility
+  const defaultHiddenSet = useMemo(
+    () => new Set(columns.filter(c => c.defaultHidden).map(c => String(c.key))),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  );
+  const [hiddenCols, setHiddenCols] = useState<Set<string>>(defaultHiddenSet);
+  const [colMenuOpen, setColMenuOpen] = useState(false);
+  const colMenuRef = useRef<HTMLDivElement>(null);
+
+  // Row selection
   const [internalKeys, setInternalKeys] = useState<Set<string>>(new Set());
 
   const isServerPaged = !!serverPagination;
   const isClientPaged = !isServerPaged && !!defaultPageSize && defaultPageSize > 0;
+  const hasToolbar = !!(exportFilename || showColVisibility);
 
-  // Reset to page 1 when filtered data length changes (new search results)
+  // Reset page when filtered data length changes
   const prevLenRef = useRef(data.length);
   useEffect(() => {
     if (data.length !== prevLenRef.current) {
@@ -89,11 +127,26 @@ export function DataTable<T extends object>({
     }
   }, [data.length]);
 
+  // Close col menu on outside click
+  useEffect(() => {
+    if (!colMenuOpen) return;
+    const handler = (e: MouseEvent) => {
+      if (colMenuRef.current && !colMenuRef.current.contains(e.target as Node)) {
+        setColMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, [colMenuOpen]);
+
   const selectedKeys = controlledKeys ?? internalKeys;
-  const setSelectedKeys = (keys: Set<string>) => {
-    if (controlledKeys === undefined) setInternalKeys(keys);
-    onSelectionChange?.(keys);
-  };
+  const setSelectedKeys = useCallback(
+    (keys: Set<string>) => {
+      if (controlledKeys === undefined) setInternalKeys(keys);
+      onSelectionChange?.(keys);
+    },
+    [controlledKeys, onSelectionChange]
+  );
 
   const getVal = (row: T, key: string) => (row as Record<string, unknown>)[key];
   const getRowKey = (row: T) => String(getVal(row, String(keyField)));
@@ -131,13 +184,15 @@ export function DataTable<T extends object>({
   };
 
   const handlePageSizeChange = (size: number) => {
-    if (isServerPaged) {
-      serverPagination!.onPageSizeChange?.(size);
-    } else {
-      setPageSize(size);
-      setPage(1);
-    }
+    if (isServerPaged) serverPagination!.onPageSizeChange?.(size);
+    else { setPageSize(size); setPage(1); }
   };
+
+  // Visible columns (filtered by hiddenCols)
+  const visibleColumns = useMemo(
+    () => columns.filter(c => !hiddenCols.has(String(c.key))),
+    [columns, hiddenCols]
+  );
 
   // Row selection
   const toggleRow = (key: string, e: React.MouseEvent) => {
@@ -174,25 +229,143 @@ export function DataTable<T extends object>({
     }
   }, [pageSomeSelected]);
 
+  // Export helpers
+  const getExportRow = (row: T, cols: Column<T>[]): (string | number)[] =>
+    cols.map(col =>
+      col.exportValue
+        ? col.exportValue(row)
+        : String(getVal(row, String(col.key)) ?? '')
+    );
+
+  const exportableCols = visibleColumns.filter(c => c.key !== 'actions' && c.key !== 'id');
+
+  const handleExportCsv = () => {
+    if (!exportFilename) return;
+    const headers = exportableCols.map(c => c.header);
+    const rows = sorted.map(r => getExportRow(r, exportableCols));
+    exportCsv(headers, rows, exportFilename);
+  };
+
+  const handleExportXlsx = () => {
+    if (!exportFilename) return;
+    const headers = exportableCols.map(c => c.header);
+    const rows = sorted.map(r => getExportRow(r, exportableCols));
+    const ws = XLSX.utils.aoa_to_sheet([headers, ...rows]);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Data');
+    XLSX.writeFile(wb, `${exportFilename}.xlsx`);
+  };
+
+  const toggleColVisibility = (key: string) => {
+    setHiddenCols(prev => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
+
+  const hideableColumns = columns.filter(c => c.hideable !== false && c.key !== 'actions');
+
   const showBulkBar = selectable && selectedKeys.size > 0 && !!renderBulkActions;
   const showPagination = (isClientPaged || isServerPaged) && !loading;
+  const colCount = visibleColumns.length + (selectable ? 1 : 0);
 
   return (
     <div className="space-y-0">
+      {/* Toolbar: column visibility + export */}
+      {hasToolbar && (
+        <div className={clsx(
+          'flex items-center justify-between gap-3 px-3 py-2',
+          'border border-b-0 border-erp-border dark:border-gray-700',
+          showBulkBar ? '' : 'rounded-t-xl'
+        )}>
+          <div className="flex items-center gap-1.5">
+            {(showColVisibility || exportFilename) && hideableColumns.length > 0 && (
+              <div className="relative" ref={colMenuRef}>
+                <button
+                  onClick={() => setColMenuOpen(v => !v)}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg border border-erp-border dark:border-gray-700 transition-colors"
+                  aria-label={ar ? 'إظهار/إخفاء الأعمدة' : 'Column visibility'}
+                >
+                  <SlidersHorizontal size={13} />
+                  {ar ? 'الأعمدة' : 'Columns'}
+                  {hiddenCols.size > 0 && (
+                    <span className="ms-0.5 px-1 py-0.5 rounded bg-erp-primary text-white text-[10px] font-medium leading-none">
+                      -{hiddenCols.size}
+                    </span>
+                  )}
+                </button>
+                {colMenuOpen && (
+                  <div className="absolute top-full mt-1 start-0 z-20 w-48 bg-white dark:bg-gray-900 border border-erp-border dark:border-gray-700 rounded-xl shadow-lg py-1">
+                    {hideableColumns.map(col => (
+                      <label
+                        key={String(col.key)}
+                        className="flex items-center gap-2 px-3 py-1.5 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 cursor-pointer"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={!hiddenCols.has(String(col.key))}
+                          onChange={() => toggleColVisibility(String(col.key))}
+                          className="rounded border-gray-300 dark:border-gray-600 text-erp-primary focus:ring-erp-primary focus:ring-offset-0"
+                        />
+                        {col.header}
+                      </label>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {exportFilename && (
+            <div className="flex items-center gap-1.5">
+              <button
+                onClick={handleExportCsv}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg border border-erp-border dark:border-gray-700 transition-colors"
+                aria-label={ar ? 'تصدير CSV' : 'Export CSV'}
+              >
+                <Download size={13} />
+                CSV
+              </button>
+              <button
+                onClick={handleExportXlsx}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg border border-erp-border dark:border-gray-700 transition-colors"
+                aria-label={ar ? 'تصدير Excel' : 'Export Excel'}
+              >
+                <FileSpreadsheet size={13} />
+                XLSX
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Bulk actions bar */}
       {showBulkBar && (
-        <div className="flex items-center gap-3 px-4 py-2.5 bg-erp-primary/10 border border-erp-primary/20 rounded-t-xl text-sm">
+        <div className={clsx(
+          'flex items-center gap-3 px-4 py-2.5 text-sm',
+          'bg-erp-primary/10 border border-erp-primary/20',
+          hasToolbar ? 'border-t-0' : 'rounded-t-xl'
+        )}>
           <span className="font-medium text-erp-primary">
-            {selectedKeys.size} selected
+            {ar ? `${selectedKeys.size} محدد` : `${selectedKeys.size} selected`}
           </span>
           <div className="h-4 w-px bg-erp-primary/30" />
           {renderBulkActions!(selectedKeys, clearSelection)}
         </div>
       )}
 
+      {/* Table */}
       <div
         className={clsx(
           'overflow-x-auto border border-erp-border dark:border-gray-700',
-          showBulkBar ? 'rounded-b-xl border-t-0' : 'rounded-xl'
+          (hasToolbar || showBulkBar) ? 'border-t-0' : '',
+          !hasToolbar && !showBulkBar ? 'rounded-xl' : '',
+          showPagination ? 'rounded-b-none' : 'rounded-b-xl',
+          hasToolbar && !showBulkBar ? '' : '',
+          // Always rounded bottom corners when no toolbar above and no pagination below
+          !showPagination && !hasToolbar && !showBulkBar ? 'rounded-xl' : ''
         )}
       >
         <table className="w-full text-sm">
@@ -214,7 +387,7 @@ export function DataTable<T extends object>({
                   />
                 </th>
               )}
-              {columns.map(col => (
+              {visibleColumns.map(col => (
                 <th
                   key={String(col.key)}
                   onClick={col.sortable ? () => handleSort(String(col.key)) : undefined}
@@ -240,22 +413,16 @@ export function DataTable<T extends object>({
           <tbody className="divide-y divide-gray-100 dark:divide-gray-700/50">
             {loading ? (
               <tr>
-                <td
-                  colSpan={columns.length + (selectable ? 1 : 0)}
-                  className="px-4 py-10 text-center text-gray-400"
-                >
+                <td colSpan={colCount} className="px-4 py-10 text-center text-gray-400">
                   <div className="flex items-center justify-center gap-2">
                     <div className="w-4 h-4 border-2 border-erp-primary border-t-transparent rounded-full animate-spin" />
-                    Loading…
+                    {ar ? 'جاري التحميل…' : 'Loading…'}
                   </div>
                 </td>
               </tr>
             ) : displayRows.length === 0 ? (
               <tr>
-                <td
-                  colSpan={columns.length + (selectable ? 1 : 0)}
-                  className="px-4 py-10 text-center text-gray-400"
-                >
+                <td colSpan={colCount} className="px-4 py-10 text-center text-gray-400">
                   {emptyMessage}
                 </td>
               </tr>
@@ -279,13 +446,13 @@ export function DataTable<T extends object>({
                       <td className="w-10 px-4 py-3" onClick={e => toggleRow(rowKey, e)}>
                         <input
                           type="checkbox"
-                          checked={isSelected}
+                          checked={!!isSelected}
                           onChange={() => {}}
                           className="rounded border-gray-300 dark:border-gray-600 text-erp-primary focus:ring-erp-primary focus:ring-offset-0"
                         />
                       </td>
                     )}
-                    {columns.map(col => (
+                    {visibleColumns.map(col => (
                       <td
                         key={String(col.key)}
                         className={clsx(
@@ -307,16 +474,19 @@ export function DataTable<T extends object>({
         </table>
       </div>
 
+      {/* Pagination */}
       {showPagination && (
-        <Pagination
-          page={effectivePage}
-          totalPages={totalPages}
-          onPage={handlePage}
-          pageSize={effectivePageSize}
-          total={totalRows}
-          pageSizeOptions={pageSizeOptions}
-          onPageSizeChange={handlePageSizeChange}
-        />
+        <div className="border border-t-0 border-erp-border dark:border-gray-700 rounded-b-xl px-1">
+          <Pagination
+            page={effectivePage}
+            totalPages={totalPages}
+            onPage={handlePage}
+            pageSize={effectivePageSize}
+            total={totalRows}
+            pageSizeOptions={pageSizeOptions}
+            onPageSizeChange={handlePageSizeChange}
+          />
+        </div>
       )}
     </div>
   );

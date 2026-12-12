@@ -94,7 +94,7 @@ export function CreditNoteList() {
             <Plus size={15} /> {lang === 'ar' ? 'إشعار دائنية جديد' : 'New Credit Note'}
           </button>
         </div>
-        <DataTable data={filtered as any[]} columns={columns as any} keyField="id" loading={loading} emptyMessage={t('common.noData', lang)} stickyHeader />
+        <DataTable data={filtered as any[]} columns={columns as any} keyField="id" loading={loading} emptyMessage={t('common.noData', lang)} stickyHeader defaultPageSize={25} exportFilename="credit-notes" lang={lang} />
       </div>
 
       <Modal open={!!applyTarget} onClose={() => setApplyTarget(null)} title={lang === 'ar' ? 'تطبيق إشعار الدائنية' : 'Apply Credit Note'} size="sm"

@@ -3,6 +3,7 @@ import { Plus, Package } from 'lucide-react';
 import { Shell } from '../../components/layout/Shell';
 import { DataTable, type Column } from '../../components/ui/DataTable';
 import { StatusPill } from '../../components/ui/StatusPill';
+import { SearchBar } from '../../components/ui/SearchBar';
 import { Drawer } from '../../components/ui/Drawer';
 import { FormField } from '../../components/ui/FormField';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
@@ -18,6 +19,7 @@ export function LandedCostList() {
   const [rows, setRows] = useState<LandedCost[]>([]);
   const [grns, setGrns] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [applyTarget, setApplyTarget] = useState<LandedCost | null>(null);
   const [form, setForm] = useState({ grn_id: '', freight_usd: '0', customs_usd: '0', insurance_usd: '0', other_usd: '0', method: 'by_value', notes: '' });
@@ -76,13 +78,14 @@ export function LandedCostList() {
     <Shell title={t('procurement.lc', lang)}>
       <div className="space-y-4">
         {msg && <div className="text-sm text-red-600 bg-red-50 dark:bg-red-900/20 px-4 py-2 rounded-lg">{msg}</div>}
-        <div className="flex justify-end">
+        <div className="flex items-center justify-between gap-3">
+          <SearchBar value={search} onChange={setSearch} placeholder={lang === 'ar' ? 'بحث...' : 'Search...'} />
           <button onClick={() => { setForm({ grn_id: '', freight_usd: '0', customs_usd: '0', insurance_usd: '0', other_usd: '0', method: 'by_value', notes: '' }); setDrawerOpen(true); }}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-erp-primary hover:bg-erp-primary-hover text-white text-sm font-medium">
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-erp-primary hover:bg-erp-primary-hover text-white text-sm font-medium shrink-0">
             <Plus size={15} /> {t('procurement.addLC', lang)}
           </button>
         </div>
-        <DataTable data={rows as any[]} columns={columns as any} keyField="id" loading={loading} emptyMessage={t('common.noData', lang)} stickyHeader />
+        <DataTable data={(search ? rows.filter(r => r.lc_number?.toLowerCase().includes(search.toLowerCase()) || r.status?.toLowerCase().includes(search.toLowerCase())) : rows) as any[]} columns={columns as any} keyField="id" loading={loading} emptyMessage={t('common.noData', lang)} stickyHeader defaultPageSize={25} exportFilename="landed-costs" lang={lang} />
       </div>
 
       <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)} title={t('procurement.addLC', lang)}

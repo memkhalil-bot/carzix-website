@@ -78,7 +78,7 @@ export function ApprovalLimits() {
             <Plus size={15} /> {lang === 'ar' ? 'إضافة حد' : 'Add Limit'}
           </button>
         </div>
-        <DataTable data={rows as any[]} columns={columns as any} keyField="id" loading={loading} emptyMessage={t('common.noData', lang)} />
+        <DataTable data={rows as any[]} columns={columns as any} keyField="id" loading={loading} emptyMessage={t('common.noData', lang)} defaultPageSize={25} lang={lang} />
       </div>
 
       <ConfirmDialog open={!!deleteTarget} onClose={() => setDeleteTarget(null)} onConfirm={handleDelete}

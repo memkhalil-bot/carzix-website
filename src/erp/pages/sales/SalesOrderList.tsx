@@ -107,7 +107,7 @@ export function SalesOrderList() {
             <Plus size={15} /> {lang === 'ar' ? 'أمر بيع جديد' : 'New Order'}
           </button>
         </div>
-        <DataTable data={filtered as any[]} columns={columns as any} keyField="id" loading={loading} emptyMessage={t('common.noData', lang)} stickyHeader />
+        <DataTable data={filtered as any[]} columns={columns as any} keyField="id" loading={loading} emptyMessage={t('common.noData', lang)} stickyHeader defaultPageSize={25} exportFilename="sales-orders" lang={lang} />
       </div>
 
       <ConfirmDialog open={!!reserveTarget} onClose={() => setReserveTarget(null)} onConfirm={handleReserve} loading={saving}

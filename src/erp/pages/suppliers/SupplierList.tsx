@@ -70,7 +70,8 @@ export function SupplierList() {
         </div>
         <DataTable data={filtered as any[]} columns={columns as any} keyField="id"
           loading={loading} emptyMessage={t('common.noData', lang)}
-          onRowClick={r => { setEditing(r as unknown as Supplier); setDrawerOpen(true); }} stickyHeader />
+          onRowClick={r => { setEditing(r as unknown as Supplier); setDrawerOpen(true); }} stickyHeader
+          defaultPageSize={25} exportFilename="suppliers" lang={lang} />
       </div>
 
       <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)}
