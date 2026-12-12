@@ -223,7 +223,7 @@ export function EmployeeList() {
         <div className="flex justify-end">
           <button
             onClick={() => { setMsg(''); setSuccessMsg(''); setInviteOpen(true); }}
-            className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors">
+            className="inline-flex items-center gap-2 bg-erp-primary hover:bg-erp-primary-hover text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors">
             <Mail size={16} />
             {t('employees.invite', lang)}
           </button>
@@ -297,7 +297,7 @@ export function EmployeeList() {
           <button
             onClick={handleInvite}
             disabled={saving}
-            className="w-full py-2 bg-blue-600 text-white rounded text-sm font-medium hover:bg-blue-700 disabled:opacity-50"
+            className="w-full py-2 bg-erp-primary text-white rounded text-sm font-medium hover:bg-erp-primary-hover disabled:opacity-50"
           >
             {saving ? (ar ? 'جارٍ الإرسال…' : 'Sending…') : t('employees.invite', lang)}
           </button>

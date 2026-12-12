@@ -87,7 +87,7 @@ export function TopBar({ title, onMenuClick, icon, actions }: Props) {
                 <img src={employee.avatar_url} alt={displayName}
                   className="w-7 h-7 rounded-full object-cover" />
               ) : (
-                <div className="w-7 h-7 rounded-full bg-blue-600 text-white text-xs font-bold flex items-center justify-center select-none">
+                <div className="w-7 h-7 rounded-full bg-erp-primary text-white text-xs font-bold flex items-center justify-center select-none">
                   {initials}
                 </div>
               )}

@@ -70,7 +70,7 @@ export function ErpDashboard() {
 
         <div className="flex items-center justify-end">
           <button onClick={load}
-            className="inline-flex items-center gap-1.5 text-xs text-blue-600 hover:underline disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 text-xs text-erp-primary hover:underline disabled:opacity-50"
             disabled={loading}>
             <RefreshCw size={12} className={loading ? 'animate-spin' : ''} />
             {lang === 'ar' ? 'تحديث' : 'Refresh'}

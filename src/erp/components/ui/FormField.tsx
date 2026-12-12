@@ -20,7 +20,7 @@ const inputClass = (error?: string) => clsx(
   'focus:outline-none focus:ring-2 transition-colors',
   error
     ? 'border-red-400 dark:border-red-500 focus:ring-red-400'
-    : 'border-gray-300 dark:border-gray-600 focus:ring-blue-500 focus:border-blue-500'
+    : 'border-gray-300 dark:border-gray-600 focus:ring-erp-primary focus:border-erp-primary'
 );
 
 export function FormField(props: Props) {

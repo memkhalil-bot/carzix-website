@@ -9,6 +9,16 @@
   --color-cta: #E9C56B;
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-arabic: "IBM Plex Sans Arabic", ui-sans-serif, system-ui, sans-serif;
+
+  /* ── ERP semantic design tokens ── */
+  --color-erp-sidebar:       #08111B;
+  --color-erp-workspace:     #F5F7FA;
+  --color-erp-primary:       #0F4C75;
+  --color-erp-primary-hover: #0D3F65;
+  --color-erp-gold:          #D4AF37;
+  --color-erp-border:        #E2E8F0;
+  --color-erp-text:          #111827;
+  --color-erp-muted:         #64748B;
 }
 
 * { box-sizing: border-box; }

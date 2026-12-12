@@ -28,8 +28,8 @@ export function ErpLogin() {
       <div className="w-full max-w-sm">
         <div className="text-center mb-8">
           <div className="inline-flex items-center gap-2 mb-4">
-            <span className="text-2xl font-bold text-blue-600">CARZIX</span>
-            <span className="text-xs bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 px-2 py-1 rounded font-mono">ERP</span>
+            <span className="text-2xl font-bold text-erp-primary">CARZIX</span>
+            <span className="text-xs bg-erp-primary/10 text-erp-primary dark:bg-erp-primary/20 dark:text-blue-200 px-2 py-1 rounded font-mono">ERP</span>
           </div>
           <h2 className="text-xl font-semibold text-gray-900 dark:text-white">{t('auth.welcome', lang)}</h2>
           <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">{t('auth.signInSubtitle', lang)}</p>
@@ -51,7 +51,7 @@ export function ErpLogin() {
               required
               value={email}
               onChange={e => setEmail(e.target.value)}
-              className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2.5 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2.5 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-erp-primary focus:border-transparent"
             />
           </div>
 
@@ -64,14 +64,14 @@ export function ErpLogin() {
               required
               value={password}
               onChange={e => setPassword(e.target.value)}
-              className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2.5 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2.5 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-erp-primary focus:border-transparent"
             />
           </div>
 
           <button
             type="submit"
             disabled={loading}
-            className="w-full bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white font-medium py-2.5 px-4 rounded-lg text-sm transition-colors"
+            className="w-full bg-erp-primary hover:bg-erp-primary-hover disabled:opacity-60 text-white font-medium py-2.5 px-4 rounded-lg text-sm transition-colors"
           >
             {loading ? t('common.loading', lang) : t('auth.signIn', lang)}
           </button>

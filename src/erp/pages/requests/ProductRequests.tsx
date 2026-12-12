@@ -39,7 +39,7 @@ export function ProductRequests() {
   const columns: Column<ProductRequest>[] = [
     { key: 'created_at', header: lang === 'ar' ? 'التاريخ' : 'Date', render: r => fmtDate(r.created_at) },
     { key: 'requester_name', header: lang === 'ar' ? 'الاسم' : 'Name', render: r => r.requester_name || '—' },
-    { key: 'requester_email', header: lang === 'ar' ? 'البريد الإلكتروني' : 'Email', render: r => <a href={`mailto:${r.requester_email}`} className="text-blue-600 hover:underline text-xs">{r.requester_email}</a> },
+    { key: 'requester_email', header: lang === 'ar' ? 'البريد الإلكتروني' : 'Email', render: r => <a href={`mailto:${r.requester_email}`} className="text-erp-primary hover:underline text-xs">{r.requester_email}</a> },
     { key: 'product_name', header: lang === 'ar' ? 'المنتج المطلوب' : 'Product Requested', render: r => r.product_name || '—' },
     { key: 'notes', header: lang === 'ar' ? 'الملاحظات' : 'Notes', render: r => r.notes ? <span className="text-xs text-gray-600 dark:text-gray-400 line-clamp-2">{r.notes}</span> : '—' },
     { key: 'status', header: t('common.status', lang), render: r => <StatusPill status={r.status} label={r.status} /> },

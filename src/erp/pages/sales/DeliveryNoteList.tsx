@@ -95,7 +95,7 @@ export function DeliveryNoteList() {
         <div className="flex gap-2 items-center">
           {r.status === 'draft' && (
             <button onClick={e => { e.stopPropagation(); setDispatchTarget(r); }}
-              className="inline-flex items-center gap-1 text-xs text-blue-600 hover:underline">
+              className="inline-flex items-center gap-1 text-xs text-erp-primary hover:underline">
               <Truck size={12} />{lang === 'ar' ? 'إرسال' : 'Dispatch'}
             </button>
           )}
@@ -142,7 +142,7 @@ export function DeliveryNoteList() {
         <div className="flex gap-3 items-center justify-between">
           <SearchBar value={search} onChange={setSearch} />
           <button onClick={() => { setForm({ customer_id: '', delivery_date: todayISO(), shipping_address: '', notes: '' }); setItems([{ variant_id: '', quantity: 1 }]); setDrawerOpen(true); }}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium">
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-erp-primary hover:bg-erp-primary-hover text-white text-sm font-medium">
             <Plus size={15} /> {lang === 'ar' ? 'مذكرة تسليم جديدة' : 'New Delivery Note'}
           </button>
         </div>
@@ -156,7 +156,7 @@ export function DeliveryNoteList() {
       <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)} title={lang === 'ar' ? 'مذكرة تسليم جديدة' : 'New Delivery Note'} width="w-[560px]"
         footer={<>
           <button onClick={() => setDrawerOpen(false)} className="px-4 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg text-gray-700 dark:text-gray-300">{t('common.cancel', lang)}</button>
-          <button onClick={handleCreate} disabled={saving} className="px-4 py-2 text-sm bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium disabled:opacity-50">{saving ? t('common.loading', lang) : t('common.save', lang)}</button>
+          <button onClick={handleCreate} disabled={saving} className="px-4 py-2 text-sm bg-erp-primary hover:bg-erp-primary-hover text-white rounded-lg font-medium disabled:opacity-50">{saving ? t('common.loading', lang) : t('common.save', lang)}</button>
         </>}>
         <div className="space-y-4">
           <FormField as="select" label={t('sales.customer', lang)} required value={form.customer_id} onChange={e => setForm(p => ({ ...p, customer_id: e.target.value }))}>
@@ -168,7 +168,7 @@ export function DeliveryNoteList() {
           <div>
             <div className="flex items-center justify-between mb-2">
               <p className="text-sm font-medium text-gray-700 dark:text-gray-300">{lang === 'ar' ? 'الأصناف' : 'Items'}</p>
-              <button onClick={() => setItems(p => [...p, { variant_id: '', quantity: 1 }])} className="text-xs text-blue-600 hover:underline">+</button>
+              <button onClick={() => setItems(p => [...p, { variant_id: '', quantity: 1 }])} className="text-xs text-erp-primary hover:underline">+</button>
             </div>
             {items.map((item, i) => (
               <div key={i} className="grid grid-cols-[1fr_80px_24px] gap-1.5 items-center text-xs mb-1.5">

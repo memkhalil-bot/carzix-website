@@ -209,7 +209,7 @@ export function SalesTargets() {
           {tab === 'targets' && (
             <button
               onClick={() => setDrawerOpen(true)}
-              className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-medium"
+              className="flex items-center gap-2 px-4 py-2 bg-erp-primary hover:bg-erp-primary-hover text-white rounded-lg text-sm font-medium"
             >
               <Plus size={16} />
               {lang === 'ar' ? 'هدف جديد' : 'New Target'}
@@ -242,7 +242,7 @@ export function SalesTargets() {
             <button
               onClick={handleCreate}
               disabled={saving}
-              className="px-4 py-2 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50"
+              className="px-4 py-2 text-sm bg-erp-primary text-white rounded-lg hover:bg-erp-primary-hover disabled:opacity-50"
             >
               {saving ? t('common.loading', lang) : t('common.save', lang)}
             </button>

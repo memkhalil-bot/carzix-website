@@ -74,7 +74,7 @@ export function ApprovalLimits() {
         </div>
         <div className="flex justify-end">
           <button onClick={() => { setForm({ employee_id: '', category: '', max_amount_qar: '', requires_approval_above: '' }); setAddOpen(true); }}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium">
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-erp-primary hover:bg-erp-primary-hover text-white text-sm font-medium">
             <Plus size={15} /> {lang === 'ar' ? 'إضافة حد' : 'Add Limit'}
           </button>
         </div>
@@ -88,7 +88,7 @@ export function ApprovalLimits() {
       <Modal open={addOpen} onClose={() => setAddOpen(false)} title={lang === 'ar' ? 'إضافة حد مالي' : 'Add Financial Limit'} size="sm"
         footer={<>
           <button onClick={() => setAddOpen(false)} className="px-4 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg text-gray-700 dark:text-gray-300">{t('common.cancel', lang)}</button>
-          <button onClick={handleSave} disabled={saving} className="px-4 py-2 text-sm bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium disabled:opacity-50">{saving ? t('common.loading', lang) : t('common.save', lang)}</button>
+          <button onClick={handleSave} disabled={saving} className="px-4 py-2 text-sm bg-erp-primary hover:bg-erp-primary-hover text-white rounded-lg font-medium disabled:opacity-50">{saving ? t('common.loading', lang) : t('common.save', lang)}</button>
         </>}>
         <div className="space-y-3">
           <FormField as="select" label={lang === 'ar' ? 'الموظف' : 'Employee'} required value={form.employee_id} onChange={e => setForm(p => ({ ...p, employee_id: e.target.value }))}>

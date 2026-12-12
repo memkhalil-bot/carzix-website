@@ -103,7 +103,7 @@ export function SalesInvoiceList() {
     { key: 'id', header: t('common.actions', lang), render: r => (
       <div className="flex gap-2 items-center">
         {r.status === 'draft' && <button onClick={e => { e.stopPropagation(); handleConfirm(r); }} className="inline-flex items-center gap-1 text-xs text-green-600 hover:underline"><CheckCircle size={12} />{t('sales.confirmInvoice', lang)}</button>}
-        {r.status === 'confirmed' && r.amount_due > 0 && <button onClick={e => { e.stopPropagation(); setPayModal(r); setPayForm({ amount: String(r.amount_due), method: 'bank_transfer', payment_date: todayISO(), bank_reference: '' }); }} className="inline-flex items-center gap-1 text-xs text-blue-600 hover:underline"><CreditCard size={12} />{t('sales.recordPayment', lang)}</button>}
+        {r.status === 'confirmed' && r.amount_due > 0 && <button onClick={e => { e.stopPropagation(); setPayModal(r); setPayForm({ amount: String(r.amount_due), method: 'bank_transfer', payment_date: todayISO(), bank_reference: '' }); }} className="inline-flex items-center gap-1 text-xs text-erp-primary hover:underline"><CreditCard size={12} />{t('sales.recordPayment', lang)}</button>}
         <button onClick={e => {
           e.stopPropagation();
           printReceiptVoucher({
@@ -132,7 +132,7 @@ export function SalesInvoiceList() {
         <div className="flex gap-3 items-center justify-between">
           <SearchBar value={search} onChange={setSearch} />
           <button onClick={() => { setForm({ customer_id: '', issue_date: todayISO(), due_date: '', tax_qar: '0' }); setItems([{ variant_id: '', quantity: 1, unit_price: 0, discount_pct: 0, line_total: 0 }]); setDrawerOpen(true); }}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium">
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-erp-primary hover:bg-erp-primary-hover text-white text-sm font-medium">
             <Plus size={15} /> {t('sales.addInvoice', lang)}
           </button>
         </div>
@@ -142,7 +142,7 @@ export function SalesInvoiceList() {
       <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)} title={t('sales.addInvoice', lang)} width="w-[600px]"
         footer={<>
           <button onClick={() => setDrawerOpen(false)} className="px-4 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg text-gray-700 dark:text-gray-300">{t('common.cancel', lang)}</button>
-          <button onClick={handleCreate} disabled={saving} className="px-4 py-2 text-sm bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium disabled:opacity-50">{saving ? t('common.loading', lang) : t('common.save', lang)}</button>
+          <button onClick={handleCreate} disabled={saving} className="px-4 py-2 text-sm bg-erp-primary hover:bg-erp-primary-hover text-white rounded-lg font-medium disabled:opacity-50">{saving ? t('common.loading', lang) : t('common.save', lang)}</button>
         </>}>
         <div className="space-y-4">
           <FormField as="select" label={t('sales.customer', lang)} required value={form.customer_id} onChange={e => setForm(p => ({ ...p, customer_id: e.target.value }))}>
@@ -157,7 +157,7 @@ export function SalesInvoiceList() {
           <div>
             <div className="flex items-center justify-between mb-2">
               <p className="text-sm font-medium text-gray-700 dark:text-gray-300">{lang === 'ar' ? 'الأصناف' : 'Line Items'}</p>
-              <button onClick={addLine} className="text-xs text-blue-600 hover:underline">+ {lang === 'ar' ? 'إضافة' : 'Add'}</button>
+              <button onClick={addLine} className="text-xs text-erp-primary hover:underline">+ {lang === 'ar' ? 'إضافة' : 'Add'}</button>
             </div>
             <div className="space-y-2">
               {items.map((item, i) => (
@@ -182,7 +182,7 @@ export function SalesInvoiceList() {
             <div className="flex items-center gap-2 justify-between text-sm text-gray-500">
               <span>{t('sales.tax', lang)}</span>
               <input type="number" min="0" step="0.01" value={form.tax_qar} onChange={e => setForm(p => ({ ...p, tax_qar: e.target.value }))}
-                className="w-28 text-right rounded border border-gray-200 dark:border-gray-700 px-2 py-1 text-sm bg-transparent focus:outline-none focus:ring-1 focus:ring-blue-500" />
+                className="w-28 text-right rounded border border-gray-200 dark:border-gray-700 px-2 py-1 text-sm bg-transparent focus:outline-none focus:ring-1 focus:ring-erp-primary" />
             </div>
             <div className="flex justify-between text-sm font-semibold text-gray-900 dark:text-white"><span>{t('common.total', lang)}</span><span>{fmtQAR(subtotal + (parseFloat(form.tax_qar) || 0))}</span></div>
           </div>
@@ -192,7 +192,7 @@ export function SalesInvoiceList() {
       <Modal open={!!payModal} onClose={() => setPayModal(null)} title={t('sales.recordPayment', lang)} size="sm"
         footer={<>
           <button onClick={() => setPayModal(null)} className="px-4 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg text-gray-700 dark:text-gray-300">{t('common.cancel', lang)}</button>
-          <button onClick={handlePay} disabled={saving} className="px-4 py-2 text-sm bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium disabled:opacity-50">{saving ? t('common.loading', lang) : t('common.confirm', lang)}</button>
+          <button onClick={handlePay} disabled={saving} className="px-4 py-2 text-sm bg-erp-primary hover:bg-erp-primary-hover text-white rounded-lg font-medium disabled:opacity-50">{saving ? t('common.loading', lang) : t('common.confirm', lang)}</button>
         </>}>
         <div className="space-y-3">
           <p className="text-xs text-gray-500">{lang === 'ar' ? 'المستحق:' : 'Due:'} <strong>{fmtQAR(payModal?.amount_due)}</strong></p>

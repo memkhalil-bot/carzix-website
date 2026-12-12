@@ -86,7 +86,7 @@ export function PurchaseOrderList() {
         <div className="flex gap-3 items-center justify-between">
           <SearchBar value={search} onChange={setSearch} placeholder={`${t('common.search', lang)}…`} />
           <button onClick={() => { setForm({ supplier_id: '', order_date: todayISO(), expected_date: '', currency: 'USD' }); setItems([{ variant_id: '', quantity_ordered: 1, unit_cost_usd: 0 }]); setDrawerOpen(true); }}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium">
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-erp-primary hover:bg-erp-primary-hover text-white text-sm font-medium">
             <Plus size={15} /> {t('procurement.addPO', lang)}
           </button>
         </div>
@@ -98,7 +98,7 @@ export function PurchaseOrderList() {
           <>
             <button onClick={() => setDrawerOpen(false)} className="px-4 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg text-gray-700 dark:text-gray-300">{t('common.cancel', lang)}</button>
             <button onClick={handleSave} disabled={saving}
-              className="px-4 py-2 text-sm bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium disabled:opacity-50">
+              className="px-4 py-2 text-sm bg-erp-primary hover:bg-erp-primary-hover text-white rounded-lg font-medium disabled:opacity-50">
               {saving ? t('common.loading', lang) : t('common.save', lang)}
             </button>
           </>
@@ -119,7 +119,7 @@ export function PurchaseOrderList() {
           <div className="mt-4">
             <div className="flex items-center justify-between mb-2">
               <p className="text-sm font-medium text-gray-700 dark:text-gray-300">{lang === 'ar' ? 'الأصناف' : 'Line Items'}</p>
-              <button onClick={addLine} className="text-xs text-blue-600 hover:underline">+ {lang === 'ar' ? 'إضافة صنف' : 'Add line'}</button>
+              <button onClick={addLine} className="text-xs text-erp-primary hover:underline">+ {lang === 'ar' ? 'إضافة صنف' : 'Add line'}</button>
             </div>
             <div className="space-y-2">
               {items.map((item, i) => (

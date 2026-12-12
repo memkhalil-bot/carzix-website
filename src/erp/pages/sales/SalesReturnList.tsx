@@ -180,7 +180,7 @@ export function SalesReturnList() {
           </button>
           {r.status === 'draft' && (
             <button onClick={() => handleApprove(r.id)} disabled={saving}
-              className="text-xs px-2 py-1 rounded bg-blue-100 hover:bg-blue-200 text-blue-700 flex items-center gap-1">
+              className="text-xs px-2 py-1 rounded bg-erp-primary/10 hover:bg-erp-primary/20 text-erp-primary flex items-center gap-1">
               <CheckCircle size={12} /> {ar ? 'موافقة' : 'Approve'}
             </button>
           )}
@@ -201,7 +201,7 @@ export function SalesReturnList() {
       icon={<RotateCcw size={18} />}
       actions={
         <button onClick={() => setDrawerOpen(true)}
-          className="flex items-center gap-1 px-3 py-1.5 bg-blue-600 text-white rounded text-sm hover:bg-blue-700">
+          className="flex items-center gap-1 px-3 py-1.5 bg-erp-primary text-white rounded text-sm hover:bg-erp-primary-hover">
           <Plus size={14} /> {ar ? 'إرجاع جديد' : 'New Return'}
         </button>
       }
@@ -288,7 +288,7 @@ export function SalesReturnList() {
           <div>
             <div className="flex justify-between items-center mb-2">
               <span className="text-sm font-medium">{ar ? 'الأصناف' : 'Items'}</span>
-              <button onClick={addItem} className="text-xs text-blue-600 underline">{ar ? '+ إضافة صنف' : '+ Add item'}</button>
+              <button onClick={addItem} className="text-xs text-erp-primary underline">{ar ? '+ إضافة صنف' : '+ Add item'}</button>
             </div>
             {form.items.map((it, idx) => (
               <div key={idx} className="border rounded p-3 mb-2 text-sm">
@@ -326,7 +326,7 @@ export function SalesReturnList() {
           {msg && <p className="text-sm text-red-600">{msg}</p>}
 
           <button onClick={handleCreate} disabled={saving}
-            className="w-full py-2 bg-blue-600 text-white rounded text-sm font-medium hover:bg-blue-700 disabled:opacity-50">
+            className="w-full py-2 bg-erp-primary text-white rounded text-sm font-medium hover:bg-erp-primary-hover disabled:opacity-50">
             {saving ? (ar ? 'جارٍ الحفظ…' : 'Saving…') : (ar ? 'إنشاء الإرجاع' : 'Create Return')}
           </button>
         </div>

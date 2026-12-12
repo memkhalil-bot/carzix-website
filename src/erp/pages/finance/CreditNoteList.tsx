@@ -77,7 +77,7 @@ export function CreditNoteList() {
     { key: 'status', header: t('common.status', lang), render: r => <StatusPill status={r.status} label={r.status} /> },
     { key: 'reason_code', header: lang === 'ar' ? 'السبب' : 'Reason', render: r => r.reason_code || '—' },
     { key: 'id', header: t('common.actions', lang), render: r => r.status === 'confirmed' && (r.amount_remaining || 0) > 0 ? (
-      <button onClick={e => { e.stopPropagation(); setApplyTarget(r); setApplyForm({ invoice_id: '', amount: String(r.amount_remaining || '') }); }} className="inline-flex items-center gap-1 text-xs text-blue-600 hover:underline">
+      <button onClick={e => { e.stopPropagation(); setApplyTarget(r); setApplyForm({ invoice_id: '', amount: String(r.amount_remaining || '') }); }} className="inline-flex items-center gap-1 text-xs text-erp-primary hover:underline">
         <ArrowLeft size={12} />{lang === 'ar' ? 'تطبيق' : 'Apply'}
       </button>
     ) : null },
@@ -90,7 +90,7 @@ export function CreditNoteList() {
         <div className="flex gap-3 items-center justify-between">
           <SearchBar value={search} onChange={setSearch} />
           <button onClick={() => { setForm({ customer_id: '', invoice_id: '', amount_qar: '', reason: '', issue_date: todayISO() }); setDrawerOpen(true); }}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium">
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-erp-primary hover:bg-erp-primary-hover text-white text-sm font-medium">
             <Plus size={15} /> {lang === 'ar' ? 'إشعار دائنية جديد' : 'New Credit Note'}
           </button>
         </div>
@@ -100,7 +100,7 @@ export function CreditNoteList() {
       <Modal open={!!applyTarget} onClose={() => setApplyTarget(null)} title={lang === 'ar' ? 'تطبيق إشعار الدائنية' : 'Apply Credit Note'} size="sm"
         footer={<>
           <button onClick={() => setApplyTarget(null)} className="px-4 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg text-gray-700 dark:text-gray-300">{t('common.cancel', lang)}</button>
-          <button onClick={handleApply} disabled={saving} className="px-4 py-2 text-sm bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium disabled:opacity-50">{saving ? t('common.loading', lang) : lang === 'ar' ? 'تطبيق' : 'Apply'}</button>
+          <button onClick={handleApply} disabled={saving} className="px-4 py-2 text-sm bg-erp-primary hover:bg-erp-primary-hover text-white rounded-lg font-medium disabled:opacity-50">{saving ? t('common.loading', lang) : lang === 'ar' ? 'تطبيق' : 'Apply'}</button>
         </>}>
         <div className="space-y-3">
           <p className="text-xs text-gray-500">{lang === 'ar' ? 'الرصيد المتاح:' : 'Available balance:'} <strong>{fmtQAR(applyTarget?.amount_remaining || 0)}</strong></p>
@@ -115,7 +115,7 @@ export function CreditNoteList() {
       <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)} title={lang === 'ar' ? 'إشعار دائنية جديد' : 'New Credit Note'}
         footer={<>
           <button onClick={() => setDrawerOpen(false)} className="px-4 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg text-gray-700 dark:text-gray-300">{t('common.cancel', lang)}</button>
-          <button onClick={handleCreate} disabled={saving} className="px-4 py-2 text-sm bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium disabled:opacity-50">{saving ? t('common.loading', lang) : t('common.save', lang)}</button>
+          <button onClick={handleCreate} disabled={saving} className="px-4 py-2 text-sm bg-erp-primary hover:bg-erp-primary-hover text-white rounded-lg font-medium disabled:opacity-50">{saving ? t('common.loading', lang) : t('common.save', lang)}</button>
         </>}>
         <div className="space-y-4">
           <FormField as="select" label={t('sales.customer', lang)} required value={form.customer_id} onChange={e => setForm(p => ({ ...p, customer_id: e.target.value }))}>

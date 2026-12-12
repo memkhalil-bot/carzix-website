@@ -80,7 +80,7 @@ export function QuotationList() {
         <div className="flex gap-3 items-center justify-between">
           <SearchBar value={search} onChange={setSearch} />
           <button onClick={() => { setForm({ customer_id: '', issue_date: todayISO(), expiry_date: '', notes: '' }); setItems([{ variant_id: '', quantity: 1, unit_price: 0, discount_pct: 0 }]); setDrawerOpen(true); }}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium">
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-erp-primary hover:bg-erp-primary-hover text-white text-sm font-medium">
             <Plus size={15} /> {lang === 'ar' ? 'عرض سعر جديد' : 'New Quotation'}
           </button>
         </div>
@@ -90,7 +90,7 @@ export function QuotationList() {
       <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)} title={lang === 'ar' ? 'عرض سعر جديد' : 'New Quotation'} width="w-[600px]"
         footer={<>
           <button onClick={() => setDrawerOpen(false)} className="px-4 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg text-gray-700 dark:text-gray-300">{t('common.cancel', lang)}</button>
-          <button onClick={handleCreate} disabled={saving} className="px-4 py-2 text-sm bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium disabled:opacity-50">{saving ? t('common.loading', lang) : t('common.save', lang)}</button>
+          <button onClick={handleCreate} disabled={saving} className="px-4 py-2 text-sm bg-erp-primary hover:bg-erp-primary-hover text-white rounded-lg font-medium disabled:opacity-50">{saving ? t('common.loading', lang) : t('common.save', lang)}</button>
         </>}>
         <div className="space-y-4">
           <FormField as="select" label={t('sales.customer', lang)} required value={form.customer_id} onChange={e => setForm(p => ({ ...p, customer_id: e.target.value }))}>
@@ -106,7 +106,7 @@ export function QuotationList() {
           <div>
             <div className="flex items-center justify-between mb-2">
               <p className="text-sm font-medium text-gray-700 dark:text-gray-300">{lang === 'ar' ? 'الأصناف' : 'Line Items'}</p>
-              <button onClick={addLine} className="text-xs text-blue-600 hover:underline">+ {lang === 'ar' ? 'إضافة' : 'Add'}</button>
+              <button onClick={addLine} className="text-xs text-erp-primary hover:underline">+ {lang === 'ar' ? 'إضافة' : 'Add'}</button>
             </div>
             <div className="text-xs grid grid-cols-[1fr_60px_90px_60px_80px_24px] gap-1 mb-1 text-gray-500 px-0.5">
               <span>{lang === 'ar' ? 'المنتج' : 'Product'}</span>

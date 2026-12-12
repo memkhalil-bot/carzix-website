@@ -122,7 +122,7 @@ export function ExecutiveDashboard() {
 
         <div className="flex items-center justify-between">
           <p className="text-xs text-gray-500">{lang === 'ar' ? 'آخر تحديث:' : 'Last updated:'} {fmtDate(lastRefresh.toISOString())}</p>
-          <button onClick={load} className="inline-flex items-center gap-1.5 text-xs text-blue-600 hover:underline"><RefreshCw size={12} />{lang === 'ar' ? 'تحديث' : 'Refresh'}</button>
+          <button onClick={load} className="inline-flex items-center gap-1.5 text-xs text-erp-primary hover:underline"><RefreshCw size={12} />{lang === 'ar' ? 'تحديث' : 'Refresh'}</button>
         </div>
 
         <section>

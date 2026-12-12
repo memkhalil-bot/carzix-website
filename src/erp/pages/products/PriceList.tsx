@@ -60,7 +60,7 @@ export function PriceList() {
         {msg && <div className="text-sm text-blue-700 bg-blue-50 dark:bg-blue-900/20 px-4 py-2 rounded-lg">{msg}</div>}
         <div className="flex justify-end">
           <button onClick={handleSave} disabled={saving || Object.keys(editing).length === 0}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium disabled:opacity-50">
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-erp-primary hover:bg-erp-primary-hover text-white text-sm font-medium disabled:opacity-50">
             <Save size={15} /> {saving ? t('common.loading', lang) : t('common.save', lang)}
           </button>
         </div>
@@ -96,7 +96,7 @@ export function PriceList() {
                             step="0.01"
                             defaultValue={pr.price_qar}
                             onChange={e => handleEdit(pr.id, e.target.value)}
-                            className="w-28 text-right rounded border border-gray-200 dark:border-gray-700 px-2 py-1 text-sm bg-transparent focus:outline-none focus:ring-1 focus:ring-blue-500"
+                            className="w-28 text-right rounded border border-gray-200 dark:border-gray-700 px-2 py-1 text-sm bg-transparent focus:outline-none focus:ring-1 focus:ring-erp-primary"
                           />
                         </td>
                       );

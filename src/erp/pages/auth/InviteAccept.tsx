@@ -86,7 +86,7 @@ export function ErpInviteAccept() {
       <div className={cardClass}>
         <div className={boxClass}>
           <div className="flex flex-col items-center gap-3 text-center">
-            <div className="w-8 h-8 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
+            <div className="w-8 h-8 border-2 border-erp-primary border-t-transparent rounded-full animate-spin" />
             <p className="text-sm text-gray-600 dark:text-gray-400">
               {ar ? 'جارٍ التحقق من الدعوة…' : 'Verifying invitation…'}
             </p>
@@ -118,7 +118,7 @@ export function ErpInviteAccept() {
           <div className="flex flex-col items-center gap-3 text-center">
             <AlertCircle size={40} className="text-red-500" />
             <p className="text-sm text-red-600 dark:text-red-400">{errorMsg}</p>
-            <a href="/erp/login" className="text-sm text-blue-600 hover:underline">
+            <a href="/erp/login" className="text-sm text-erp-primary hover:underline">
               {t('auth.signIn', lang)}
             </a>
           </div>
@@ -133,7 +133,7 @@ export function ErpInviteAccept() {
       <div className={boxClass}>
         {/* Logo / icon */}
         <div className="flex justify-center mb-6">
-          <div className="w-12 h-12 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow">
+          <div className="w-12 h-12 rounded-xl bg-erp-primary text-white flex items-center justify-center shadow">
             <KeyRound size={24} />
           </div>
         </div>
@@ -156,7 +156,7 @@ export function ErpInviteAccept() {
               onChange={e => setPassword(e.target.value)}
               autoComplete="new-password"
               disabled={status === 'submitting'}
-              className="w-full border border-gray-300 dark:border-gray-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50"
+              className="w-full border border-gray-300 dark:border-gray-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-erp-primary disabled:opacity-50"
             />
           </div>
 
@@ -171,7 +171,7 @@ export function ErpInviteAccept() {
               autoComplete="new-password"
               disabled={status === 'submitting'}
               onKeyDown={e => e.key === 'Enter' && handleSubmit()}
-              className="w-full border border-gray-300 dark:border-gray-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50"
+              className="w-full border border-gray-300 dark:border-gray-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-erp-primary disabled:opacity-50"
             />
           </div>
 
@@ -182,7 +182,7 @@ export function ErpInviteAccept() {
           <button
             onClick={handleSubmit}
             disabled={status === 'submitting'}
-            className="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-medium transition-colors disabled:opacity-50"
+            className="w-full py-2.5 bg-erp-primary hover:bg-erp-primary-hover text-white rounded-lg text-sm font-medium transition-colors disabled:opacity-50"
           >
             {status === 'submitting'
               ? t('auth.activating', lang)

@@ -60,8 +60,8 @@ function GuardedRoutes() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-950">
-        <div className="w-6 h-6 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
+      <div className="min-h-screen flex items-center justify-center bg-erp-workspace dark:bg-gray-950">
+        <div className="w-6 h-6 border-2 border-erp-primary border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }

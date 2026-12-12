@@ -66,7 +66,7 @@ export function LandedCostList() {
     { key: 'total_amount_usd', header: lang === 'ar' ? 'الإجمالي (USD)' : 'Total (USD)', align: 'right', render: r => fmtUSD(r.total_amount_usd) },
     { key: 'id', header: t('common.actions', lang), render: r => r.status === 'draft' && (
       <button onClick={e => { e.stopPropagation(); setApplyTarget(r); }}
-        className="inline-flex items-center gap-1 text-xs text-blue-600 dark:text-blue-400 hover:underline">
+        className="inline-flex items-center gap-1 text-xs text-erp-primary hover:underline">
         <Package size={12} /> {t('procurement.allocate', lang)}
       </button>
     ) },
@@ -78,7 +78,7 @@ export function LandedCostList() {
         {msg && <div className="text-sm text-red-600 bg-red-50 dark:bg-red-900/20 px-4 py-2 rounded-lg">{msg}</div>}
         <div className="flex justify-end">
           <button onClick={() => { setForm({ grn_id: '', freight_usd: '0', customs_usd: '0', insurance_usd: '0', other_usd: '0', method: 'by_value', notes: '' }); setDrawerOpen(true); }}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium">
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-erp-primary hover:bg-erp-primary-hover text-white text-sm font-medium">
             <Plus size={15} /> {t('procurement.addLC', lang)}
           </button>
         </div>
@@ -88,7 +88,7 @@ export function LandedCostList() {
       <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)} title={t('procurement.addLC', lang)}
         footer={<>
           <button onClick={() => setDrawerOpen(false)} className="px-4 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg text-gray-700 dark:text-gray-300">{t('common.cancel', lang)}</button>
-          <button onClick={handleCreate} disabled={saving} className="px-4 py-2 text-sm bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium disabled:opacity-50">{saving ? t('common.loading', lang) : t('common.save', lang)}</button>
+          <button onClick={handleCreate} disabled={saving} className="px-4 py-2 text-sm bg-erp-primary hover:bg-erp-primary-hover text-white rounded-lg font-medium disabled:opacity-50">{saving ? t('common.loading', lang) : t('common.save', lang)}</button>
         </>}>
         <div className="space-y-4">
           <FormField as="select" label={t('procurement.grnNumber', lang)} required value={form.grn_id} onChange={e => setForm(p => ({ ...p, grn_id: e.target.value }))}>
@@ -124,7 +124,7 @@ export function LandedCostList() {
           ? `سيتم توزيع تكاليف الشحن ${fmtUSD(applyTarget?.total_amount_usd)} على أصناف الاستلام وتحديث متوسط التكلفة.`
           : `This will allocate ${fmtUSD(applyTarget?.total_amount_usd)} across GRN items and update average costs. This cannot be undone.`}
         confirmLabel={t('procurement.allocate', lang)}
-        confirmClass="bg-blue-600 hover:bg-blue-700"
+        confirmClass="bg-erp-primary hover:bg-erp-primary-hover"
       />
     </Shell>
   );

@@ -46,7 +46,7 @@ export function ContactMessages() {
     { key: 'is_read', header: '', render: r => r.is_read ? <MailOpen size={14} className="text-gray-400" /> : <Mail size={14} className="text-blue-500" /> },
     { key: 'created_at', header: lang === 'ar' ? 'التاريخ' : 'Date', render: r => fmtDate(r.created_at) },
     { key: 'name', header: lang === 'ar' ? 'الاسم' : 'Name', render: r => <span className={r.is_read ? '' : 'font-semibold'}>{r.name || '—'}</span> },
-    { key: 'email', header: lang === 'ar' ? 'البريد الإلكتروني' : 'Email', render: r => <a href={`mailto:${r.email}`} className="text-blue-600 hover:underline text-xs">{r.email}</a> },
+    { key: 'email', header: lang === 'ar' ? 'البريد الإلكتروني' : 'Email', render: r => <a href={`mailto:${r.email}`} className="text-erp-primary hover:underline text-xs">{r.email}</a> },
     { key: 'subject', header: lang === 'ar' ? 'الموضوع' : 'Subject', render: r => r.subject || '—' },
     { key: 'message', header: lang === 'ar' ? 'الرسالة' : 'Message', render: r => <span className="text-xs text-gray-600 dark:text-gray-400 line-clamp-1">{r.message}</span> },
   ];
@@ -71,7 +71,7 @@ export function ContactMessages() {
           <div className="space-y-3">
             <div className="grid grid-cols-2 gap-3 text-sm">
               <div><span className="text-gray-500">{lang === 'ar' ? 'الاسم:' : 'Name:'}</span> <strong>{selected.name}</strong></div>
-              <div><span className="text-gray-500">{lang === 'ar' ? 'البريد:' : 'Email:'}</span> <a href={`mailto:${selected.email}`} className="text-blue-600 hover:underline">{selected.email}</a></div>
+              <div><span className="text-gray-500">{lang === 'ar' ? 'البريد:' : 'Email:'}</span> <a href={`mailto:${selected.email}`} className="text-erp-primary hover:underline">{selected.email}</a></div>
               <div><span className="text-gray-500">{lang === 'ar' ? 'التاريخ:' : 'Date:'}</span> {fmtDate(selected.created_at)}</div>
               {selected.phone && <div><span className="text-gray-500">{lang === 'ar' ? 'الهاتف:' : 'Phone:'}</span> {selected.phone}</div>}
             </div>
@@ -79,7 +79,7 @@ export function ContactMessages() {
               <p className="text-sm text-gray-700 dark:text-gray-300 whitespace-pre-wrap">{selected.message}</p>
             </div>
             <div className="flex gap-2 pt-2">
-              <a href={`mailto:${selected.email}?subject=Re: ${selected.subject || ''}`} className="px-3 py-1.5 text-xs bg-blue-600 hover:bg-blue-700 text-white rounded-lg">
+              <a href={`mailto:${selected.email}?subject=Re: ${selected.subject || ''}`} className="px-3 py-1.5 text-xs bg-erp-primary hover:bg-erp-primary-hover text-white rounded-lg">
                 {lang === 'ar' ? 'رد بالبريد' : 'Reply via Email'}
               </a>
             </div>

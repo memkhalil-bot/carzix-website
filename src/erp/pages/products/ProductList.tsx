@@ -106,7 +106,7 @@ export function ProductList() {
       header: t('common.actions', lang),
       render: p => (
         <button onClick={e => { e.stopPropagation(); openEdit(p); }}
-          className="text-xs text-blue-600 dark:text-blue-400 hover:underline">
+          className="text-xs text-erp-primary hover:underline">
           {t('common.edit', lang)}
         </button>
       ),
@@ -140,7 +140,7 @@ export function ProductList() {
               </a>
             </Link>
             <button onClick={openNew}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium">
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-erp-primary hover:bg-erp-primary-hover text-white text-sm font-medium">
               <Plus size={15} /> {t('products.addProduct', lang)}
             </button>
           </div>
@@ -155,7 +155,7 @@ export function ProductList() {
           <>
             <button onClick={() => setDrawerOpen(false)} className="px-4 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg text-gray-700 dark:text-gray-300">{t('common.cancel', lang)}</button>
             <button onClick={handleSave} disabled={saving}
-              className="px-4 py-2 text-sm bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium disabled:opacity-50">
+              className="px-4 py-2 text-sm bg-erp-primary hover:bg-erp-primary-hover text-white rounded-lg font-medium disabled:opacity-50">
               {saving ? t('common.loading', lang) : t('common.save', lang)}
             </button>
           </>
