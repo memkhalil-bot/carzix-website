@@ -13,11 +13,17 @@
     "noUnusedLocals": false,
     "noUnusedParameters": false,
     "skipLibCheck": true,
-    "types": ["vitest/globals", "@testing-library/jest-dom"],
+    "types": ["vitest/globals", "@testing-library/jest-dom/vitest", "node"],
     "baseUrl": ".",
     "paths": {
       "@/*": ["./src/*"]
     }
   },
-  "include": ["src/**/__tests__/**", "src/test/**", "src/e2e/**"]
+  "include": [
+    "src/**/__tests__/*.ts",
+    "src/**/__tests__/*.tsx",
+    "src/test/*.ts",
+    "src/e2e/*.ts",
+    "src/e2e/*.spec.ts"
+  ]
 }

@@ -16,8 +16,9 @@ export default defineConfig({
     {
       name: 'chromium',
       use: {
-        ...devices['Desktop Chrome'],
-        executablePath: '/opt/pw-browsers/chromium',
+        headless: true,
+        viewport: { width: 1280, height: 720 },
+        launchOptions: { args: ['--no-sandbox', '--disable-dev-shm-usage'] },
       },
     },
   ],

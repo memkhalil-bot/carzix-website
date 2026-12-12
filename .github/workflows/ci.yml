@@ -27,8 +27,14 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: TypeScript compilation
+      - name: TypeScript compilation (app)
         run: npm run type-check
+
+      - name: TypeScript compilation (tests)
+        run: npx tsc -p tsconfig.test.json --noEmit
+
+      - name: Unit tests
+        run: npm run test
 
       - name: Vite build
         run: npm run build
