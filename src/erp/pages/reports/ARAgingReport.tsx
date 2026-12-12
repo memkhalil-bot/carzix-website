@@ -2,9 +2,12 @@ import { useEffect, useState } from 'react';
 import { Clock } from 'lucide-react';
 import { Shell } from '../../components/layout/Shell';
 import { DataTable, type Column } from '../../components/ui/DataTable';
+import { ReportToolbar, dateInputClass } from '../../components/ui/ReportToolbar';
 import { useLang } from '../../contexts/LangContext';
 import { fetchARAgeing, type ARAgingRow } from '../../api/financials';
 import { fmtQAR, todayISO } from '../../lib/format';
+import { exportCsv, buildTableHTML } from '../../lib/export';
+import { printDocument, fmtPrintQAR } from '../../lib/print';
 
 export function ARAgingReport() {
   const { lang } = useLang();
@@ -21,6 +24,24 @@ export function ARAgingReport() {
       .catch(e => setMsg(e.message))
       .finally(() => setLoading(false));
   }, [asOf]);
+
+  const headers = [ar ? 'العميل' : 'Customer', ar ? 'جاري' : 'Current', '1–30', '31–60', '61–90', ar ? '+90 يوم' : '+90 Days', ar ? 'المجموع' : 'Total Due'];
+
+  const handleExport = () => exportCsv(
+    headers,
+    rows.map(r => [r.customer_name, fmtPrintQAR(r.current_amt), fmtPrintQAR(r.days_1_30), fmtPrintQAR(r.days_31_60), fmtPrintQAR(r.days_61_90), fmtPrintQAR(r.days_over_90), fmtPrintQAR(r.total_due)]),
+    `ar-aging-${asOf}.csv`
+  );
+
+  const handlePrint = () => printDocument(
+    buildTableHTML({
+      title: ar ? 'تقادم الذمم المدينة' : 'AR Aging Report',
+      subtitle: `${ar ? 'بتاريخ' : 'As of'}: ${asOf}`,
+      headers,
+      rows: rows.map(r => [r.customer_name, fmtPrintQAR(r.current_amt), fmtPrintQAR(r.days_1_30), fmtPrintQAR(r.days_31_60), fmtPrintQAR(r.days_61_90), fmtPrintQAR(r.days_over_90), fmtPrintQAR(r.total_due)]),
+    }),
+    ar ? 'تقادم الذمم المدينة' : 'AR Aging'
+  );
 
   const totals: ARAgingRow = {
     customer_id: 'totals', customer_name: ar ? 'المجموع' : 'Total',
@@ -53,13 +74,12 @@ export function ARAgingReport() {
     <Shell title={ar ? 'تقادم الذمم المدينة' : 'AR Aging'} icon={<Clock size={18} />}>
       {msg && <div className="mb-4 p-3 bg-red-50 text-red-700 rounded text-sm">{msg}</div>}
 
-      <div className="flex gap-3 mb-6">
+      <ReportToolbar lang={lang} loading={loading} onExport={handleExport} onPrint={handlePrint}>
         <div>
           <label className="block text-xs text-gray-500 mb-1">{ar ? 'بتاريخ' : 'As of'}</label>
-          <input type="date" value={asOf} onChange={e => setAsOf(e.target.value)}
-            className="border rounded px-2 py-1 text-sm" />
+          <input type="date" value={asOf} onChange={e => setAsOf(e.target.value)} className={dateInputClass} />
         </div>
-      </div>
+      </ReportToolbar>
 
       <DataTable
         data={rows as unknown as Record<string, unknown>[]}

@@ -2,9 +2,12 @@ import { useEffect, useState } from 'react';
 import { BookOpen } from 'lucide-react';
 import { Shell } from '../../components/layout/Shell';
 import { DataTable, type Column } from '../../components/ui/DataTable';
+import { ReportToolbar, dateInputClass } from '../../components/ui/ReportToolbar';
 import { useLang } from '../../contexts/LangContext';
 import { fetchGeneralLedger, fetchChartOfAccountsOptions, type GLLine, type AccountOption } from '../../api/financials';
 import { fmtQAR, fmtDate, todayISO } from '../../lib/format';
+import { exportCsv, buildTableHTML } from '../../lib/export';
+import { printDocument, fmtPrintQAR, fmtPrintDate } from '../../lib/print';
 
 function firstOfMonth() { return todayISO().slice(0, 7) + '-01'; }
 
@@ -34,6 +37,28 @@ export function GeneralLedger() {
       .finally(() => setLoading(false));
   }, [accountId, from, to]);
 
+  const glHeaders = [
+    ar ? 'التاريخ' : 'Date', ar ? 'القيد' : 'Entry', ar ? 'النوع' : 'Ref Type',
+    ar ? 'البيان' : 'Description', ar ? 'مدين' : 'Debit', ar ? 'دائن' : 'Credit', ar ? 'الرصيد' : 'Balance',
+  ];
+  const selectedAccount = accounts.find(a => a.id === accountId);
+
+  const handleExport = () => exportCsv(
+    glHeaders,
+    rows.map(r => [fmtPrintDate(r.entry_date), r.entry_number, r.reference_type ?? '', r.description, fmtPrintQAR(r.debit), fmtPrintQAR(r.credit), fmtPrintQAR(r.balance)]),
+    `general-ledger-${accountId}-${from}-${to}.csv`
+  );
+
+  const handlePrint = () => printDocument(
+    buildTableHTML({
+      title: ar ? 'دفتر الأستاذ العام' : 'General Ledger',
+      subtitle: selectedAccount ? `${selectedAccount.code} — ${ar ? (selectedAccount.name_ar || selectedAccount.name) : selectedAccount.name} | ${from} → ${to}` : `${from} → ${to}`,
+      headers: glHeaders,
+      rows: rows.map(r => [fmtPrintDate(r.entry_date), r.entry_number, r.reference_type ?? '', r.description, fmtPrintQAR(r.debit), fmtPrintQAR(r.credit), fmtPrintQAR(r.balance)]),
+    }),
+    ar ? 'دفتر الأستاذ العام' : 'General Ledger'
+  );
+
   const cols: Column<GLLine>[] = [
     { key: 'entry_date',     header: ar ? 'التاريخ' : 'Date',        render: r => fmtDate(r.entry_date), sortable: true },
     { key: 'entry_number',   header: ar ? 'القيد' : 'Entry',         sortable: true },
@@ -55,11 +80,10 @@ export function GeneralLedger() {
     <Shell title={ar ? 'دفتر الأستاذ العام' : 'General Ledger'} icon={<BookOpen size={18} />}>
       {msg && <div className="mb-4 p-3 bg-red-50 text-red-700 rounded text-sm">{msg}</div>}
 
-      <div className="flex flex-wrap gap-3 mb-6">
+      <ReportToolbar lang={lang} loading={loading} onExport={handleExport} onPrint={handlePrint}>
         <div className="flex-1 min-w-48">
           <label className="block text-xs text-gray-500 mb-1">{ar ? 'الحساب' : 'Account'}</label>
-          <select value={accountId} onChange={e => setAccountId(e.target.value)}
-            className="w-full border rounded px-2 py-1 text-sm">
+          <select value={accountId} onChange={e => setAccountId(e.target.value)} className={`w-full ${dateInputClass}`}>
             {accounts.map(a => (
               <option key={a.id} value={a.id}>{a.code} — {ar ? (a.name_ar || a.name) : a.name}</option>
             ))}
@@ -67,15 +91,13 @@ export function GeneralLedger() {
         </div>
         <div>
           <label className="block text-xs text-gray-500 mb-1">{ar ? 'من' : 'From'}</label>
-          <input type="date" value={from} onChange={e => setFrom(e.target.value)}
-            className="border rounded px-2 py-1 text-sm" />
+          <input type="date" value={from} onChange={e => setFrom(e.target.value)} className={dateInputClass} />
         </div>
         <div>
           <label className="block text-xs text-gray-500 mb-1">{ar ? 'إلى' : 'To'}</label>
-          <input type="date" value={to} onChange={e => setTo(e.target.value)}
-            className="border rounded px-2 py-1 text-sm" />
+          <input type="date" value={to} onChange={e => setTo(e.target.value)} className={dateInputClass} />
         </div>
-      </div>
+      </ReportToolbar>
 
       <DataTable
         data={rows as unknown as Record<string, unknown>[]}

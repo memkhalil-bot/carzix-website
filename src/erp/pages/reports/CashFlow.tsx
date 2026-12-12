@@ -2,9 +2,12 @@ import { useEffect, useState } from 'react';
 import { Waves } from 'lucide-react';
 import { Shell } from '../../components/layout/Shell';
 import { DataTable, type Column } from '../../components/ui/DataTable';
+import { ReportToolbar, dateInputClass } from '../../components/ui/ReportToolbar';
 import { useLang } from '../../contexts/LangContext';
 import { fetchCashFlow, type CashFlowLine } from '../../api/financials';
 import { fmtQAR, fmtDate, todayISO } from '../../lib/format';
+import { exportCsv, buildTableHTML } from '../../lib/export';
+import { printDocument, fmtPrintQAR, fmtPrintDate } from '../../lib/print';
 
 function firstOfMonth() { return todayISO().slice(0, 7) + '-01'; }
 
@@ -29,6 +32,28 @@ export function CashFlow() {
   const totalOut = rows.reduce((s, r) => s + r.cash_out, 0);
   const netFlow  = totalIn - totalOut;
 
+  const cfHeaders = [
+    ar ? 'التاريخ' : 'Date', ar ? 'النوع' : 'Type', ar ? 'البيان' : 'Description',
+    ar ? 'وارد' : 'Cash In', ar ? 'صادر' : 'Cash Out', ar ? 'الرصيد' : 'Running Balance',
+  ];
+
+  const handleExport = () => exportCsv(
+    cfHeaders,
+    rows.map(r => [fmtPrintDate(r.entry_date), r.reference_type, r.description, fmtPrintQAR(r.cash_in), fmtPrintQAR(r.cash_out), fmtPrintQAR(r.running_balance)]),
+    `cash-flow-${from}-${to}.csv`
+  );
+
+  const handlePrint = () => printDocument(
+    buildTableHTML({
+      title: ar ? 'التدفق النقدي' : 'Cash Flow',
+      subtitle: `${ar ? 'من' : 'From'}: ${from} ${ar ? 'إلى' : 'To'}: ${to}`,
+      headers: cfHeaders,
+      rows: rows.map(r => [fmtPrintDate(r.entry_date), r.reference_type, r.description, fmtPrintQAR(r.cash_in), fmtPrintQAR(r.cash_out), fmtPrintQAR(r.running_balance)]),
+      totalsRow: ['', '', ar ? 'المجموع' : 'Total', fmtPrintQAR(totalIn), fmtPrintQAR(totalOut), fmtPrintQAR(netFlow)],
+    }),
+    ar ? 'التدفق النقدي' : 'Cash Flow'
+  );
+
   const cols: Column<CashFlowLine>[] = [
     { key: 'entry_date',     header: ar ? 'التاريخ' : 'Date',      render: r => fmtDate(r.entry_date), sortable: true },
     { key: 'reference_type', header: ar ? 'النوع' : 'Type',
@@ -49,18 +74,16 @@ export function CashFlow() {
     <Shell title={ar ? 'التدفق النقدي' : 'Cash Flow'} icon={<Waves size={18} />}>
       {msg && <div className="mb-4 p-3 bg-red-50 text-red-700 rounded text-sm">{msg}</div>}
 
-      <div className="flex flex-wrap gap-3 mb-4">
+      <ReportToolbar lang={lang} loading={loading} onExport={handleExport} onPrint={handlePrint}>
         <div>
           <label className="block text-xs text-gray-500 mb-1">{ar ? 'من' : 'From'}</label>
-          <input type="date" value={from} onChange={e => setFrom(e.target.value)}
-            className="border rounded px-2 py-1 text-sm" />
+          <input type="date" value={from} onChange={e => setFrom(e.target.value)} className={dateInputClass} />
         </div>
         <div>
           <label className="block text-xs text-gray-500 mb-1">{ar ? 'إلى' : 'To'}</label>
-          <input type="date" value={to} onChange={e => setTo(e.target.value)}
-            className="border rounded px-2 py-1 text-sm" />
+          <input type="date" value={to} onChange={e => setTo(e.target.value)} className={dateInputClass} />
         </div>
-      </div>
+      </ReportToolbar>
 
       {!loading && (
         <div className="flex gap-6 mb-4 text-sm">

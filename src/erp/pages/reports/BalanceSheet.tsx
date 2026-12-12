@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react';
 import { LayoutList } from 'lucide-react';
 import { Shell } from '../../components/layout/Shell';
+import { ReportToolbar, dateInputClass } from '../../components/ui/ReportToolbar';
 import { useLang } from '../../contexts/LangContext';
 import { fetchBalanceSheet, type BalanceSheetLine } from '../../api/financials';
 import { fmtQAR, todayISO } from '../../lib/format';
+import { exportCsv, buildTableHTML } from '../../lib/export';
+import { printDocument, fmtPrintQAR } from '../../lib/print';
 
 export function BalanceSheet() {
   const { lang } = useLang();
@@ -28,6 +31,25 @@ export function BalanceSheet() {
   const totalLiabilities = totals['liability'] ?? 0;
   const totalEquity      = totals['equity']    ?? 0;
   const balanced         = Math.abs(totalAssets - (totalLiabilities + totalEquity)) < 0.01;
+
+  const bsHeaders = [ar ? 'الكود' : 'Code', ar ? 'الحساب' : 'Account', ar ? 'القسم' : 'Section', ar ? 'الرصيد' : 'Balance'];
+
+  const handleExport = () => exportCsv(
+    bsHeaders,
+    rows.map(r => [r.account_code, ar ? (r.account_name_ar || r.account_name) : r.account_name, r.section, fmtPrintQAR(r.balance)]),
+    `balance-sheet-${asOf}.csv`
+  );
+
+  const handlePrint = () => printDocument(
+    buildTableHTML({
+      title: ar ? 'الميزانية العمومية' : 'Balance Sheet',
+      subtitle: `${ar ? 'بتاريخ' : 'As of'}: ${asOf}`,
+      headers: bsHeaders,
+      rows: rows.map(r => [r.account_code, ar ? (r.account_name_ar || r.account_name) : r.account_name, r.section, fmtPrintQAR(r.balance)]),
+      totalsRow: ['', ar ? 'إجمالي الأصول' : 'Total Assets', '', fmtPrintQAR(totalAssets)],
+    }),
+    ar ? 'الميزانية العمومية' : 'Balance Sheet'
+  );
 
   const SectionTable = ({ section, title, positive }: { section: string; title: string; positive?: boolean }) => {
     const items = rows.filter(r => r.section === section && Math.abs(r.balance) >= 0.01);
@@ -62,13 +84,12 @@ export function BalanceSheet() {
     <Shell title={ar ? 'الميزانية العمومية' : 'Balance Sheet'} icon={<LayoutList size={18} />}>
       {msg && <div className="mb-4 p-3 bg-red-50 text-red-700 rounded text-sm">{msg}</div>}
 
-      <div className="flex gap-3 mb-6">
+      <ReportToolbar lang={lang} loading={loading} onExport={handleExport} onPrint={handlePrint}>
         <div>
           <label className="block text-xs text-gray-500 mb-1">{ar ? 'بتاريخ' : 'As of'}</label>
-          <input type="date" value={asOf} onChange={e => setAsOf(e.target.value)}
-            className="border rounded px-2 py-1 text-sm" />
+          <input type="date" value={asOf} onChange={e => setAsOf(e.target.value)} className={dateInputClass} />
         </div>
-      </div>
+      </ReportToolbar>
 
       {loading ? (
         <div className="text-center py-16 text-gray-400">{ar ? 'جارٍ التحميل…' : 'Loading…'}</div>

@@ -2,9 +2,12 @@ import { useEffect, useState } from 'react';
 import { Clock3 } from 'lucide-react';
 import { Shell } from '../../components/layout/Shell';
 import { DataTable, type Column } from '../../components/ui/DataTable';
+import { ReportToolbar, dateInputClass } from '../../components/ui/ReportToolbar';
 import { useLang } from '../../contexts/LangContext';
 import { fetchAPAgeing, type APAgingRow } from '../../api/financials';
 import { fmtQAR, todayISO } from '../../lib/format';
+import { exportCsv, buildTableHTML } from '../../lib/export';
+import { printDocument, fmtPrintQAR } from '../../lib/print';
 
 export function APAgingReport() {
   const { lang } = useLang();
@@ -35,6 +38,30 @@ export function APAgingReport() {
   const AmtCell = ({ v }: { v: number }) =>
     v > 0 ? <span className="font-mono">{fmtQAR(v)}</span> : <span className="text-gray-300">—</span>;
 
+  const headers = [
+    ar ? 'المورد' : 'Supplier',
+    ar ? 'جاري' : 'Current', '1–30', '31–60', '61–90',
+    ar ? '+90 يوم' : '+90 Days',
+    ar ? 'المجموع' : 'Total Due',
+  ];
+
+  const handleExport = () => exportCsv(
+    headers,
+    rows.map(r => [r.supplier_name, fmtPrintQAR(r.current_amt), fmtPrintQAR(r.days_1_30), fmtPrintQAR(r.days_31_60), fmtPrintQAR(r.days_61_90), fmtPrintQAR(r.days_over_90), fmtPrintQAR(r.total_due)]),
+    `ap-aging-${asOf}.csv`
+  );
+
+  const handlePrint = () => printDocument(
+    buildTableHTML({
+      title: ar ? 'تقادم الذمم الدائنة' : 'AP Aging Report',
+      subtitle: `${ar ? 'بتاريخ' : 'As of'}: ${asOf}`,
+      headers,
+      rows: rows.map(r => [r.supplier_name, fmtPrintQAR(r.current_amt), fmtPrintQAR(r.days_1_30), fmtPrintQAR(r.days_31_60), fmtPrintQAR(r.days_61_90), fmtPrintQAR(r.days_over_90), fmtPrintQAR(r.total_due)]),
+      totalsRow: [totals.supplier_name, fmtPrintQAR(totals.current_amt), fmtPrintQAR(totals.days_1_30), fmtPrintQAR(totals.days_31_60), fmtPrintQAR(totals.days_61_90), fmtPrintQAR(totals.days_over_90), fmtPrintQAR(totals.total_due)],
+    }),
+    ar ? 'تقادم الذمم الدائنة' : 'AP Aging'
+  );
+
   const cols: Column<APAgingRow>[] = [
     { key: 'supplier_name', header: ar ? 'المورد' : 'Supplier', sortable: true },
     { key: 'current_amt', header: ar ? 'جاري' : 'Current',       render: r => <AmtCell v={r.current_amt} />, align: 'right' },
@@ -53,13 +80,12 @@ export function APAgingReport() {
     <Shell title={ar ? 'تقادم الذمم الدائنة' : 'AP Aging'} icon={<Clock3 size={18} />}>
       {msg && <div className="mb-4 p-3 bg-red-50 text-red-700 rounded text-sm">{msg}</div>}
 
-      <div className="flex gap-3 mb-6">
+      <ReportToolbar lang={lang} loading={loading} onExport={handleExport} onPrint={handlePrint}>
         <div>
           <label className="block text-xs text-gray-500 mb-1">{ar ? 'بتاريخ' : 'As of'}</label>
-          <input type="date" value={asOf} onChange={e => setAsOf(e.target.value)}
-            className="border rounded px-2 py-1 text-sm" />
+          <input type="date" value={asOf} onChange={e => setAsOf(e.target.value)} className={dateInputClass} />
         </div>
-      </div>
+      </ReportToolbar>
 
       <DataTable
         data={rows as unknown as Record<string, unknown>[]}

@@ -2,9 +2,12 @@ import { useEffect, useState } from 'react';
 import { Landmark } from 'lucide-react';
 import { Shell } from '../../components/layout/Shell';
 import { DataTable, type Column } from '../../components/ui/DataTable';
+import { ReportToolbar, dateInputClass } from '../../components/ui/ReportToolbar';
 import { useLang } from '../../contexts/LangContext';
 import { fetchBankReconciliation, type BankRecLine } from '../../api/financials';
 import { fmtQAR, fmtDate, todayISO } from '../../lib/format';
+import { exportCsv, buildTableHTML } from '../../lib/export';
+import { printDocument, fmtPrintQAR, fmtPrintDate } from '../../lib/print';
 
 function firstOfMonth() { return todayISO().slice(0, 7) + '-01'; }
 
@@ -28,6 +31,29 @@ export function BankReconciliation() {
   const totalIn  = rows.reduce((s, r) => s + r.debit,  0);
   const totalOut = rows.reduce((s, r) => s + r.credit, 0);
 
+  const brHeaders = [
+    ar ? 'التاريخ' : 'Date', ar ? 'القيد' : 'Entry', ar ? 'النوع' : 'Type',
+    ar ? 'الحساب' : 'Account', ar ? 'البيان' : 'Description',
+    ar ? 'وارد' : 'Debit', ar ? 'صادر' : 'Credit',
+  ];
+
+  const handleExport = () => exportCsv(
+    brHeaders,
+    rows.map(r => [fmtPrintDate(r.entry_date), r.entry_number, r.reference_type, `${r.account_code} — ${r.account_name}`, r.description, fmtPrintQAR(r.debit), fmtPrintQAR(r.credit)]),
+    `bank-rec-${from}-${to}.csv`
+  );
+
+  const handlePrint = () => printDocument(
+    buildTableHTML({
+      title: ar ? 'مطابقة البنك' : 'Bank Reconciliation',
+      subtitle: `${ar ? 'من' : 'From'}: ${from} ${ar ? 'إلى' : 'To'}: ${to}`,
+      headers: brHeaders,
+      rows: rows.map(r => [fmtPrintDate(r.entry_date), r.entry_number, r.reference_type, `${r.account_code} — ${r.account_name}`, r.description, fmtPrintQAR(r.debit), fmtPrintQAR(r.credit)]),
+      totalsRow: ['', '', '', '', ar ? 'المجموع' : 'Total', fmtPrintQAR(totalIn), fmtPrintQAR(totalOut)],
+    }),
+    ar ? 'مطابقة البنك' : 'Bank Reconciliation'
+  );
+
   const cols: Column<BankRecLine>[] = [
     { key: 'entry_date',     header: ar ? 'التاريخ' : 'Date',    render: r => fmtDate(r.entry_date), sortable: true },
     { key: 'entry_number',   header: ar ? 'القيد' : 'Entry',     sortable: true },
@@ -48,18 +74,16 @@ export function BankReconciliation() {
     <Shell title={ar ? 'مطابقة البنك' : 'Bank Reconciliation'} icon={<Landmark size={18} />}>
       {msg && <div className="mb-4 p-3 bg-red-50 text-red-700 rounded text-sm">{msg}</div>}
 
-      <div className="flex flex-wrap gap-3 mb-4">
+      <ReportToolbar lang={lang} loading={loading} onExport={handleExport} onPrint={handlePrint}>
         <div>
           <label className="block text-xs text-gray-500 mb-1">{ar ? 'من' : 'From'}</label>
-          <input type="date" value={from} onChange={e => setFrom(e.target.value)}
-            className="border rounded px-2 py-1 text-sm" />
+          <input type="date" value={from} onChange={e => setFrom(e.target.value)} className={dateInputClass} />
         </div>
         <div>
           <label className="block text-xs text-gray-500 mb-1">{ar ? 'إلى' : 'To'}</label>
-          <input type="date" value={to} onChange={e => setTo(e.target.value)}
-            className="border rounded px-2 py-1 text-sm" />
+          <input type="date" value={to} onChange={e => setTo(e.target.value)} className={dateInputClass} />
         </div>
-      </div>
+      </ReportToolbar>
 
       {!loading && (
         <div className="flex gap-6 mb-4 text-sm">

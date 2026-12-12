@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react';
 import { TrendingUp } from 'lucide-react';
 import { Shell } from '../../components/layout/Shell';
+import { ReportToolbar, dateInputClass } from '../../components/ui/ReportToolbar';
 import { useLang } from '../../contexts/LangContext';
 import { fetchProfitLoss, type PLLine } from '../../api/financials';
 import { fmtQAR, todayISO } from '../../lib/format';
+import { exportCsv, buildTableHTML } from '../../lib/export';
+import { printDocument, fmtPrintQAR } from '../../lib/print';
 
 function firstOfMonth() { return todayISO().slice(0, 7) + '-01'; }
 
@@ -27,6 +30,25 @@ export function ProfitLoss() {
   const revenue   = rows.filter(r => r.section === 'revenue').reduce((s, r) => s + r.amount, 0);
   const expenses  = rows.filter(r => r.section === 'expense').reduce((s, r) => s + r.amount, 0);
   const netIncome = revenue - expenses;
+
+  const plHeaders = [ar ? 'الكود' : 'Code', ar ? 'الحساب' : 'Account', ar ? 'القسم' : 'Section', ar ? 'المبلغ' : 'Amount'];
+
+  const handleExport = () => exportCsv(
+    plHeaders,
+    rows.map(r => [r.account_code, ar ? (r.account_name_ar || r.account_name) : r.account_name, r.section, fmtPrintQAR(r.amount)]),
+    `profit-loss-${from}-${to}.csv`
+  );
+
+  const handlePrint = () => printDocument(
+    buildTableHTML({
+      title: ar ? 'بيان الربح والخسارة' : 'Profit & Loss',
+      subtitle: `${ar ? 'من' : 'From'}: ${from} ${ar ? 'إلى' : 'To'}: ${to}`,
+      headers: plHeaders,
+      rows: rows.map(r => [r.account_code, ar ? (r.account_name_ar || r.account_name) : r.account_name, r.section, fmtPrintQAR(r.amount)]),
+      totalsRow: ['', ar ? 'صافي الربح / الخسارة' : 'Net Income / (Loss)', '', fmtPrintQAR(netIncome)],
+    }),
+    ar ? 'بيان الربح والخسارة' : 'Profit & Loss'
+  );
 
   const SectionTable = ({ section, title }: { section: string; title: string }) => {
     const items = rows.filter(r => r.section === section);
@@ -53,18 +75,16 @@ export function ProfitLoss() {
     <Shell title={ar ? 'بيان الربح والخسارة' : 'Profit & Loss'} icon={<TrendingUp size={18} />}>
       {msg && <div className="mb-4 p-3 bg-red-50 text-red-700 rounded text-sm">{msg}</div>}
 
-      <div className="flex flex-wrap gap-3 mb-6">
+      <ReportToolbar lang={lang} loading={loading} onExport={handleExport} onPrint={handlePrint}>
         <div>
           <label className="block text-xs text-gray-500 mb-1">{ar ? 'من' : 'From'}</label>
-          <input type="date" value={from} onChange={e => setFrom(e.target.value)}
-            className="border rounded px-2 py-1 text-sm" />
+          <input type="date" value={from} onChange={e => setFrom(e.target.value)} className={dateInputClass} />
         </div>
         <div>
           <label className="block text-xs text-gray-500 mb-1">{ar ? 'إلى' : 'To'}</label>
-          <input type="date" value={to} onChange={e => setTo(e.target.value)}
-            className="border rounded px-2 py-1 text-sm" />
+          <input type="date" value={to} onChange={e => setTo(e.target.value)} className={dateInputClass} />
         </div>
-      </div>
+      </ReportToolbar>
 
       {loading ? (
         <div className="text-center py-16 text-gray-400">{ar ? 'جارٍ التحميل…' : 'Loading…'}</div>
