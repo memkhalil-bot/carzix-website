@@ -27,6 +27,9 @@ export function SalesOrderList() {
   const [variants, setVariants] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [reserveTarget, setReserveTarget] = useState<SalesOrder | null>(null);
   const [form, setForm] = useState({ customer_id: '', order_date: todayISO(), required_date: '', notes: '' });
@@ -46,7 +49,11 @@ export function SalesOrderList() {
   const filtered = rows.filter(r => {
     const q = search.toLowerCase();
     const rr = r as any;
-    return !q || rr.so_number?.toLowerCase().includes(q) || (r.customers as any)?.name?.toLowerCase().includes(q);
+    if (q && !rr.so_number?.toLowerCase().includes(q) && !(r.customers as any)?.name?.toLowerCase().includes(q)) return false;
+    if (statusFilter && r.status !== statusFilter) return false;
+    if (dateFrom && r.order_date < dateFrom) return false;
+    if (dateTo && r.order_date > dateTo) return false;
+    return true;
   });
 
   const lineTotal = (i: LineItem) => i.quantity_ordered * i.unit_price * (1 - i.discount_pct / 100);
@@ -100,8 +107,24 @@ export function SalesOrderList() {
     <Shell title={lang === 'ar' ? 'أوامر البيع' : 'Sales Orders'}>
       <div className="space-y-4">
         {msg && <div className="text-sm text-red-600 bg-red-50 dark:bg-red-900/20 px-4 py-2 rounded-lg">{msg}</div>}
-        <div className="flex gap-3 items-center justify-between">
-          <SearchBar value={search} onChange={setSearch} />
+        <div className="flex flex-wrap gap-2 items-center justify-between">
+          <div className="flex flex-wrap gap-2 items-center">
+            <SearchBar value={search} onChange={setSearch} />
+            <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}
+              className="rounded-lg border border-erp-border dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-erp-text dark:text-white focus:outline-none focus:ring-2 focus:ring-erp-primary">
+              <option value="">{isAr ? 'كل الحالات' : 'All Statuses'}</option>
+              <option value="draft">{isAr ? 'مسودة' : 'Draft'}</option>
+              <option value="confirmed">{isAr ? 'مؤكد' : 'Confirmed'}</option>
+              <option value="delivered">{isAr ? 'مُسلَّم' : 'Delivered'}</option>
+              <option value="cancelled">{isAr ? 'ملغي' : 'Cancelled'}</option>
+            </select>
+            <input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)}
+              title={isAr ? 'من تاريخ' : 'From date'}
+              className="rounded-lg border border-erp-border dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-erp-text dark:text-white focus:outline-none focus:ring-2 focus:ring-erp-primary" />
+            <input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)}
+              title={isAr ? 'إلى تاريخ' : 'To date'}
+              className="rounded-lg border border-erp-border dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-erp-text dark:text-white focus:outline-none focus:ring-2 focus:ring-erp-primary" />
+          </div>
           <button onClick={() => { setForm({ customer_id: '', order_date: todayISO(), required_date: '', notes: '' }); setItems([{ variant_id: '', quantity_ordered: 1, unit_price: 0, discount_pct: 0 }]); setDrawerOpen(true); }}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-erp-primary hover:bg-erp-primary-hover text-white text-sm font-medium">
             <Plus size={15} /> {lang === 'ar' ? 'أمر بيع جديد' : 'New Order'}

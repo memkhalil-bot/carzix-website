@@ -22,6 +22,9 @@ export function CreditNoteList() {
   const [customers, setCustomers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [applyTarget, setApplyTarget] = useState<CreditNote | null>(null);
   const [applyForm, setApplyForm] = useState({ invoice_id: '', amount: '' });
@@ -41,7 +44,11 @@ export function CreditNoteList() {
   const filtered = rows.filter(r => {
     const q = search.toLowerCase();
     const rr = r as any;
-    return !q || rr.cn_number?.toLowerCase().includes(q) || (r.customers as any)?.name?.toLowerCase().includes(q);
+    if (q && !rr.cn_number?.toLowerCase().includes(q) && !(r.customers as any)?.name?.toLowerCase().includes(q)) return false;
+    if (statusFilter && r.status !== statusFilter) return false;
+    if (dateFrom && r.issue_date < dateFrom) return false;
+    if (dateTo && r.issue_date > dateTo) return false;
+    return true;
   });
 
   const handleCreate = async () => {
@@ -87,8 +94,24 @@ export function CreditNoteList() {
     <Shell title={lang === 'ar' ? 'إشعارات الدائنية' : 'Credit Notes'}>
       <div className="space-y-4">
         {msg && <div className="text-sm text-red-600 bg-red-50 dark:bg-red-900/20 px-4 py-2 rounded-lg">{msg}</div>}
-        <div className="flex gap-3 items-center justify-between">
-          <SearchBar value={search} onChange={setSearch} />
+        <div className="flex flex-wrap gap-2 items-center justify-between">
+          <div className="flex flex-wrap gap-2 items-center">
+            <SearchBar value={search} onChange={setSearch} />
+            <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}
+              className="rounded-lg border border-erp-border dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-erp-text dark:text-white focus:outline-none focus:ring-2 focus:ring-erp-primary">
+              <option value="">{isAr ? 'كل الحالات' : 'All Statuses'}</option>
+              <option value="draft">{isAr ? 'مسودة' : 'Draft'}</option>
+              <option value="confirmed">{isAr ? 'مؤكدة' : 'Confirmed'}</option>
+              <option value="applied">{isAr ? 'مُطبَّقة' : 'Applied'}</option>
+              <option value="cancelled">{isAr ? 'ملغاة' : 'Cancelled'}</option>
+            </select>
+            <input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)}
+              title={isAr ? 'من تاريخ' : 'From date'}
+              className="rounded-lg border border-erp-border dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-erp-text dark:text-white focus:outline-none focus:ring-2 focus:ring-erp-primary" />
+            <input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)}
+              title={isAr ? 'إلى تاريخ' : 'To date'}
+              className="rounded-lg border border-erp-border dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-erp-text dark:text-white focus:outline-none focus:ring-2 focus:ring-erp-primary" />
+          </div>
           <button onClick={() => { setForm({ customer_id: '', invoice_id: '', amount_qar: '', reason: '', issue_date: todayISO() }); setDrawerOpen(true); }}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-erp-primary hover:bg-erp-primary-hover text-white text-sm font-medium">
             <Plus size={15} /> {lang === 'ar' ? 'إشعار دائنية جديد' : 'New Credit Note'}

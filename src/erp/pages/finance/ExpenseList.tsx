@@ -19,6 +19,9 @@ export function ExpenseList() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [form, setForm] = useState({ category_id: '', amount_qar: '', description: '', expense_date: todayISO(), receipt_reference: '' });
   const [saving, setSaving] = useState(false);
@@ -37,7 +40,10 @@ export function ExpenseList() {
     const q = search.toLowerCase();
     const matchSearch = !q || r.description?.toLowerCase().includes(q) || r.reference?.toLowerCase().includes(q);
     const matchCat = !categoryFilter || r.category_id === categoryFilter;
-    return matchSearch && matchCat;
+    const matchStatus = !statusFilter || r.status === statusFilter;
+    const matchFrom = !dateFrom || r.expense_date >= dateFrom;
+    const matchTo = !dateTo || r.expense_date <= dateTo;
+    return matchSearch && matchCat && matchStatus && matchFrom && matchTo;
   });
 
   const handleCreate = async () => {
@@ -74,14 +80,28 @@ export function ExpenseList() {
     <Shell title={t('finance.expenses', lang)}>
       <div className="space-y-4">
         {msg && <div className="text-sm text-red-600 bg-red-50 dark:bg-red-900/20 px-4 py-2 rounded-lg">{msg}</div>}
-        <div className="flex gap-3 items-center justify-between">
-          <div className="flex gap-2 flex-1">
+        <div className="flex flex-wrap gap-2 items-center justify-between">
+          <div className="flex flex-wrap gap-2 items-center">
             <SearchBar value={search} onChange={setSearch} />
             <select value={categoryFilter} onChange={e => setCategoryFilter(e.target.value)}
-              className="rounded-lg border border-erp-border dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-700 dark:text-gray-200">
+              className="rounded-lg border border-erp-border dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-erp-text dark:text-white focus:outline-none focus:ring-2 focus:ring-erp-primary">
               <option value="">{lang === 'ar' ? 'جميع الفئات' : 'All Categories'}</option>
               {categories.map(c => <option key={c.id} value={c.id}>{lang === 'ar' ? c.name_ar || c.name : c.name}</option>)}
             </select>
+            <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}
+              className="rounded-lg border border-erp-border dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-erp-text dark:text-white focus:outline-none focus:ring-2 focus:ring-erp-primary">
+              <option value="">{lang === 'ar' ? 'كل الحالات' : 'All Statuses'}</option>
+              <option value="pending">{lang === 'ar' ? 'معلق' : 'Pending'}</option>
+              <option value="approved">{lang === 'ar' ? 'مُعتمدة' : 'Approved'}</option>
+              <option value="rejected">{lang === 'ar' ? 'مرفوضة' : 'Rejected'}</option>
+              <option value="paid">{lang === 'ar' ? 'مدفوعة' : 'Paid'}</option>
+            </select>
+            <input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)}
+              title={lang === 'ar' ? 'من تاريخ' : 'From date'}
+              className="rounded-lg border border-erp-border dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-erp-text dark:text-white focus:outline-none focus:ring-2 focus:ring-erp-primary" />
+            <input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)}
+              title={lang === 'ar' ? 'إلى تاريخ' : 'To date'}
+              className="rounded-lg border border-erp-border dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-erp-text dark:text-white focus:outline-none focus:ring-2 focus:ring-erp-primary" />
           </div>
           <button onClick={() => { setForm({ category_id: '', amount_qar: '', description: '', expense_date: todayISO(), receipt_reference: '' }); setDrawerOpen(true); }}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-erp-primary hover:bg-erp-primary-hover text-white text-sm font-medium">

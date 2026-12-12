@@ -19,6 +19,9 @@ export function PaymentSubmissionList() {
   const [invoices, setInvoices] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [form, setForm] = useState({ invoice_id: '', amount: '', method: 'bank_transfer', payment_date: todayISO(), bank_reference: '', notes: '' });
   const [saving, setSaving] = useState(false);
@@ -35,7 +38,11 @@ export function PaymentSubmissionList() {
 
   const filtered = rows.filter(r => {
     const q = search.toLowerCase();
-    return !q || r.id.toLowerCase().includes(q);
+    if (q && !r.id.toLowerCase().includes(q)) return false;
+    if (statusFilter && r.status !== statusFilter) return false;
+    if (dateFrom && r.payment_date < dateFrom) return false;
+    if (dateTo && r.payment_date > dateTo) return false;
+    return true;
   });
 
   const handleSubmit = async () => {
@@ -85,8 +92,24 @@ export function PaymentSubmissionList() {
             : 'Workflow: Submit → Verify → Approve → Post to accounting'}
         </div>
 
-        <div className="flex gap-3 items-center justify-between">
-          <SearchBar value={search} onChange={setSearch} />
+        <div className="flex flex-wrap gap-2 items-center justify-between">
+          <div className="flex flex-wrap gap-2 items-center">
+            <SearchBar value={search} onChange={setSearch} />
+            <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}
+              className="rounded-lg border border-erp-border dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-erp-text dark:text-white focus:outline-none focus:ring-2 focus:ring-erp-primary">
+              <option value="">{lang === 'ar' ? 'كل الحالات' : 'All Statuses'}</option>
+              <option value="pending">{lang === 'ar' ? 'معلق' : 'Pending'}</option>
+              <option value="verified">{lang === 'ar' ? 'محقق' : 'Verified'}</option>
+              <option value="approved">{lang === 'ar' ? 'مؤكد' : 'Approved'}</option>
+              <option value="rejected">{lang === 'ar' ? 'مرفوض' : 'Rejected'}</option>
+            </select>
+            <input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)}
+              title={lang === 'ar' ? 'من تاريخ' : 'From date'}
+              className="rounded-lg border border-erp-border dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-erp-text dark:text-white focus:outline-none focus:ring-2 focus:ring-erp-primary" />
+            <input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)}
+              title={lang === 'ar' ? 'إلى تاريخ' : 'To date'}
+              className="rounded-lg border border-erp-border dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-erp-text dark:text-white focus:outline-none focus:ring-2 focus:ring-erp-primary" />
+          </div>
           <button onClick={() => { setForm({ invoice_id: '', amount: '', method: 'bank_transfer', payment_date: todayISO(), bank_reference: '', notes: '' }); setDrawerOpen(true); }}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-erp-primary hover:bg-erp-primary-hover text-white text-sm font-medium">
             <Plus size={15} /> {lang === 'ar' ? 'تقديم دفعة' : 'Submit Payment'}
