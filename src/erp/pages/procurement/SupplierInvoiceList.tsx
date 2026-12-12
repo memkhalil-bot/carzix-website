@@ -14,6 +14,7 @@ import { fetchSuppliers } from '../../api/suppliers';
 import type { SupplierInvoice } from '../../api/types';
 import { fmtQAR, fmtUSD, fmtDate, todayISO, uuid } from '../../lib/format';
 import { printPaymentVoucher } from '../../lib/vouchers';
+import { getCompanyDisplayName } from '../../api/settings';
 
 export function SupplierInvoiceList() {
   const { lang, isAr } = useLang();
@@ -108,7 +109,7 @@ export function SupplierInvoiceList() {
             reference: null,
             invoiceNumber: r.si_number,
             notes: r.notes || null,
-            companyName: 'CARZIX',
+            companyName: getCompanyDisplayName(null, lang),
           });
         }} className="inline-flex items-center gap-1 text-xs text-gray-400 hover:text-gray-700 dark:hover:text-gray-200" title={lang === 'ar' ? 'سند صرف' : 'Print payment voucher'}>
           <Printer size={12} />

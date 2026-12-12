@@ -15,6 +15,7 @@ import { fetchAllVariants } from '../../api/products';
 import type { DeliveryNote } from '../../api/types';
 import { fmtDate, todayISO } from '../../lib/format';
 import { printDeliveryNote } from '../../lib/vouchers';
+import { getCompanyDisplayName } from '../../api/settings';
 
 const DEFAULT_WAREHOUSE = '00000000-0000-0000-0001-000000000001';
 
@@ -122,7 +123,7 @@ export function DeliveryNoteList() {
                   unit: lang === 'ar' ? 'وحدة' : 'pcs',
                 })),
                 notes: r.notes || null,
-                companyName: 'CARZIX',
+                companyName: getCompanyDisplayName(null, lang),
               });
             }}
             className="inline-flex items-center gap-1 text-xs text-gray-500 hover:text-gray-900 dark:hover:text-gray-100"

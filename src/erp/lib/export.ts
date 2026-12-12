@@ -28,11 +28,16 @@ export function buildTableHTML(opts: {
   headers: string[];
   rows: Cell[][];
   totalsRow?: Cell[];
+  companyName?: string;
+  lang?: 'en' | 'ar';
 }): string {
-  const { title, subtitle, headers, rows, totalsRow } = opts;
+  const { title, subtitle, headers, rows, totalsRow, companyName = 'CARZIX', lang = 'en' } = opts;
+  const ar = lang === 'ar';
+  const dash = ar ? '—' : '—';
+  const printed = ar ? `طُبع: ${new Date().toLocaleDateString('ar-QA')}` : `Printed: ${new Date().toLocaleDateString()}`;
   const thCells = headers.map(h => `<th>${h}</th>`).join('');
   const tdRows = rows.map(r =>
-    `<tr>${r.map(c => `<td>${c ?? '—'}</td>`).join('')}</tr>`
+    `<tr>${r.map(c => `<td>${c ?? dash}</td>`).join('')}</tr>`
   ).join('');
   const totalRow = totalsRow
     ? `<tr class="total-row">${totalsRow.map(c => `<td><strong>${c ?? ''}</strong></td>`).join('')}</tr>`
@@ -40,13 +45,13 @@ export function buildTableHTML(opts: {
   return `
     <div class="header">
       <div>
-        <div class="brand">CARZIX</div>
-        <div class="brand-sub">ERP System</div>
+        <div class="brand">${companyName}</div>
+        <div class="brand-sub">${ar ? 'نظام إدارة الموارد' : 'ERP System'}</div>
       </div>
       <div>
         <div class="doc-title">${title}</div>
         ${subtitle ? `<div class="doc-num">${subtitle}</div>` : ''}
-        <div class="doc-num">Printed: ${new Date().toLocaleDateString()}</div>
+        <div class="doc-num">${printed}</div>
       </div>
     </div>
     <table>
@@ -54,8 +59,8 @@ export function buildTableHTML(opts: {
       <tbody>${tdRows}${totalRow}</tbody>
     </table>
     <div class="footer">
-      <span>CARZIX ERP</span>
-      <span>${new Date().toLocaleString()}</span>
+      <span>${companyName} ERP</span>
+      <span>${new Date().toLocaleString(ar ? 'ar-QA' : 'en-GB')}</span>
     </div>
   `;
 }

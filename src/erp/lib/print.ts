@@ -3,22 +3,28 @@
  * Uses window.open + document.write so no server-side rendering is required.
  * The user can Ctrl+P / Cmd+P from the opened tab.
  */
-export function printDocument(html: string, title: string): void {
+export function printDocument(html: string, title: string, lang: 'en' | 'ar' = 'en'): void {
+  const ar = lang === 'ar';
+  const dir = ar ? 'rtl' : 'ltr';
+  const fontStack = ar
+    ? "'Noto Kufi Arabic', 'Segoe UI', Tahoma, Arial, sans-serif"
+    : "'Segoe UI', Arial, sans-serif";
   const win = window.open('', '_blank');
   if (!win) return;
   win.document.write(`<!DOCTYPE html>
-<html lang="en">
+<html lang="${lang}" dir="${dir}">
 <head>
   <meta charset="UTF-8"/>
   <title>${title}</title>
+  ${ar ? '<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Noto+Kufi+Arabic:wght@400;600;700&display=swap" rel="stylesheet">' : ''}
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font-family: 'Segoe UI', Arial, sans-serif; font-size: 12px; color: #111; padding: 24px; max-width: 800px; margin: auto; }
-    .header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 24px; border-bottom: 2px solid #1d4ed8; padding-bottom: 16px; }
-    .brand { font-size: 22px; font-weight: 800; color: #1d4ed8; letter-spacing: 1px; }
+    body { font-family: ${fontStack}; font-size: 12px; color: #111; padding: 24px; max-width: 800px; margin: auto; direction: ${dir}; }
+    .header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 24px; border-bottom: 2px solid #0F4C75; padding-bottom: 16px; }
+    .brand { font-size: 22px; font-weight: 800; color: #0F4C75; letter-spacing: 1px; }
     .brand-sub { font-size: 10px; color: #64748b; margin-top: 2px; }
-    .doc-title { font-size: 16px; font-weight: 700; text-align: right; }
-    .doc-num { font-size: 11px; color: #64748b; text-align: right; margin-top: 2px; }
+    .doc-title { font-size: 16px; font-weight: 700; text-align: ${ar ? 'left' : 'right'}; }
+    .doc-num { font-size: 11px; color: #64748b; text-align: ${ar ? 'left' : 'right'}; margin-top: 2px; }
     .meta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
     .meta-box { border: 1px solid #e2e8f0; border-radius: 6px; padding: 10px 12px; }
     .meta-label { font-size: 10px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; }

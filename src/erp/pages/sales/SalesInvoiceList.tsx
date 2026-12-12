@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Plus, CheckCircle, CreditCard, Printer } from 'lucide-react';
+import { Plus, CheckCircle, CreditCard, Printer, List } from 'lucide-react';
 import { Shell } from '../../components/layout/Shell';
 import { DataTable, type Column } from '../../components/ui/DataTable';
 import { StatusPill } from '../../components/ui/StatusPill';
@@ -15,6 +15,9 @@ import { fetchAllVariants } from '../../api/products';
 import type { SalesInvoice } from '../../api/types';
 import { fmtQAR, fmtDate, todayISO, uuid } from '../../lib/format';
 import { printReceiptVoucher } from '../../lib/vouchers';
+import { buildTableHTML } from '../../lib/export';
+import { printDocument } from '../../lib/print';
+import { fetchCompanySettings, getCompanyDisplayName, type CompanySettings } from '../../api/settings';
 
 interface LineItem { variant_id: string; quantity: number; unit_price: number; discount_pct: number; line_total: number; }
 
@@ -25,6 +28,10 @@ export function SalesInvoiceList() {
   const [variants, setVariants] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+  const [companySettings, setCompanySettings] = useState<CompanySettings | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [payModal, setPayModal] = useState<SalesInvoice | null>(null);
   const [form, setForm] = useState({ customer_id: '', issue_date: todayISO(), due_date: '', tax_qar: '0' });
@@ -35,8 +42,8 @@ export function SalesInvoiceList() {
 
   const load = () => {
     setLoading(true);
-    Promise.all([fetchSalesInvoices(), fetchCustomers(), fetchAllVariants()])
-      .then(([inv, cust, vars]) => { setRows(inv); setCustomers(cust); setVariants(vars); })
+    Promise.all([fetchSalesInvoices(), fetchCustomers(), fetchAllVariants(), fetchCompanySettings().catch(() => null)])
+      .then(([inv, cust, vars, settings]) => { setRows(inv); setCustomers(cust); setVariants(vars); setCompanySettings(settings as CompanySettings | null); })
       .catch(e => setMsg(e.message))
       .finally(() => setLoading(false));
   };
@@ -44,8 +51,46 @@ export function SalesInvoiceList() {
 
   const filtered = rows.filter(r => {
     const q = search.toLowerCase();
-    return !q || r.invoice_number.toLowerCase().includes(q) || (r.customers as any)?.name?.toLowerCase().includes(q);
+    if (q && !r.invoice_number.toLowerCase().includes(q) && !(r.customers as any)?.name?.toLowerCase().includes(q)) return false;
+    if (statusFilter && r.status !== statusFilter) return false;
+    if (dateFrom && r.issue_date < dateFrom) return false;
+    if (dateTo && r.issue_date > dateTo) return false;
+    return true;
   });
+
+  const handlePrintList = async () => {
+    const companyName = getCompanyDisplayName(companySettings, lang);
+    const ar = lang === 'ar';
+    const html = buildTableHTML({
+      title: ar ? 'قائمة الفواتير' : 'Sales Invoices',
+      subtitle: statusFilter ? `${ar ? 'الحالة:' : 'Status:'} ${statusFilter}` : undefined,
+      companyName,
+      lang,
+      headers: [
+        ar ? 'رقم الفاتورة' : 'Invoice #',
+        ar ? 'العميل' : 'Customer',
+        ar ? 'تاريخ الإصدار' : 'Issue Date',
+        ar ? 'تاريخ الاستحقاق' : 'Due Date',
+        ar ? 'الحالة' : 'Status',
+        ar ? 'الإجمالي' : 'Total',
+        ar ? 'المستحق' : 'Due',
+      ],
+      rows: filtered.map(r => {
+        const c = r.customers as any;
+        return [
+          r.invoice_number,
+          ar ? c?.name_ar || c?.name || '—' : c?.name || '—',
+          fmtDate(r.issue_date),
+          fmtDate(r.due_date),
+          r.status,
+          fmtQAR(r.total_amount),
+          fmtQAR(r.amount_due),
+        ];
+      }),
+      totalsRow: ['', '', '', '', ar ? 'الإجمالي' : 'Total', fmtQAR(filtered.reduce((s, r) => s + (r.total_amount ?? 0), 0)), fmtQAR(filtered.reduce((s, r) => s + (r.amount_due ?? 0), 0))],
+    });
+    printDocument(html, ar ? 'فواتير المبيعات' : 'Sales Invoices', lang);
+  };
 
   const calcLine = (item: LineItem): LineItem => {
     const lt = item.quantity * item.unit_price * (1 - item.discount_pct / 100);
@@ -116,7 +161,7 @@ export function SalesInvoiceList() {
             reference: null,
             invoiceNumber: r.invoice_number,
             notes: null,
-            companyName: 'CARZIX',
+            companyName: getCompanyDisplayName(companySettings, lang),
           });
         }} className="inline-flex items-center gap-1 text-xs text-gray-400 hover:text-gray-700 dark:hover:text-gray-200" title={lang === 'ar' ? 'طباعة' : 'Print'}>
           <Printer size={12} />
@@ -129,8 +174,28 @@ export function SalesInvoiceList() {
     <Shell title={t('sales.invoices', lang)}>
       <div className="space-y-4">
         {msg && <div className="text-sm text-red-600 bg-red-50 dark:bg-red-900/20 px-4 py-2 rounded-lg">{msg}</div>}
-        <div className="flex gap-3 items-center justify-between">
-          <SearchBar value={search} onChange={setSearch} />
+        <div className="flex flex-wrap gap-2 items-center justify-between">
+          <div className="flex flex-wrap gap-2 items-center">
+            <SearchBar value={search} onChange={setSearch} />
+            <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}
+              className="rounded-lg border border-erp-border dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-erp-text dark:text-white focus:outline-none focus:ring-2 focus:ring-erp-primary">
+              <option value="">{isAr ? 'كل الحالات' : 'All Statuses'}</option>
+              <option value="draft">{isAr ? 'مسودة' : 'Draft'}</option>
+              <option value="confirmed">{isAr ? 'مؤكدة' : 'Confirmed'}</option>
+              <option value="paid">{isAr ? 'مدفوعة' : 'Paid'}</option>
+              <option value="overdue">{isAr ? 'متأخرة' : 'Overdue'}</option>
+            </select>
+            <input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)}
+              title={isAr ? 'من تاريخ' : 'From date'}
+              className="rounded-lg border border-erp-border dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-erp-text dark:text-white focus:outline-none focus:ring-2 focus:ring-erp-primary" />
+            <input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)}
+              title={isAr ? 'إلى تاريخ' : 'To date'}
+              className="rounded-lg border border-erp-border dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-erp-text dark:text-white focus:outline-none focus:ring-2 focus:ring-erp-primary" />
+            <button onClick={handlePrintList} title={isAr ? 'طباعة القائمة' : 'Print list'}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-erp-border dark:border-gray-600 text-erp-muted hover:text-erp-text dark:hover:text-white text-sm">
+              <List size={15} /> {isAr ? 'طباعة' : 'Print'}
+            </button>
+          </div>
           <button onClick={() => { setForm({ customer_id: '', issue_date: todayISO(), due_date: '', tax_qar: '0' }); setItems([{ variant_id: '', quantity: 1, unit_price: 0, discount_pct: 0, line_total: 0 }]); setDrawerOpen(true); }}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-erp-primary hover:bg-erp-primary-hover text-white text-sm font-medium">
             <Plus size={15} /> {t('sales.addInvoice', lang)}
