@@ -73,7 +73,12 @@ export function ErpLogin() {
             disabled={loading}
             className="w-full bg-erp-primary hover:bg-erp-primary-hover disabled:opacity-60 text-white font-medium py-2.5 px-4 rounded-lg text-sm transition-colors"
           >
-            {loading ? t('common.loading', lang) : t('auth.signIn', lang)}
+            {loading ? (
+              <span className="flex items-center justify-center gap-2">
+                <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                {t('common.loading', lang)}
+              </span>
+            ) : t('auth.signIn', lang)}
           </button>
         </form>
       </div>

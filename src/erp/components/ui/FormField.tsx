@@ -29,7 +29,7 @@ export function FormField(props: Props) {
   const labelEl = (
     <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
       {label}
-      {required && <span className="text-red-500 ml-0.5">*</span>}
+      {required && <span className="text-red-500 ms-0.5">*</span>}
     </label>
   );
 
