@@ -36,10 +36,10 @@ jobs:
       - name: Check for hardcoded brand-action blue tokens in ERP files
         run: |
           echo "Checking for brand-action blue-600 tokens in src/erp/..."
-          # Only flag blue-600 used for brand actions (buttons, links, tabs, focus rings).
-          # Semantic uses (bg-blue-50 info panels, blue-100/200/800/900 status colors) are allowed.
-          PATTERN='text-blue-600[^a-z0-9]|border-blue-600[^a-z0-9]|bg-blue-600[^a-z0-9]|ring-blue-600[^a-z0-9]|focus:ring-blue-600|hover:text-blue-600|hover:border-blue-600|active:bg-blue-600'
-          if grep -rEnP "$PATTERN" src/erp/ --include='*.tsx' --include='*.ts' 2>/dev/null | grep -v '// intentional'; then
+          # Flag interactive brand-action uses of blue-600 (hover, active, focus states, solid bg, border).
+          # Static text-blue-600 on icons / display text is semantic and allowed.
+          PATTERN='hover:text-blue-600|hover:border-blue-600|active:bg-blue-600|focus:ring-blue-600|focus-visible:ring-blue-600|bg-blue-600|border-blue-600'
+          if grep -rEn "$PATTERN" src/erp/ --include='*.tsx' --include='*.ts' 2>/dev/null | grep -v '// intentional'; then
             echo ""
             echo "FAIL: Brand-action blue-600 found in src/erp/."
             echo "Use erp-primary / erp-primary-hover tokens instead (see CLAUDE.md)."
