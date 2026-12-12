@@ -95,7 +95,7 @@ export function SalesTargets() {
         <div className="flex gap-1">
           <button
             onClick={() => { refreshTargetAchievement(r.id).then(load).catch(e => setMsg(e.message)); }}
-            className="p-1 text-gray-400 hover:text-blue-600 rounded"
+            className="p-1 text-gray-400 hover:text-erp-primary rounded"
             title={lang === 'ar' ? 'تحديث المحقق' : 'Refresh achieved'}
           >
             <RefreshCw size={14} />
@@ -193,7 +193,7 @@ export function SalesTargets() {
               onClick={() => setTab(tb)}
               className={`px-4 py-2.5 text-sm font-medium border-b-2 transition-colors ${
                 tab === tb
-                  ? 'border-blue-600 text-blue-600'
+                  ? 'border-erp-primary text-erp-primary'
                   : 'border-transparent text-gray-500 hover:text-gray-700 dark:hover:text-gray-200'
               }`}
             >
