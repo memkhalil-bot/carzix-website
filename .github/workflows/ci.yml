@@ -1,0 +1,76 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - 'claude/epic-cori-p372j6'
+      - 'main'
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  quality-gates:
+    name: Quality Gates
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: TypeScript compilation
+        run: npm run type-check
+
+      - name: Vite build
+        run: npm run build
+
+      - name: Check for hardcoded brand-action blue tokens in ERP files
+        run: |
+          echo "Checking for brand-action blue-600 tokens in src/erp/..."
+          # Only flag blue-600 used for brand actions (buttons, links, tabs, focus rings).
+          # Semantic uses (bg-blue-50 info panels, blue-100/200/800/900 status colors) are allowed.
+          PATTERN='text-blue-600[^a-z0-9]|border-blue-600[^a-z0-9]|bg-blue-600[^a-z0-9]|ring-blue-600[^a-z0-9]|focus:ring-blue-600|hover:text-blue-600|hover:border-blue-600|active:bg-blue-600'
+          if grep -rEnP "$PATTERN" src/erp/ --include='*.tsx' --include='*.ts' 2>/dev/null | grep -v '// intentional'; then
+            echo ""
+            echo "FAIL: Brand-action blue-600 found in src/erp/."
+            echo "Use erp-primary / erp-primary-hover tokens instead (see CLAUDE.md)."
+            exit 1
+          else
+            echo "PASS: No brand-action blue-600 tokens in src/erp/"
+          fi
+
+      - name: Check for physical CSS properties in ERP files
+        run: |
+          echo "Checking for non-logical CSS properties in src/erp/..."
+          FOUND=0
+          # Check for text-left / text-right (should be text-start / text-end)
+          if grep -rn '\btext-left\b' src/erp/ --include='*.tsx' --include='*.ts' | grep -v '// intentional' | grep -q .; then
+            echo "WARNING: text-left found — consider using text-start for RTL compatibility"
+            grep -rn '\btext-left\b' src/erp/ --include='*.tsx' --include='*.ts' | grep -v '// intentional'
+            FOUND=1
+          fi
+          if [ "$FOUND" -eq 1 ]; then
+            echo "Physical CSS properties found. Review for RTL compatibility."
+            echo "This is a warning, not a blocking failure."
+          else
+            echo "PASS: Logical CSS properties used in src/erp/"
+          fi
+
+      - name: Verify no service role key in browser code
+        run: |
+          echo "Checking for service role key exposure..."
+          if grep -rn 'service_role\|SUPABASE_SERVICE_ROLE' src/ --include='*.tsx' --include='*.ts' 2>/dev/null | grep -v 'process.env\|import.meta.env\|#\|//' ; then
+            echo "FAIL: Potential service role key exposure in browser code"
+            exit 1
+          else
+            echo "PASS: No service role key in browser files"
+          fi

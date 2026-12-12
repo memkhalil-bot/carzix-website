@@ -1,0 +1,48 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm run build)",
+      "Bash(npm run type-check)",
+      "Bash(npm run dev)",
+      "Bash(npm run preview)",
+      "Bash(git status)",
+      "Bash(git log *)",
+      "Bash(git diff *)",
+      "Bash(git add src/*)",
+      "Bash(git add .claude/*)",
+      "Bash(git add .github/*)",
+      "Bash(git add CLAUDE.md)",
+      "Bash(git add .agents/*)",
+      "Bash(git commit *)",
+      "Bash(git push origin claude/epic-cori-p372j6)",
+      "Bash(grep * src/*)",
+      "Bash(grep * supabase/*)",
+      "Bash(npx skills list *)",
+      "Bash(npx skills add *)",
+      "Bash(npx skills update *)"
+    ],
+    "deny": [
+      "Bash(git push origin main)",
+      "Bash(git push --force *)",
+      "Bash(git checkout main)",
+      "Bash(git merge *)",
+      "Bash(git reset --hard *)",
+      "Bash(supabase db push --project-ref prod*)",
+      "Bash(supabase db push --project-ref prd*)",
+      "Bash(rm -rf *)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if echo \"$CLAUDE_TOOL_INPUT\" | grep -qE 'git push origin main|git push.*--force|supabase db push.*prod'; then echo 'BLOCKED: This operation is prohibited by CARZIX deployment safety rules. See CLAUDE.md.'; exit 1; fi"
+          }
+        ]
+      }
+    ]
+  }
+}
