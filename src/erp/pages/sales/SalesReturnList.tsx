@@ -6,24 +6,32 @@ import { StatusPill } from '../../components/ui/StatusPill';
 import { SearchBar } from '../../components/ui/SearchBar';
 import { Drawer } from '../../components/ui/Drawer';
 import { FormField } from '../../components/ui/FormField';
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { useLang } from '../../contexts/LangContext';
+import { supabase } from '../../lib/supabase';
 import {
   fetchReturns, fetchReturnItems, createReturn, updateReturnStatus, processReturn,
   type SalesReturn, type SalesReturnItem, type ReturnReason,
 } from '../../api/returns';
 import { fmtQAR, fmtDate } from '../../lib/format';
 
+interface InvoiceOption { id: string; invoice_number: string; customer_name: string; }
+
 export function SalesReturnList() {
   const { lang } = useLang();
   const ar = lang === 'ar';
-  const [rows, setRows]           = useState<SalesReturn[]>([]);
-  const [items, setItems]         = useState<SalesReturnItem[]>([]);
-  const [loading, setLoading]     = useState(true);
-  const [search, setSearch]       = useState('');
-  const [msg, setMsg]             = useState('');
-  const [drawerOpen, setDrawerOpen] = useState(false);
-  const [detailId, setDetailId]   = useState<string | null>(null);
-  const [saving, setSaving]       = useState(false);
+  const [rows, setRows]               = useState<SalesReturn[]>([]);
+  const [items, setItems]             = useState<SalesReturnItem[]>([]);
+  const [loading, setLoading]         = useState(true);
+  const [search, setSearch]           = useState('');
+  const [msg, setMsg]                 = useState('');
+  const [drawerOpen, setDrawerOpen]   = useState(false);
+  const [detailId, setDetailId]       = useState<string | null>(null);
+  const [saving, setSaving]           = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [pendingProcessId, setPendingProcessId] = useState<string | null>(null);
+  const [invoices, setInvoices]       = useState<InvoiceOption[]>([]);
+  const [invoiceSearch, setInvoiceSearch] = useState('');
 
   const [form, setForm] = useState({
     invoice_id: '',
@@ -41,6 +49,18 @@ export function SalesReturnList() {
       .finally(() => setLoading(false));
   };
   useEffect(load, []);
+
+  // Load invoices for the lookup dropdown when drawer opens
+  useEffect(() => {
+    if (!drawerOpen) return;
+    supabase
+      .from('sales_invoices')
+      .select('id, invoice_number, customer_name')
+      .in('status', ['confirmed', 'posted', 'partial', 'paid'])
+      .order('invoice_number', { ascending: false })
+      .limit(200)
+      .then(({ data }) => setInvoices((data as InvoiceOption[]) ?? []));
+  }, [drawerOpen]);
 
   const openDetail = (id: string) => {
     setDetailId(id);
@@ -98,17 +118,24 @@ export function SalesReturnList() {
     }
   };
 
-  const handleProcess = async (id: string) => {
-    if (!confirm(ar ? 'تأكيد معالجة الإرجاع؟' : 'Process this return? This will create inventory adjustments and a credit note.')) return;
+  const handleProcess = (id: string) => {
+    setPendingProcessId(id);
+    setConfirmOpen(true);
+  };
+
+  const confirmProcess = async () => {
+    if (!pendingProcessId) return;
+    setConfirmOpen(false);
     setSaving(true);
     try {
-      await processReturn(id);
+      await processReturn(pendingProcessId);
       load();
       setDetailId(null);
     } catch (e: unknown) {
       setMsg(e instanceof Error ? e.message : String(e));
     } finally {
       setSaving(false);
+      setPendingProcessId(null);
     }
   };
 
@@ -174,7 +201,7 @@ export function SalesReturnList() {
       icon={<RotateCcw size={18} />}
       actions={
         <button onClick={() => setDrawerOpen(true)}
-          className="flex items-center gap-1 px-3 py-1.5 bg-brand text-white rounded text-sm hover:bg-brand/90">
+          className="flex items-center gap-1 px-3 py-1.5 bg-blue-600 text-white rounded text-sm hover:bg-blue-700">
           <Plus size={14} /> {ar ? 'إرجاع جديد' : 'New Return'}
         </button>
       }
@@ -197,11 +224,42 @@ export function SalesReturnList() {
       <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)}
         title={ar ? 'إنشاء مرتجع' : 'Create Return'}>
         <div className="flex flex-col gap-4">
-          <FormField label={ar ? 'معرّف الفاتورة' : 'Invoice ID'}>
-            <input type="text" value={form.invoice_id}
-              onChange={e => setForm(f => ({ ...f, invoice_id: e.target.value }))}
-              placeholder="UUID of sales invoice"
-              className="w-full border rounded px-3 py-2 text-sm" />
+          <FormField label={ar ? 'الفاتورة' : 'Invoice'}>
+            <input
+              type="text"
+              value={invoiceSearch}
+              onChange={e => setInvoiceSearch(e.target.value)}
+              placeholder={ar ? 'ابحث برقم الفاتورة أو اسم العميل…' : 'Search by invoice # or customer…'}
+              className="w-full border rounded px-3 py-2 text-sm mb-1"
+            />
+            <select
+              value={form.invoice_id}
+              onChange={e => {
+                const inv = invoices.find(i => i.id === e.target.value);
+                setForm(f => ({ ...f, invoice_id: e.target.value, customer_name: inv?.customer_name ?? f.customer_name }));
+                setInvoiceSearch('');
+              }}
+              className="w-full border rounded px-3 py-2 text-sm"
+              size={4}
+            >
+              <option value="">{ar ? '— اختر فاتورة —' : '— Select invoice —'}</option>
+              {invoices
+                .filter(inv => {
+                  const q = invoiceSearch.toLowerCase();
+                  return !q || inv.invoice_number.toLowerCase().includes(q) || inv.customer_name.toLowerCase().includes(q);
+                })
+                .map(inv => (
+                  <option key={inv.id} value={inv.id}>
+                    {inv.invoice_number} — {inv.customer_name}
+                  </option>
+                ))}
+            </select>
+            {form.invoice_id && (
+              <p className="text-xs text-green-600 mt-1">
+                {ar ? 'تم الاختيار: ' : 'Selected: '}
+                {invoices.find(i => i.id === form.invoice_id)?.invoice_number}
+              </p>
+            )}
           </FormField>
 
           <FormField label={ar ? 'اسم العميل' : 'Customer Name'}>
@@ -230,7 +288,7 @@ export function SalesReturnList() {
           <div>
             <div className="flex justify-between items-center mb-2">
               <span className="text-sm font-medium">{ar ? 'الأصناف' : 'Items'}</span>
-              <button onClick={addItem} className="text-xs text-brand underline">{ar ? '+ إضافة صنف' : '+ Add item'}</button>
+              <button onClick={addItem} className="text-xs text-blue-600 underline">{ar ? '+ إضافة صنف' : '+ Add item'}</button>
             </div>
             {form.items.map((it, idx) => (
               <div key={idx} className="border rounded p-3 mb-2 text-sm">
@@ -268,7 +326,7 @@ export function SalesReturnList() {
           {msg && <p className="text-sm text-red-600">{msg}</p>}
 
           <button onClick={handleCreate} disabled={saving}
-            className="w-full py-2 bg-brand text-white rounded text-sm font-medium disabled:opacity-50">
+            className="w-full py-2 bg-blue-600 text-white rounded text-sm font-medium hover:bg-blue-700 disabled:opacity-50">
             {saving ? (ar ? 'جارٍ الحفظ…' : 'Saving…') : (ar ? 'إنشاء الإرجاع' : 'Create Return')}
           </button>
         </div>
@@ -321,6 +379,15 @@ export function SalesReturnList() {
           </div>
         </div>
       )}
+      <ConfirmDialog
+        open={confirmOpen}
+        onClose={() => { setConfirmOpen(false); setPendingProcessId(null); }}
+        onConfirm={confirmProcess}
+        title={ar ? 'تأكيد إتمام الإرجاع' : 'Complete Return'}
+        message={ar ? 'هل أنت متأكد من إتمام هذا الإرجاع؟ لا يمكن التراجع عن هذا الإجراء.' : 'Are you sure you want to complete this return? This action cannot be undone.'}
+        confirmClass="bg-green-600 hover:bg-green-700"
+        loading={saving}
+      />
     </Shell>
   );
 }

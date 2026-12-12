@@ -61,7 +61,7 @@ const NAV: NavGroup[] = [
     children: [
       { labelKey: 'nav.expenses',       path: '/erp/finance/expenses',         icon: Receipt },
       { labelKey: 'nav.creditNotes',    path: '/erp/finance/credit-notes',     icon: CreditCard },
-      { labelKey: 'nav.commissions',    path: '/erp/finance/commissions',      icon: Target },
+      { labelKey: 'nav.commissions',    path: '/erp/sales/targets',            icon: Target },
       { labelKey: 'nav.journals',       path: '/erp/finance/journals',         icon: BookOpen },
       { labelKey: 'nav.chartOfAccounts',path: '/erp/finance/chart-of-accounts',icon: PieChart },
     ],

@@ -82,22 +82,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setEmployee(null);
   };
 
-  // Client-side permission check (mirrors DB erp_has_permission)
+  // Client-side permission check (coarse guide for UI visibility only — server RLS is authoritative)
   const hasPermission = (resource: string, action: string): boolean => {
     if (!employee) return false;
     if (employee.roles.includes('owner') || employee.roles.includes('admin')) return true;
-    // Role-based checks are coarse on client; server enforces fine-grained RLS
     const roleMap: Record<string, string[]> = {
       finance:   ['finance','reports','sales','procurement','inventory','products','customers','settings','employees'],
       sales:     ['sales','customers','products','inventory','finance','website','reports'],
       warehouse: ['inventory','procurement','products','reports'],
       viewer:    ['products','inventory','sales','procurement','finance','customers','employees','settings','reports'],
     };
-    return employee.roles.some(role =>
-      roleMap[role]?.includes(resource) && action === 'view'
-        ? true
-        : roleMap[role]?.includes(resource)
-    );
+    return employee.roles.some(role => {
+      const resources = roleMap[role];
+      if (!resources?.includes(resource)) return false;
+      // viewer role is read-only; all other named roles may perform write actions on their resources
+      if (role === 'viewer') return action === 'view';
+      return true;
+    });
   };
 
   return (
