@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
-import { Mail } from 'lucide-react';
+import { Mail, PauseCircle, PlayCircle } from 'lucide-react';
 import { Shell } from '../../components/layout/Shell';
 import { DataTable, type Column } from '../../components/ui/DataTable';
 import { StatusPill } from '../../components/ui/StatusPill';
 import { Drawer } from '../../components/ui/Drawer';
 import { FormField } from '../../components/ui/FormField';
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { supabase } from '../../lib/supabase';
 import { useLang } from '../../contexts/LangContext';
+import { useAuth } from '../../contexts/AuthContext';
 import { t } from '../../i18n';
 
 interface Employee {
@@ -24,11 +26,19 @@ interface Employee {
 export function EmployeeList() {
   const { lang, isAr } = useLang();
   const ar = lang === 'ar';
+  const { employee: currentEmployee } = useAuth();
+
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [loading, setLoading] = useState(true);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState('');
+  const [successMsg, setSuccessMsg] = useState('');
+
+  // Suspend / reactivate confirmation
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [pendingAction, setPendingAction] = useState<{ id: string; newStatus: 'suspended' | 'active'; name: string } | null>(null);
+
   const [inviteForm, setInviteForm] = useState({
     full_name: '',
     full_name_ar: '',
@@ -55,29 +65,69 @@ export function EmployeeList() {
   useEffect(load, []);
 
   const handleInvite = async () => {
+    setMsg('');
     if (!inviteForm.full_name.trim() || !inviteForm.email.trim()) {
       setMsg(ar ? 'الاسم والبريد الإلكتروني مطلوبان' : 'Full name and email are required');
       return;
     }
     setSaving(true);
-    setMsg('');
     try {
-      const { error } = await supabase.from('employees').insert({
-        full_name: inviteForm.full_name.trim(),
-        full_name_ar: inviteForm.full_name_ar.trim() || null,
-        email: inviteForm.email.trim().toLowerCase(),
-        job_title: inviteForm.job_title.trim() || null,
-        status: 'invited',
-        hire_date: new Date().toISOString().slice(0, 10),
+      const { data, error } = await supabase.functions.invoke('invite-employee', {
+        body: {
+          full_name: inviteForm.full_name.trim(),
+          full_name_ar: inviteForm.full_name_ar.trim() || null,
+          email: inviteForm.email.trim().toLowerCase(),
+          job_title: inviteForm.job_title.trim() || null,
+        },
       });
-      if (error) throw error;
+
+      if (error) {
+        // Try to extract the error message from the edge function response body
+        let errMsg = error.message;
+        try {
+          const ctx = (error as any).context;
+          if (ctx) {
+            const body = await ctx.json();
+            if (body?.error) errMsg = body.error;
+          }
+        } catch {}
+        throw new Error(errMsg);
+      }
+      if (data?.error) throw new Error(data.error);
+
       setInviteOpen(false);
       setInviteForm({ full_name: '', full_name_ar: '', email: '', job_title: '' });
+      setSuccessMsg(t('auth.inviteSent', lang));
+      setTimeout(() => setSuccessMsg(''), 6000);
       load();
     } catch (e: unknown) {
       setMsg(e instanceof Error ? e.message : String(e));
     } finally {
       setSaving(false);
+    }
+  };
+
+  const confirmStatusChange = (emp: Employee, newStatus: 'suspended' | 'active') => {
+    setPendingAction({ id: emp.id, newStatus, name: isAr ? (emp.full_name_ar || emp.full_name) : emp.full_name });
+    setConfirmOpen(true);
+  };
+
+  const executeStatusChange = async () => {
+    if (!pendingAction) return;
+    setConfirmOpen(false);
+    setSaving(true);
+    try {
+      const { error } = await supabase
+        .from('employees')
+        .update({ status: pendingAction.newStatus })
+        .eq('id', pendingAction.id);
+      if (error) throw error;
+      load();
+    } catch (e: unknown) {
+      setMsg(e instanceof Error ? e.message : String(e));
+    } finally {
+      setSaving(false);
+      setPendingAction(null);
     }
   };
 
@@ -112,19 +162,73 @@ export function EmployeeList() {
       align: 'center',
       render: e => <StatusPill status={e.status} label={t(`employees.${e.status}`, lang)} />,
     },
+    {
+      key: 'actions',
+      header: '',
+      render: (e) => {
+        const isSelf = e.id === currentEmployee?.id;
+        const isOwner = e.roles?.includes('owner');
+        // Don't allow self-suspension or owner lockout
+        if (isSelf || isOwner) return null;
+
+        return e.status === 'active' ? (
+          <button
+            onClick={() => confirmStatusChange(e, 'suspended')}
+            disabled={saving}
+            className="flex items-center gap-1 text-xs text-orange-600 hover:text-orange-800 disabled:opacity-40"
+            title={t('employees.suspend', lang)}
+          >
+            <PauseCircle size={14} />
+            {t('employees.suspend', lang)}
+          </button>
+        ) : e.status === 'suspended' ? (
+          <button
+            onClick={() => confirmStatusChange(e, 'active')}
+            disabled={saving}
+            className="flex items-center gap-1 text-xs text-green-600 hover:text-green-800 disabled:opacity-40"
+            title={t('employees.reactivate', lang)}
+          >
+            <PlayCircle size={14} />
+            {t('employees.reactivate', lang)}
+          </button>
+        ) : null;
+      },
+    },
   ];
+
+  const confirmMsg = pendingAction
+    ? (pendingAction.newStatus === 'suspended'
+      ? (ar
+        ? `هل أنت متأكد من إيقاف حساب "${pendingAction.name}"؟ لن يتمكن من تسجيل الدخول.`
+        : `Suspend "${pendingAction.name}"? They will no longer be able to log in.`)
+      : (ar
+        ? `هل تريد إعادة تفعيل حساب "${pendingAction.name}"؟`
+        : `Reactivate "${pendingAction.name}"? They will regain access immediately.`))
+    : '';
 
   return (
     <Shell title={t('settings.employees', lang)}>
       <div className="space-y-4">
+        {successMsg && (
+          <div className="p-3 bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400 rounded-lg text-sm">
+            {successMsg}
+          </div>
+        )}
+        {msg && (
+          <div className="p-3 bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400 rounded-lg text-sm">
+            {msg}
+          </div>
+        )}
+
         <div className="flex justify-end">
           <button
-            onClick={() => { setMsg(''); setInviteOpen(true); }}
+            onClick={() => { setMsg(''); setSuccessMsg(''); setInviteOpen(true); }}
             className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors">
             <Mail size={16} />
             {t('employees.invite', lang)}
           </button>
         </div>
+
         <DataTable
           data={employees as any[]}
           columns={columns as any}
@@ -134,19 +238,20 @@ export function EmployeeList() {
         />
       </div>
 
+      {/* Invite drawer */}
       <Drawer
         open={inviteOpen}
         onClose={() => setInviteOpen(false)}
         title={t('employees.invite', lang)}
       >
         <div className="flex flex-col gap-4">
-          <FormField label={ar ? 'الاسم الكامل (إنجليزي)' : 'Full Name'}>
+          <FormField label={ar ? 'الاسم الكامل (إنجليزي)' : 'Full Name (English)'}>
             <input
               type="text"
               value={inviteForm.full_name}
               onChange={e => setInviteForm(f => ({ ...f, full_name: e.target.value }))}
               className="w-full border rounded px-3 py-2 text-sm"
-              placeholder={ar ? 'الاسم الكامل بالإنجليزية' : 'Full name in English'}
+              placeholder={ar ? 'الاسم بالإنجليزية' : 'Full name in English'}
             />
           </FormField>
 
@@ -157,7 +262,7 @@ export function EmployeeList() {
               value={inviteForm.full_name_ar}
               onChange={e => setInviteForm(f => ({ ...f, full_name_ar: e.target.value }))}
               className="w-full border rounded px-3 py-2 text-sm"
-              placeholder="الاسم الكامل بالعربية (اختياري)"
+              placeholder="الاسم بالعربية (اختياري)"
             />
           </FormField>
 
@@ -181,17 +286,38 @@ export function EmployeeList() {
             />
           </FormField>
 
-          {msg && <p className="text-sm text-red-600">{msg}</p>}
+          {msg && <p className="text-sm text-red-600 dark:text-red-400">{msg}</p>}
+
+          <p className="text-xs text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-800 rounded-lg px-3 py-2">
+            {ar
+              ? 'سيتلقى الموظف بريداً إلكترونياً يحتوي على رابط لتعيين كلمة المرور وتفعيل الحساب.'
+              : 'The employee will receive an email with a link to set their password and activate their account.'}
+          </p>
 
           <button
             onClick={handleInvite}
             disabled={saving}
             className="w-full py-2 bg-blue-600 text-white rounded text-sm font-medium hover:bg-blue-700 disabled:opacity-50"
           >
-            {saving ? (ar ? 'جارٍ الحفظ…' : 'Saving…') : t('employees.invite', lang)}
+            {saving ? (ar ? 'جارٍ الإرسال…' : 'Sending…') : t('employees.invite', lang)}
           </button>
         </div>
       </Drawer>
+
+      {/* Suspend / reactivate confirmation */}
+      <ConfirmDialog
+        open={confirmOpen}
+        onClose={() => { setConfirmOpen(false); setPendingAction(null); }}
+        onConfirm={executeStatusChange}
+        title={pendingAction?.newStatus === 'suspended'
+          ? t('employees.suspend', lang)
+          : t('employees.reactivate', lang)}
+        message={confirmMsg}
+        confirmClass={pendingAction?.newStatus === 'suspended'
+          ? 'bg-orange-600 hover:bg-orange-700'
+          : 'bg-green-600 hover:bg-green-700'}
+        loading={saving}
+      />
     </Shell>
   );
 }

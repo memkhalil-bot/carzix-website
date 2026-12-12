@@ -269,6 +269,35 @@ const dict: Dict = {
   'reports.inventoryValue':   { en: 'Inventory Value',   ar: 'قيمة المخزون' },
   'reports.pendingPayments':  { en: 'Pending Payments',  ar: 'مدفوعات معلقة' },
 
+  // Auth — invite/accept
+  'auth.acceptInvite':      { en: 'Accept Invitation',       ar: 'قبول الدعوة' },
+  'auth.setPassword':       { en: 'Set Your Password',       ar: 'تعيين كلمة المرور' },
+  'auth.newPassword':       { en: 'New Password',            ar: 'كلمة المرور الجديدة' },
+  'auth.confirmPassword':   { en: 'Confirm Password',        ar: 'تأكيد كلمة المرور' },
+  'auth.passwordMismatch':  { en: 'Passwords do not match',  ar: 'كلمتا المرور غير متطابقتين' },
+  'auth.passwordTooShort':  { en: 'Password must be at least 8 characters', ar: 'كلمة المرور قصيرة جداً (8 أحرف على الأقل)' },
+  'auth.activating':        { en: 'Activating your account…', ar: 'جارٍ تفعيل الحساب…' },
+  'auth.activated':         { en: 'Account activated — redirecting…', ar: 'تم تفعيل الحساب — جارٍ التحويل…' },
+  'auth.invalidInvite':     { en: 'Invalid or expired invitation link', ar: 'رابط الدعوة غير صالح أو منتهي الصلاحية' },
+  'auth.inviteSent':        { en: 'Invitation sent — the employee will receive an email to set their password.', ar: 'تم إرسال الدعوة — سيتلقى الموظف بريداً إلكترونياً لتعيين كلمة المرور.' },
+
+  // Common — access
+  'common.accessDenied':    { en: 'Access Denied',           ar: 'الوصول مرفوض' },
+  'common.unauthorized':    { en: "You don't have permission to view this page.", ar: 'ليس لديك صلاحية لعرض هذه الصفحة.' },
+
+  // Dashboard — executive metrics
+  'dashboard.revenueMTD':   { en: 'Revenue MTD',             ar: 'إيرادات الشهر' },
+  'dashboard.revenueYTD':   { en: 'Revenue YTD',             ar: 'إيرادات السنة' },
+  'dashboard.grossMargin':  { en: 'Gross Margin',            ar: 'هامش الربح الإجمالي' },
+  'dashboard.receivables':  { en: 'Outstanding Receivables', ar: 'الذمم المدينة' },
+  'dashboard.payables':     { en: 'Outstanding Payables',    ar: 'الذمم الدائنة' },
+  'dashboard.overdueInvoices': { en: 'Overdue Invoices',     ar: 'فواتير متأخرة' },
+
+  // Employees — management
+  'employees.suspend':      { en: 'Suspend',                 ar: 'إيقاف' },
+  'employees.reactivate':   { en: 'Reactivate',              ar: 'إعادة تفعيل' },
+  'employees.hireDate':     { en: 'Hire Date',               ar: 'تاريخ التعيين' },
+
   // Common extras
   'common.method':            { en: 'Method',            ar: 'الطريقة' },
   'common.notes':             { en: 'Notes',             ar: 'ملاحظات' },

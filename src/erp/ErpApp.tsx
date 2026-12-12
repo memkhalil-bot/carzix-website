@@ -1,7 +1,9 @@
 import { Switch, Route, Redirect } from 'wouter';
 import { LangProvider } from './contexts/LangContext';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
+import { PermissionGuard } from './components/PermissionGuard';
 import { ErpLogin } from './pages/Login';
+import { ErpInviteAccept } from './pages/auth/InviteAccept';
 import { ErpDashboard } from './pages/Dashboard';
 import { InventoryList } from './pages/inventory/InventoryList';
 import { CompanySettings } from './pages/settings/CompanySettings';
@@ -40,6 +42,19 @@ import { GeneralLedger } from './pages/reports/GeneralLedger';
 import { BankReconciliation } from './pages/reports/BankReconciliation';
 import { SalesReturnList } from './pages/sales/SalesReturnList';
 
+// Route-level permission guard wrappers — UI supplement; backend RLS is authoritative.
+function G({ component: Comp, resource, action = 'view' }: {
+  component: React.ComponentType;
+  resource: string;
+  action?: string;
+}) {
+  return (
+    <PermissionGuard resource={resource} action={action}>
+      <Comp />
+    </PermissionGuard>
+  );
+}
+
 function GuardedRoutes() {
   const { user, loading } = useAuth();
 
@@ -55,62 +70,62 @@ function GuardedRoutes() {
 
   return (
     <Switch>
-      {/* Dashboard */}
+      {/* Dashboard — accessible to all authenticated employees */}
       <Route path="/erp" component={ErpDashboard} />
-      <Route path="/erp/reports/dashboard" component={ExecutiveDashboard} />
+      <Route path="/erp/reports/dashboard">{() => <G component={ExecutiveDashboard} resource="reports" />}</Route>
 
       {/* Inventory */}
-      <Route path="/erp/inventory" component={InventoryList} />
+      <Route path="/erp/inventory">{() => <G component={InventoryList} resource="inventory" />}</Route>
 
       {/* Products */}
-      <Route path="/erp/products" component={ProductList} />
-      <Route path="/erp/products/prices" component={PriceList} />
-      <Route path="/erp/products/dilution" component={DilutionCalc} />
+      <Route path="/erp/products">{() => <G component={ProductList} resource="products" />}</Route>
+      <Route path="/erp/products/prices">{() => <G component={PriceList} resource="products" />}</Route>
+      <Route path="/erp/products/dilution">{() => <G component={DilutionCalc} resource="products" />}</Route>
 
       {/* Customers & Suppliers */}
-      <Route path="/erp/customers" component={CustomerList} />
-      <Route path="/erp/suppliers" component={SupplierList} />
+      <Route path="/erp/customers">{() => <G component={CustomerList} resource="customers" />}</Route>
+      <Route path="/erp/suppliers">{() => <G component={SupplierList} resource="procurement" />}</Route>
 
       {/* Procurement */}
-      <Route path="/erp/procurement/purchase-orders" component={PurchaseOrderList} />
-      <Route path="/erp/procurement/goods-receipts" component={GoodsReceiptList} />
-      <Route path="/erp/procurement/supplier-invoices" component={SupplierInvoiceList} />
-      <Route path="/erp/procurement/landed-costs" component={LandedCostList} />
+      <Route path="/erp/procurement/purchase-orders">{() => <G component={PurchaseOrderList} resource="procurement" />}</Route>
+      <Route path="/erp/procurement/goods-receipts">{() => <G component={GoodsReceiptList} resource="procurement" />}</Route>
+      <Route path="/erp/procurement/supplier-invoices">{() => <G component={SupplierInvoiceList} resource="procurement" />}</Route>
+      <Route path="/erp/procurement/landed-costs">{() => <G component={LandedCostList} resource="procurement" />}</Route>
 
       {/* Sales */}
-      <Route path="/erp/sales/quotations" component={QuotationList} />
-      <Route path="/erp/sales/orders" component={SalesOrderList} />
-      <Route path="/erp/sales/invoices" component={SalesInvoiceList} />
-      <Route path="/erp/sales/delivery-notes" component={DeliveryNoteList} />
-      <Route path="/erp/sales/payments" component={PaymentSubmissionList} />
-      <Route path="/erp/sales/targets" component={SalesTargets} />
-      <Route path="/erp/sales/returns" component={SalesReturnList} />
+      <Route path="/erp/sales/quotations">{() => <G component={QuotationList} resource="sales" />}</Route>
+      <Route path="/erp/sales/orders">{() => <G component={SalesOrderList} resource="sales" />}</Route>
+      <Route path="/erp/sales/invoices">{() => <G component={SalesInvoiceList} resource="sales" />}</Route>
+      <Route path="/erp/sales/delivery-notes">{() => <G component={DeliveryNoteList} resource="sales" />}</Route>
+      <Route path="/erp/sales/payments">{() => <G component={PaymentSubmissionList} resource="sales" />}</Route>
+      <Route path="/erp/sales/targets">{() => <G component={SalesTargets} resource="sales" />}</Route>
+      <Route path="/erp/sales/returns">{() => <G component={SalesReturnList} resource="sales" />}</Route>
 
       {/* Finance */}
-      <Route path="/erp/finance/expenses" component={ExpenseList} />
-      <Route path="/erp/finance/credit-notes" component={CreditNoteList} />
-      <Route path="/erp/finance/journals" component={JournalList} />
-      <Route path="/erp/finance/chart-of-accounts" component={ChartOfAccounts} />
+      <Route path="/erp/finance/expenses">{() => <G component={ExpenseList} resource="finance" />}</Route>
+      <Route path="/erp/finance/credit-notes">{() => <G component={CreditNoteList} resource="finance" />}</Route>
+      <Route path="/erp/finance/journals">{() => <G component={JournalList} resource="finance" />}</Route>
+      <Route path="/erp/finance/chart-of-accounts">{() => <G component={ChartOfAccounts} resource="finance" />}</Route>
 
       {/* Financial Reports */}
-      <Route path="/erp/reports/trial-balance" component={TrialBalance} />
-      <Route path="/erp/reports/profit-loss" component={ProfitLoss} />
-      <Route path="/erp/reports/balance-sheet" component={BalanceSheet} />
-      <Route path="/erp/reports/cash-flow" component={CashFlow} />
-      <Route path="/erp/reports/ar-aging" component={ARAgingReport} />
-      <Route path="/erp/reports/ap-aging" component={APAgingReport} />
-      <Route path="/erp/reports/general-ledger" component={GeneralLedger} />
-      <Route path="/erp/reports/bank-reconciliation" component={BankReconciliation} />
+      <Route path="/erp/reports/trial-balance">{() => <G component={TrialBalance} resource="reports" />}</Route>
+      <Route path="/erp/reports/profit-loss">{() => <G component={ProfitLoss} resource="reports" />}</Route>
+      <Route path="/erp/reports/balance-sheet">{() => <G component={BalanceSheet} resource="reports" />}</Route>
+      <Route path="/erp/reports/cash-flow">{() => <G component={CashFlow} resource="reports" />}</Route>
+      <Route path="/erp/reports/ar-aging">{() => <G component={ARAgingReport} resource="reports" />}</Route>
+      <Route path="/erp/reports/ap-aging">{() => <G component={APAgingReport} resource="reports" />}</Route>
+      <Route path="/erp/reports/general-ledger">{() => <G component={GeneralLedger} resource="reports" />}</Route>
+      <Route path="/erp/reports/bank-reconciliation">{() => <G component={BankReconciliation} resource="reports" />}</Route>
 
       {/* Website Requests */}
-      <Route path="/erp/requests/products" component={ProductRequests} />
-      <Route path="/erp/requests/messages" component={ContactMessages} />
+      <Route path="/erp/requests/products">{() => <G component={ProductRequests} resource="website" />}</Route>
+      <Route path="/erp/requests/messages">{() => <G component={ContactMessages} resource="website" />}</Route>
 
       {/* Settings */}
-      <Route path="/erp/settings" component={CompanySettings} />
-      <Route path="/erp/employees" component={EmployeeList} />
-      <Route path="/erp/settings/permissions" component={PermissionMatrix} />
-      <Route path="/erp/settings/approval-limits" component={ApprovalLimits} />
+      <Route path="/erp/settings">{() => <G component={CompanySettings} resource="settings" />}</Route>
+      <Route path="/erp/employees">{() => <G component={EmployeeList} resource="employees" />}</Route>
+      <Route path="/erp/settings/permissions">{() => <G component={PermissionMatrix} resource="settings" />}</Route>
+      <Route path="/erp/settings/approval-limits">{() => <G component={ApprovalLimits} resource="settings" />}</Route>
 
       <Route>
         <div className="min-h-screen flex items-center justify-center text-gray-400 text-sm">
@@ -127,6 +142,8 @@ export function ErpApp() {
       <AuthProvider>
         <Switch>
           <Route path="/erp/login" component={ErpLogin} />
+          {/* Invite accept must be outside GuardedRoutes — user may not have an active employee yet */}
+          <Route path="/erp/auth/accept" component={ErpInviteAccept} />
           <Route path="/erp(.*)" component={GuardedRoutes} />
         </Switch>
       </AuthProvider>
