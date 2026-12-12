@@ -105,7 +105,7 @@ function SubItem({ item, onClose }: { item: NavChild; onClose: () => void }) {
   return (
     <Link href={item.path} onClick={onClose}>
       <a className={clsx(
-        'flex items-center gap-2.5 pl-9 pr-3 py-2 rounded-md text-sm transition-colors',
+        'flex items-center gap-2.5 ps-9 pe-3 py-2 rounded-md text-sm transition-colors',
         active
           ? 'text-white bg-erp-primary font-medium'
           : 'text-white/55 hover:text-white hover:bg-white/10'
@@ -157,7 +157,7 @@ function NavSection({ group, onClose }: { group: NavGroup; onClose: () => void }
         )}
       >
         <Icon size={18} />
-        <span className="flex-1 text-left">{t(group.labelKey, lang)}</span>
+        <span className="flex-1 text-start">{t(group.labelKey, lang)}</span>
         <ChevronDown size={14} className={clsx('transition-transform', open && 'rotate-180')} />
       </button>
       {open && (

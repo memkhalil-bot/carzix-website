@@ -72,7 +72,7 @@ export function TopBar({ title, onMenuClick, icon, actions }: Props) {
         >
           <Bell size={18} />
           {/* Dot placeholder — wired up in P2+ */}
-          <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 bg-red-500 rounded-full" />
+          <span className="absolute top-1.5 end-1.5 w-1.5 h-1.5 bg-red-500 rounded-full" />
         </button>
 
         {/* User dropdown */}
