@@ -136,11 +136,11 @@ ON CONFLICT DO NOTHING;
 -- COMPANY SETTINGS (singleton)
 -- ───────────────────────────────────────────────────────
 INSERT INTO company_settings (
-  company_name, company_name_ar, website, base_currency,
+  legal_name_en, legal_name_ar, website, base_currency,
   next_invoice_number, next_quotation_number,
   invoice_prefix, quotation_prefix
 ) VALUES (
   'CARZIX', 'كارزيكس', 'https://carzix.qa', 'QAR',
   2, 2,
   'INV', 'CZX-QTN'
-) ON CONFLICT (singleton_guard) DO NOTHING;
+) ON CONFLICT (id) DO NOTHING;
