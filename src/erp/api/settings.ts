@@ -1,10 +1,11 @@
 import { supabase } from '../lib/supabase';
 
+/** Maps to the production company_settings schema (legal_name_en/ar columns). */
 export interface CompanySettings {
-  company_name: string;
-  company_name_ar: string;
-  cr_number: string;
-  vat_number: string;
+  legal_name_en: string;
+  legal_name_ar: string;
+  commercial_registration: string;
+  vat_number: string | null;   // added via erp migration; null until applied
   phone: string;
   email: string;
   website: string;
@@ -34,6 +35,6 @@ export function getCompanyDisplayName(
 ): string {
   if (!settings) return 'CARZIX';
   return lang === 'ar'
-    ? settings.company_name_ar || settings.company_name || 'CARZIX'
-    : settings.company_name || 'CARZIX';
+    ? settings.legal_name_ar || settings.legal_name_en || 'CARZIX'
+    : settings.legal_name_en || 'CARZIX';
 }

@@ -354,11 +354,11 @@ export function SalesReturnList() {
             <table className="w-full text-sm mb-4">
               <thead className="bg-gray-50">
                 <tr>
-                  <th className="px-2 py-1 text-left">{ar ? 'الوصف' : 'Description'}</th>
+                  <th className="px-2 py-1 text-start">{ar ? 'الوصف' : 'Description'}</th>
                   <th className="px-2 py-1 text-right">{ar ? 'الكمية' : 'Qty'}</th>
                   <th className="px-2 py-1 text-right">{ar ? 'السعر' : 'Price'}</th>
                   <th className="px-2 py-1 text-right">{ar ? 'الإجمالي' : 'Total'}</th>
-                  <th className="px-2 py-1 text-left">{ar ? 'الحالة' : 'Disposition'}</th>
+                  <th className="px-2 py-1 text-start">{ar ? 'الحالة' : 'Disposition'}</th>
                 </tr>
               </thead>
               <tbody>

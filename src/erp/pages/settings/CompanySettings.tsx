@@ -5,11 +5,12 @@ import { useLang } from '../../contexts/LangContext';
 import { t } from '../../i18n';
 import { Check } from 'lucide-react';
 
+/** Column names match the production company_settings schema. */
 interface Settings {
-  company_name: string;
-  company_name_ar: string;
-  cr_number: string;
-  vat_number: string;
+  legal_name_en: string;
+  legal_name_ar: string;
+  commercial_registration: string;
+  vat_number: string | null;
   phone: string;
   email: string;
   website: string;
@@ -73,10 +74,10 @@ export function CompanySettings() {
             <h3 className="text-sm font-semibold text-gray-900 dark:text-white">
               {lang === 'ar' ? 'بيانات الشركة' : 'Company Identity'}
             </h3>
-            {field('company_name',    t('settings.companyName', lang))}
-            {field('company_name_ar', t('settings.companyNameAr', lang))}
-            {field('cr_number',       t('settings.crNumber', lang))}
-            {field('vat_number',      t('settings.vatNumber', lang))}
+            {field('legal_name_en',           t('settings.companyName', lang))}
+            {field('legal_name_ar',           t('settings.companyNameAr', lang))}
+            {field('commercial_registration', t('settings.crNumber', lang))}
+            {field('vat_number',              t('settings.vatNumber', lang))}
           </section>
 
           <section className="bg-white dark:bg-gray-900 rounded-xl border border-erp-border dark:border-gray-700 p-5 space-y-4">

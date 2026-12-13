@@ -66,7 +66,7 @@ export function JournalList() {
                 <tr>
                   <th className="w-8 px-4 py-3" />
                   {columns.slice(1).map(c => (
-                    <th key={c.key as string} className={`px-4 py-3 font-medium text-left ${c.align === 'right' ? 'text-right' : ''}`}>{c.header}</th>
+                    <th key={c.key as string} className={`px-4 py-3 font-medium text-start ${c.align === 'right' ? 'text-end' : ''}`}>{c.header}</th>
                   ))}
                 </tr>
               </thead>
@@ -92,7 +92,7 @@ export function JournalList() {
                           <table className="w-full text-xs">
                             <thead>
                               <tr className="text-gray-500">
-                                <th className="text-left pb-1">{lang === 'ar' ? 'الحساب' : 'Account'}</th>
+                                <th className="text-start pb-1">{lang === 'ar' ? 'الحساب' : 'Account'}</th>
                                 <th className="text-right pb-1">{lang === 'ar' ? 'مدين' : 'Debit'}</th>
                                 <th className="text-right pb-1">{lang === 'ar' ? 'دائن' : 'Credit'}</th>
                               </tr>

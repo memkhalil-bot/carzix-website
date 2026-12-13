@@ -91,10 +91,10 @@ export function ChartOfAccounts() {
             <table className="w-full">
               <thead className="bg-gray-50 dark:bg-gray-800 text-xs text-gray-600 dark:text-gray-400 uppercase tracking-wide">
                 <tr>
-                  <th className="px-4 py-3 text-left font-medium">{lang === 'ar' ? 'اسم الحساب' : 'Account Name'}</th>
-                  <th className="px-4 py-3 text-left font-medium">{lang === 'ar' ? 'النوع' : 'Type'}</th>
-                  <th className="px-4 py-3 text-left font-medium">{lang === 'ar' ? 'نوع الحساب' : 'Class'}</th>
-                  <th className="px-4 py-3 text-left font-medium">{lang === 'ar' ? 'العملة' : 'Currency'}</th>
+                  <th className="px-4 py-3 text-start font-medium">{lang === 'ar' ? 'اسم الحساب' : 'Account Name'}</th>
+                  <th className="px-4 py-3 text-start font-medium">{lang === 'ar' ? 'النوع' : 'Type'}</th>
+                  <th className="px-4 py-3 text-start font-medium">{lang === 'ar' ? 'نوع الحساب' : 'Class'}</th>
+                  <th className="px-4 py-3 text-start font-medium">{lang === 'ar' ? 'العملة' : 'Currency'}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100 dark:divide-gray-800">

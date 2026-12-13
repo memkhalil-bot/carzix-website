@@ -68,8 +68,8 @@ export function PriceList() {
           <table className="w-full text-sm">
             <thead className="bg-gray-50 dark:bg-gray-800/60">
               <tr>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">{t('products.nameEn', lang)}</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">{t('products.sizeMl', lang)}</th>
+                <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wide text-gray-500">{t('products.nameEn', lang)}</th>
+                <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wide text-gray-500">{t('products.sizeMl', lang)}</th>
                 {tiers.map(tier => (
                   <th key={tier.id} className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-gray-500">
                     {tier.name}
