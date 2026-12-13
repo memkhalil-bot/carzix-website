@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   Package, AlertTriangle, FileText, DollarSign, TrendingDown,
   MessageSquare, TrendingUp, AlertCircle, RefreshCw,
+  Briefcase, MapPin, Users, Clock,
 } from 'lucide-react';
 import { Shell } from '../components/layout/Shell';
 import { StatCard } from '../components/ui/StatCard';
@@ -28,6 +29,13 @@ interface Overview {
   outstanding_receivables?: number;
   outstanding_payables?: number;
   overdue_invoices?: number;
+  // Field sales metrics — from migration 031
+  field_active_reps?: number;
+  field_visits_today?: number;
+  field_sales_today?: number;
+  field_new_customers_today?: number;
+  field_pending_closings?: number;
+  field_pending_commission?: number;
 }
 
 export function ErpDashboard() {
@@ -57,6 +65,7 @@ export function ErpDashboard() {
     new Intl.NumberFormat('en', { maximumFractionDigits: dec }).format(n ?? 0);
 
   const showFinance = hasPermission('finance', 'view') || hasPermission('reports', 'view');
+  const showFieldSales = hasPermission('field_sales', 'view');
   const margin = data?.gross_margin_pct ?? 0;
 
   return (
@@ -186,6 +195,53 @@ export function ErpDashboard() {
               </div>
             </section>
           </>
+        )}
+
+        {/* Field Sales Summary — only for field_sales permission holders */}
+        {showFieldSales && (
+          <section>
+            <h2 className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-3">
+              {lang === 'ar' ? 'المبيعات الميدانية — اليوم' : 'Field Sales — Today'}
+            </h2>
+            <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
+              <StatCard
+                icon={Users}
+                color="blue"
+                title={lang === 'ar' ? 'مندوبون نشطون' : 'Active Reps'}
+                value={loading ? '—' : fmt(data?.field_active_reps ?? 0)}
+              />
+              <StatCard
+                icon={MapPin}
+                color="purple"
+                title={lang === 'ar' ? 'الزيارات اليوم' : 'Visits Today'}
+                value={loading ? '—' : fmt(data?.field_visits_today ?? 0)}
+              />
+              <StatCard
+                icon={TrendingUp}
+                color="green"
+                title={lang === 'ar' ? 'مبيعات اليوم' : 'Sales Today'}
+                value={loading ? '—' : fmtQAR(data?.field_sales_today ?? 0)}
+              />
+              <StatCard
+                icon={Users}
+                color="blue"
+                title={lang === 'ar' ? 'عملاء جدد' : 'New Customers'}
+                value={loading ? '—' : fmt(data?.field_new_customers_today ?? 0)}
+              />
+              <StatCard
+                icon={Clock}
+                color={(data?.field_pending_closings ?? 0) > 0 ? 'orange' : 'green'}
+                title={lang === 'ar' ? 'إغلاق معلق' : 'Pending Closings'}
+                value={loading ? '—' : fmt(data?.field_pending_closings ?? 0)}
+              />
+              <StatCard
+                icon={Briefcase}
+                color="blue"
+                title={lang === 'ar' ? 'عمولات معلقة' : 'Pending Commission'}
+                value={loading ? '—' : fmtQAR(data?.field_pending_commission ?? 0)}
+              />
+            </div>
+          </section>
         )}
 
         {/* Chart placeholders — built in P3 */}

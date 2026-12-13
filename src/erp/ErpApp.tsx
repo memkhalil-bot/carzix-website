@@ -47,6 +47,10 @@ import { CustomerVisits } from './pages/field-sales/CustomerVisits';
 import { DailyClosing } from './pages/field-sales/DailyClosing';
 import { TerritoryManager } from './pages/field-sales/TerritoryManager';
 import { CommissionPolicies } from './pages/field-sales/CommissionPolicies';
+import { RepWorkspace } from './pages/field-sales/RepWorkspace';
+import { RepMobileInvoice } from './pages/field-sales/RepMobileInvoice';
+import { RepStockView } from './pages/field-sales/RepStockView';
+import { StockTransferManager } from './pages/field-sales/StockTransferManager';
 
 // Route-level permission guard wrappers — UI supplement; backend RLS is authoritative.
 function G({ component: Comp, resource, action = 'view' }: {
@@ -130,6 +134,10 @@ function GuardedRoutes() {
       <Route path="/erp/field-sales/daily-closing">{() => <G component={DailyClosing} resource="field_sales" />}</Route>
       <Route path="/erp/field-sales/territories">{() => <G component={TerritoryManager} resource="field_sales" />}</Route>
       <Route path="/erp/field-sales/commissions">{() => <G component={CommissionPolicies} resource="field_sales" />}</Route>
+      <Route path="/erp/field-sales/my-workspace">{() => <G component={RepWorkspace} resource="field_sales" />}</Route>
+      <Route path="/erp/field-sales/my-invoice">{() => <G component={RepMobileInvoice} resource="field_sales" />}</Route>
+      <Route path="/erp/field-sales/my-stock">{() => <G component={RepStockView} resource="field_sales" />}</Route>
+      <Route path="/erp/field-sales/stock-transfers">{() => <G component={StockTransferManager} resource="field_sales" />}</Route>
 
       {/* Website Requests */}
       <Route path="/erp/requests/products">{() => <G component={ProductRequests} resource="website" />}</Route>

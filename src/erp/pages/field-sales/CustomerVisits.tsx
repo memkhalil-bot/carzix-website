@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Plus, Eye, MapPin, Camera } from 'lucide-react';
+import { useEffect, useState, useRef, useCallback } from 'react';
+import { Plus, Eye, MapPin, Camera, Loader2, AlertCircle, UserPlus } from 'lucide-react';
 import { Shell } from '../../components/layout/Shell';
 import { DataTable, type Column } from '../../components/ui/DataTable';
 import { StatusPill } from '../../components/ui/StatusPill';
@@ -30,12 +30,12 @@ interface Visit {
 
 type Purpose = 'sales' | 'collection' | 'delivery' | 'prospecting' | 'service' | 'other';
 type Outcome = 'order_placed' | 'payment_collected' | 'follow_up' | 'not_interested' | 'not_available' | 'other';
-
-interface Customer { id: string; name: string; }
+interface Customer { id: string; name: string; name_ar: string | null; phone: string | null }
 
 export function CustomerVisits() {
   const { lang } = useLang();
   const ar = lang === 'ar';
+
   const [rows, setRows]           = useState<Visit[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [loading, setLoading]     = useState(true);
@@ -45,6 +45,11 @@ export function CustomerVisits() {
   const [detailVisit, setDetailVisit] = useState<Visit | null>(null);
   const [creating, setCreating]   = useState(false);
   const [saving, setSaving]       = useState(false);
+  const [gpsLoading, setGpsLoading] = useState(false);
+  const [registerNew, setRegisterNew] = useState(false);
+  const photoInputRef = useRef<HTMLInputElement>(null);
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
 
   const [form, setForm] = useState({
     customer_id: '',
@@ -55,9 +60,17 @@ export function CustomerVisits() {
     lat: '',
     lng: '',
     address_snapshot: '',
+    purchase_requirements: '',
+    competitor_name: '',
+    competitor_notes: '',
   });
 
-  const load = async () => {
+  // New customer registration form
+  const [newCust, setNewCust] = useState({
+    name: '', name_ar: '', phone: '', whatsapp: '', city: '', address: '',
+  });
+
+  const load = useCallback(async () => {
     setLoading(true);
     try {
       const { data, error } = await supabase
@@ -66,7 +79,7 @@ export function CustomerVisits() {
           id, visit_number, employee_id, customer_name,
           visit_date, purpose, outcome,
           notes, lat, lng, address_snapshot, next_visit_date,
-          employees(full_name_en, full_name_ar),
+          employees(full_name, full_name_ar),
           visit_photos(id)
         `)
         .order('visit_time', { ascending: false })
@@ -74,23 +87,186 @@ export function CustomerVisits() {
       if (error) { setMsg(error.message); return; }
       setRows((data ?? []).map((v: any) => ({
         ...v,
-        rep_name: ar ? (v.employees?.full_name_ar || v.employees?.full_name_en) : (v.employees?.full_name_en ?? '—'),
+        rep_name: ar
+          ? (v.employees?.full_name_ar || v.employees?.full_name || '—')
+          : (v.employees?.full_name ?? '—'),
         photo_count: (v.visit_photos ?? []).length,
       })));
     } finally {
       setLoading(false);
     }
-
     supabase
       .from('customers')
-      .select('id, name')
-      .eq('status', 'active')
+      .select('id, name, name_ar, phone')
+      .eq('is_active', true)
       .order('name')
-      .limit(200)
-      .then(({ data }) => setCustomers((data ?? []).map((c: any) => ({ id: c.id, name: c.name }))));
+      .limit(500)
+      .then(({ data }) => setCustomers((data ?? []) as Customer[]));
+  }, [ar]);
+
+  useEffect(() => { load(); }, [load]);
+
+  const captureGPS = async () => {
+    if (!navigator.geolocation) {
+      setMsg(ar ? 'GPS غير متاح في هذا الجهاز' : 'GPS not available on this device');
+      return;
+    }
+    setGpsLoading(true);
+    navigator.geolocation.getCurrentPosition(
+      pos => {
+        setForm(f => ({
+          ...f,
+          lat: pos.coords.latitude.toFixed(6),
+          lng: pos.coords.longitude.toFixed(6),
+        }));
+        setGpsLoading(false);
+      },
+      err => {
+        setMsg(ar ? `تعذّر الحصول على الموقع: ${err.message}` : `Location error: ${err.message}`);
+        setGpsLoading(false);
+      },
+      { timeout: 10_000, enableHighAccuracy: true }
+    );
   };
 
-  useEffect(() => { load(); }, [ar]);
+  const registerNewCustomer = async (): Promise<string | null> => {
+    if (!newCust.name) {
+      setMsg(ar ? 'اسم العميل مطلوب' : 'Customer name is required');
+      return null;
+    }
+    // Generate customer number
+    const { data: numRow } = await supabase.rpc('next_doc_number', { p_prefix: 'CUS' });
+    const { data: c, error } = await supabase
+      .from('customers')
+      .insert({
+        customer_number: numRow ?? `CUS-${Date.now()}`,
+        name: newCust.name,
+        name_ar: newCust.name_ar || null,
+        phone: newCust.phone || null,
+        city: newCust.city || null,
+        address_line1: newCust.address || null,
+        notes: newCust.whatsapp ? `WhatsApp: ${newCust.whatsapp}` : null,
+        is_active: true,
+      })
+      .select('id')
+      .single();
+    if (error) { setMsg(error.message); return null; }
+    return c.id;
+  };
+
+  const handleCreate = async () => {
+    setMsg('');
+    setSaving(true);
+    try {
+      let customerId = form.customer_id;
+
+      // Register new customer inline if needed
+      if (registerNew) {
+        const newId = await registerNewCustomer();
+        if (!newId) return;
+        customerId = newId;
+      }
+
+      if (!customerId) { setMsg(ar ? 'اختر العميل' : 'Select a customer'); return; }
+
+      const cust = registerNew
+        ? { name: newCust.name }
+        : customers.find(c => c.id === customerId);
+
+      const visitNumber = `VIS-${Date.now().toString(36).toUpperCase()}`;
+      const { data: visitRow, error } = await supabase
+        .from('customer_visits')
+        .insert({
+          visit_number: visitNumber,
+          customer_id: customerId,
+          customer_name: cust?.name ?? '',
+          purpose: form.purpose,
+          notes: buildNotes(),
+          outcome: form.outcome || null,
+          next_visit_date: form.next_visit_date || null,
+          lat: form.lat ? parseFloat(form.lat) : null,
+          lng: form.lng ? parseFloat(form.lng) : null,
+          address_snapshot: form.address_snapshot || null,
+        })
+        .select('id')
+        .single();
+      if (error) throw error;
+
+      // Upload photo if captured
+      if (photoFile && visitRow) {
+        setUploadingPhoto(true);
+        try {
+          const ext = photoFile.name.split('.').pop() ?? 'jpg';
+          const path = `visits/${visitRow.id}/${Date.now()}.${ext}`;
+          const { error: upErr } = await supabase.storage
+            .from('erp-visit-photos')
+            .upload(path, photoFile, { upsert: false });
+          if (!upErr) {
+            await supabase.from('visit_photos').insert({
+              visit_id: visitRow.id,
+              storage_path: path,
+              caption: ar ? 'صورة واجهة' : 'Storefront photo',
+            });
+          }
+        } finally {
+          setUploadingPhoto(false);
+        }
+      }
+
+      // Record competitor observation if provided
+      if (form.competitor_name && visitRow) {
+        await supabase.from('competitor_records').insert({
+          visit_id: visitRow.id,
+          employee_id: null, // will be set via RLS default
+          competitor_name: form.competitor_name,
+          notes: form.competitor_notes || null,
+          observed_date: new Date().toISOString().slice(0, 10),
+        });
+      }
+
+      setMsg(ar ? 'تم تسجيل الزيارة بنجاح' : 'Visit recorded successfully');
+      setDrawerOpen(false);
+      setCreating(false);
+      resetForm();
+      load();
+    } catch (e: unknown) {
+      setMsg(e instanceof Error ? e.message : String(e));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const buildNotes = () => {
+    const parts: string[] = [];
+    if (form.notes) parts.push(form.notes);
+    if (form.purchase_requirements) {
+      parts.push(`${ar ? 'متطلبات الشراء' : 'Purchase requirements'}: ${form.purchase_requirements}`);
+    }
+    return parts.join('\n') || null;
+  };
+
+  const resetForm = () => {
+    setForm({ customer_id: '', purpose: 'sales', notes: '', outcome: '', next_visit_date: '', lat: '', lng: '', address_snapshot: '', purchase_requirements: '', competitor_name: '', competitor_notes: '' });
+    setNewCust({ name: '', name_ar: '', phone: '', whatsapp: '', city: '', address: '' });
+    setRegisterNew(false);
+    setPhotoFile(null);
+  };
+
+  const purposeLabel = (p: string) => {
+    const map: Record<string, { en: string; ar: string }> = {
+      sales: { en: 'Sales', ar: 'مبيعات' }, collection: { en: 'Collection', ar: 'تحصيل' },
+      delivery: { en: 'Delivery', ar: 'توصيل' }, prospecting: { en: 'Prospecting', ar: 'استكشاف' },
+      service: { en: 'Service', ar: 'خدمة' }, other: { en: 'Other', ar: 'أخرى' },
+    };
+    return ar ? (map[p]?.ar ?? p) : (map[p]?.en ?? p);
+  };
+
+  const outcomeStatus = (o: string | null): 'active' | 'cancelled' | 'pending' | null => {
+    if (!o) return null;
+    if (o === 'order_placed') return 'active';
+    if (o === 'not_interested' || o === 'not_available') return 'cancelled';
+    return 'pending';
+  };
 
   const filtered = rows.filter(r =>
     r.customer_name.toLowerCase().includes(search.toLowerCase()) ||
@@ -98,65 +274,11 @@ export function CustomerVisits() {
     r.visit_number.toLowerCase().includes(search.toLowerCase())
   );
 
-  const handleCreate = async () => {
-    if (!form.customer_id) return;
-    setSaving(true);
-    try {
-      const cust = customers.find(c => c.id === form.customer_id);
-      const visitNumber = `VIS-${Date.now().toString(36).toUpperCase()}`;
-      const { error } = await supabase.from('customer_visits').insert({
-        visit_number: visitNumber,
-        customer_id: form.customer_id,
-        customer_name: cust?.name ?? '',
-        purpose: form.purpose,
-        notes: form.notes || null,
-        outcome: form.outcome || null,
-        next_visit_date: form.next_visit_date || null,
-        lat: form.lat ? parseFloat(form.lat) : null,
-        lng: form.lng ? parseFloat(form.lng) : null,
-        address_snapshot: form.address_snapshot || null,
-      });
-      if (error) throw error;
-      setMsg(ar ? 'تم تسجيل الزيارة' : 'Visit recorded');
-      setDrawerOpen(false);
-      setCreating(false);
-      setForm({ customer_id: '', purpose: 'sales', notes: '', outcome: '', next_visit_date: '', lat: '', lng: '', address_snapshot: '' });
-      load();
-    } catch (e: any) {
-      setMsg(e.message);
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const purposeLabel = (p: string) => {
-    const map: Record<string, { en: string; ar: string }> = {
-      sales: { en: 'Sales', ar: 'مبيعات' },
-      collection: { en: 'Collection', ar: 'تحصيل' },
-      delivery: { en: 'Delivery', ar: 'توصيل' },
-      prospecting: { en: 'Prospecting', ar: 'استكشاف' },
-      service: { en: 'Service', ar: 'خدمة' },
-      other: { en: 'Other', ar: 'أخرى' },
-    };
-    return ar ? (map[p]?.ar ?? p) : (map[p]?.en ?? p);
-  };
-
-  const outcomeStatus = (o: string | null) => {
-    if (!o) return null;
-    if (o === 'order_placed') return 'active';
-    if (o === 'not_interested' || o === 'not_available') return 'cancelled';
-    return 'pending';
-  };
-
   const columns: Column<Visit>[] = [
     { key: 'visit_number', header: ar ? 'رقم الزيارة' : 'Visit #', render: r => <span className="font-mono text-xs">{r.visit_number}</span> },
-    { key: 'rep_name', header: ar ? 'المندوب' : 'Rep' },
-    { key: 'customer_name', header: ar ? 'العميل' : 'Customer' },
-    {
-      key: 'visit_date',
-      header: ar ? 'التاريخ' : 'Date',
-      render: r => <span className="text-xs text-erp-muted">{fmtDate(r.visit_date)}</span>,
-    },
+    { key: 'rep_name', header: ar ? 'المندوب' : 'Rep', render: r => <span className="text-sm">{r.rep_name}</span> },
+    { key: 'customer_name', header: ar ? 'العميل' : 'Customer', render: r => <span className="text-sm">{r.customer_name}</span> },
+    { key: 'visit_date', header: ar ? 'التاريخ' : 'Date', render: r => <span className="text-xs text-erp-muted">{fmtDate(r.visit_date)}</span> },
     { key: 'purpose', header: ar ? 'الغرض' : 'Purpose', render: r => <span className="text-xs">{purposeLabel(r.purpose)}</span> },
     {
       key: 'outcome',
@@ -169,9 +291,17 @@ export function CustomerVisits() {
     {
       key: 'photo_count',
       header: ar ? 'صور' : 'Photos',
-      align: 'end',
+      className: 'text-end',
       render: r => r.photo_count > 0
-        ? <span className="flex items-center gap-1 justify-end text-xs"><Camera size={12} />{r.photo_count}</span>
+        ? <span className="flex items-center gap-1 justify-end text-xs"><Camera className="w-3 h-3" />{r.photo_count}</span>
+        : <span className="text-erp-muted text-xs">—</span>,
+    },
+    {
+      key: 'lat',
+      header: 'GPS',
+      className: 'text-end',
+      render: r => r.lat != null
+        ? <span className="flex items-center gap-1 justify-end text-xs text-green-600"><MapPin className="w-3 h-3" /></span>
         : <span className="text-erp-muted text-xs">—</span>,
     },
     {
@@ -182,7 +312,7 @@ export function CustomerVisits() {
           onClick={() => { setDetailVisit(r); setCreating(false); setDrawerOpen(true); }}
           className="p-1.5 hover:text-erp-primary text-erp-muted transition-colors"
         >
-          <Eye size={16} />
+          <Eye className="w-4 h-4" />
         </button>
       ),
     },
@@ -190,14 +320,14 @@ export function CustomerVisits() {
 
   return (
     <Shell title={ar ? 'زيارات العملاء' : 'Customer Visits'}>
-      <div className="p-6 space-y-6">
+      <div className="space-y-4">
         <div className="flex items-center justify-between flex-wrap gap-3">
-          <h1 className="text-2xl font-bold text-erp-text">{ar ? 'زيارات العملاء' : 'Customer Visits'}</h1>
+          <h1 className="text-xl font-bold text-erp-text">{ar ? 'زيارات العملاء' : 'Customer Visits'}</h1>
           <button
-            onClick={() => { setDetailVisit(null); setCreating(true); setDrawerOpen(true); }}
+            onClick={() => { resetForm(); setDetailVisit(null); setCreating(true); setDrawerOpen(true); }}
             className="flex items-center gap-2 bg-erp-primary hover:bg-erp-primary-hover text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors"
           >
-            <Plus size={16} />
+            <Plus className="w-4 h-4" />
             {ar ? 'تسجيل زيارة' : 'Log Visit'}
           </button>
         </div>
@@ -211,106 +341,296 @@ export function CustomerVisits() {
             <SearchBar value={search} onChange={setSearch} placeholder={ar ? 'بحث عن زيارة...' : 'Search visits...'} />
           </div>
           {!loading && filtered.length === 0 ? (
-            <EmptyState icon={MapPin} title={ar ? 'لا توجد زيارات' : 'No visits'} description={ar ? 'سجّل أول زيارة للعملاء' : 'Log the first customer visit'} />
+            <EmptyState
+              icon={MapPin}
+              title={ar ? 'لا توجد زيارات' : 'No visits'}
+              description={ar ? 'سجّل أول زيارة للعملاء' : 'Log the first customer visit'}
+              action={
+                <button
+                  onClick={() => { resetForm(); setCreating(true); setDrawerOpen(true); }}
+                  className="bg-erp-primary hover:bg-erp-primary-hover text-white px-3 py-1.5 rounded-lg text-sm"
+                >
+                  {ar ? 'تسجيل زيارة' : 'Log Visit'}
+                </button>
+              }
+            />
           ) : (
             <DataTable keyField="id" columns={columns} data={filtered} loading={loading} emptyMessage={ar ? 'لا توجد زيارات' : 'No visits'} />
           )}
         </div>
       </div>
 
+      {/* Hidden photo input */}
+      <input
+        ref={photoInputRef}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        className="hidden"
+        onChange={e => { if (e.target.files?.[0]) setPhotoFile(e.target.files[0]); }}
+      />
+
       <Drawer
         open={drawerOpen}
-        onClose={() => { setDrawerOpen(false); setCreating(false); setDetailVisit(null); }}
+        onClose={() => { setDrawerOpen(false); setCreating(false); setDetailVisit(null); resetForm(); setMsg(''); }}
         title={creating ? (ar ? 'تسجيل زيارة جديدة' : 'Log New Visit') : (ar ? 'تفاصيل الزيارة' : 'Visit Details')}
-      >
-        {creating ? (
-          <div className="p-6 space-y-4">
-            <FormField label={ar ? 'العميل' : 'Customer'} required>
-              <select
-                className="w-full border border-erp-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-erp-primary"
-                value={form.customer_id}
-                onChange={e => setForm(f => ({ ...f, customer_id: e.target.value }))}
-              >
-                <option value="">{ar ? 'اختر العميل' : 'Select customer'}</option>
-                {customers.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </select>
-            </FormField>
-
-            <FormField label={ar ? 'الغرض' : 'Purpose'} required>
-              <select
-                className="w-full border border-erp-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-erp-primary"
-                value={form.purpose}
-                onChange={e => setForm(f => ({ ...f, purpose: e.target.value as Purpose }))}
-              >
-                {(['sales', 'collection', 'delivery', 'prospecting', 'service', 'other'] as Purpose[]).map(p => (
-                  <option key={p} value={p}>{purposeLabel(p)}</option>
-                ))}
-              </select>
-            </FormField>
-
-            <FormField label={ar ? 'النتيجة' : 'Outcome'}>
-              <select
-                className="w-full border border-erp-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-erp-primary"
-                value={form.outcome}
-                onChange={e => setForm(f => ({ ...f, outcome: e.target.value as Outcome | '' }))}
-              >
-                <option value="">{ar ? 'اختر النتيجة' : 'Select outcome'}</option>
-                <option value="order_placed">{ar ? 'تم الطلب' : 'Order placed'}</option>
-                <option value="payment_collected">{ar ? 'تم التحصيل' : 'Payment collected'}</option>
-                <option value="follow_up">{ar ? 'متابعة لاحقة' : 'Follow up'}</option>
-                <option value="not_interested">{ar ? 'غير مهتم' : 'Not interested'}</option>
-                <option value="not_available">{ar ? 'غير متاح' : 'Not available'}</option>
-                <option value="other">{ar ? 'أخرى' : 'Other'}</option>
-              </select>
-            </FormField>
-
-            <FormField label={ar ? 'الموقع (عنوان)' : 'Location (address)'}>
-              <input
-                className="w-full border border-erp-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-erp-primary"
-                value={form.address_snapshot}
-                onChange={e => setForm(f => ({ ...f, address_snapshot: e.target.value }))}
-                placeholder={ar ? 'العنوان أو الموقع' : 'Address or location'}
-              />
-            </FormField>
-
-            <div className="grid grid-cols-2 gap-3">
-              <FormField label={ar ? 'خط العرض' : 'Latitude'}>
-                <input type="number" step="0.000001"
-                  className="w-full border border-erp-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-erp-primary"
-                  value={form.lat} onChange={e => setForm(f => ({ ...f, lat: e.target.value }))} placeholder="24.000000" />
-              </FormField>
-              <FormField label={ar ? 'خط الطول' : 'Longitude'}>
-                <input type="number" step="0.000001"
-                  className="w-full border border-erp-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-erp-primary"
-                  value={form.lng} onChange={e => setForm(f => ({ ...f, lng: e.target.value }))} placeholder="51.000000" />
-              </FormField>
-            </div>
-
-            <FormField label={ar ? 'الزيارة القادمة' : 'Next Visit Date'}>
-              <input type="date"
-                className="w-full border border-erp-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-erp-primary"
-                value={form.next_visit_date} onChange={e => setForm(f => ({ ...f, next_visit_date: e.target.value }))} />
-            </FormField>
-
-            <FormField label={ar ? 'ملاحظات' : 'Notes'}>
-              <textarea rows={3}
-                className="w-full border border-erp-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-erp-primary resize-none"
-                value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} />
-            </FormField>
-
-            <button onClick={handleCreate} disabled={saving || !form.customer_id}
-              className="w-full bg-erp-primary hover:bg-erp-primary-hover text-white py-2.5 rounded-lg font-medium transition-colors disabled:opacity-50">
+        footer={creating ? (
+          <div className="flex gap-3 justify-end">
+            <button
+              onClick={() => { setDrawerOpen(false); resetForm(); setMsg(''); }}
+              className="px-4 py-2 border border-erp-border rounded-lg text-sm text-erp-text hover:bg-gray-50"
+            >
+              {ar ? 'إلغاء' : 'Cancel'}
+            </button>
+            <button
+              onClick={handleCreate}
+              disabled={saving || uploadingPhoto}
+              className="px-4 py-2 bg-erp-primary hover:bg-erp-primary-hover text-white rounded-lg text-sm font-medium disabled:opacity-50"
+            >
               {saving ? (ar ? 'جارٍ الحفظ...' : 'Saving...') : (ar ? 'تسجيل الزيارة' : 'Log Visit')}
             </button>
           </div>
+        ) : undefined}
+      >
+        {creating ? (
+          <div className="space-y-4">
+            {msg && (
+              <div className="bg-red-50 border border-red-200 text-red-700 rounded-lg px-3 py-2 text-xs flex items-start gap-1.5">
+                <AlertCircle className="w-3.5 h-3.5 mt-0.5 shrink-0" />
+                <span>{msg}</span>
+              </div>
+            )}
+
+            {/* Customer selection / new customer */}
+            <div className="bg-erp-workspace rounded-lg p-3 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-medium text-erp-text">{ar ? 'العميل' : 'Customer'}</span>
+                <button
+                  onClick={() => { setRegisterNew(r => !r); setForm(f => ({ ...f, customer_id: '' })); }}
+                  className="text-xs text-erp-primary hover:underline flex items-center gap-1"
+                >
+                  <UserPlus className="w-3 h-3" />
+                  {registerNew ? (ar ? 'عميل موجود' : 'Existing customer') : (ar ? 'عميل جديد' : 'New customer')}
+                </button>
+              </div>
+
+              {registerNew ? (
+                <div className="space-y-2">
+                  <div className="grid grid-cols-2 gap-2">
+                    <FormField label={ar ? 'الاسم التجاري' : 'Business name'} required>
+                      <input
+                        value={newCust.name}
+                        onChange={e => setNewCust(p => ({ ...p, name: e.target.value }))}
+                        className="w-full border border-erp-border rounded-lg px-2 py-1.5 text-sm"
+                        placeholder={ar ? 'اسم المحل' : 'Store name'}
+                      />
+                    </FormField>
+                    <FormField label={ar ? 'الاسم بالعربية' : 'Arabic name'}>
+                      <input
+                        value={newCust.name_ar}
+                        onChange={e => setNewCust(p => ({ ...p, name_ar: e.target.value }))}
+                        className="w-full border border-erp-border rounded-lg px-2 py-1.5 text-sm"
+                        dir="rtl"
+                      />
+                    </FormField>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <FormField label={ar ? 'هاتف' : 'Phone'}>
+                      <input
+                        value={newCust.phone}
+                        onChange={e => setNewCust(p => ({ ...p, phone: e.target.value }))}
+                        className="w-full border border-erp-border rounded-lg px-2 py-1.5 text-sm"
+                        type="tel"
+                        placeholder="+974 ..."
+                      />
+                    </FormField>
+                    <FormField label={ar ? 'واتساب' : 'WhatsApp'}>
+                      <input
+                        value={newCust.whatsapp}
+                        onChange={e => setNewCust(p => ({ ...p, whatsapp: e.target.value }))}
+                        className="w-full border border-erp-border rounded-lg px-2 py-1.5 text-sm"
+                        type="tel"
+                        placeholder="+974 ..."
+                      />
+                    </FormField>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <FormField label={ar ? 'المنطقة' : 'Region'}>
+                      <input
+                        value={newCust.city}
+                        onChange={e => setNewCust(p => ({ ...p, city: e.target.value }))}
+                        className="w-full border border-erp-border rounded-lg px-2 py-1.5 text-sm"
+                        placeholder={ar ? 'الدوحة، الوكرة...' : 'Doha, Wakra...'}
+                      />
+                    </FormField>
+                    <FormField label={ar ? 'العنوان' : 'Address'}>
+                      <input
+                        value={newCust.address}
+                        onChange={e => setNewCust(p => ({ ...p, address: e.target.value }))}
+                        className="w-full border border-erp-border rounded-lg px-2 py-1.5 text-sm"
+                      />
+                    </FormField>
+                  </div>
+                </div>
+              ) : (
+                <select
+                  className="w-full border border-erp-border rounded-lg px-3 py-2 text-sm"
+                  value={form.customer_id}
+                  onChange={e => setForm(f => ({ ...f, customer_id: e.target.value }))}
+                >
+                  <option value="">{ar ? 'اختر العميل' : 'Select customer'}</option>
+                  {customers.map(c => (
+                    <option key={c.id} value={c.id}>
+                      {ar ? (c.name_ar || c.name) : c.name}
+                      {c.phone ? ` — ${c.phone}` : ''}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+
+            {/* Purpose and outcome */}
+            <div className="grid grid-cols-2 gap-3">
+              <FormField label={ar ? 'الغرض' : 'Purpose'} required>
+                <select
+                  className="w-full border border-erp-border rounded-lg px-3 py-2 text-sm"
+                  value={form.purpose}
+                  onChange={e => setForm(f => ({ ...f, purpose: e.target.value as Purpose }))}
+                >
+                  {(['sales', 'collection', 'delivery', 'prospecting', 'service', 'other'] as Purpose[]).map(p => (
+                    <option key={p} value={p}>{purposeLabel(p)}</option>
+                  ))}
+                </select>
+              </FormField>
+              <FormField label={ar ? 'النتيجة' : 'Outcome'}>
+                <select
+                  className="w-full border border-erp-border rounded-lg px-3 py-2 text-sm"
+                  value={form.outcome}
+                  onChange={e => setForm(f => ({ ...f, outcome: e.target.value as Outcome | '' }))}
+                >
+                  <option value="">{ar ? '—' : '—'}</option>
+                  <option value="order_placed">{ar ? 'تم الطلب' : 'Order placed'}</option>
+                  <option value="payment_collected">{ar ? 'تم التحصيل' : 'Payment collected'}</option>
+                  <option value="follow_up">{ar ? 'متابعة' : 'Follow up'}</option>
+                  <option value="not_interested">{ar ? 'غير مهتم' : 'Not interested'}</option>
+                  <option value="not_available">{ar ? 'غير متاح' : 'Not available'}</option>
+                  <option value="other">{ar ? 'أخرى' : 'Other'}</option>
+                </select>
+              </FormField>
+            </div>
+
+            {/* GPS section */}
+            <div className="bg-erp-workspace rounded-lg p-3 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-medium text-erp-text flex items-center gap-1.5">
+                  <MapPin className="w-4 h-4 text-erp-primary" />
+                  {ar ? 'الموقع الجغرافي' : 'Location'}
+                </span>
+                <button
+                  onClick={captureGPS}
+                  disabled={gpsLoading}
+                  className="flex items-center gap-1 text-xs text-erp-primary hover:underline disabled:opacity-50"
+                >
+                  {gpsLoading ? <Loader2 className="w-3 h-3 animate-spin" /> : <MapPin className="w-3 h-3" />}
+                  {ar ? 'تحديد الموقع' : 'Get GPS'}
+                </button>
+              </div>
+              {form.lat && form.lng && (
+                <p className="text-xs text-green-600 font-medium">
+                  ✓ {form.lat}, {form.lng}
+                </p>
+              )}
+              <input
+                className="w-full border border-erp-border rounded-lg px-3 py-2 text-sm"
+                value={form.address_snapshot}
+                onChange={e => setForm(f => ({ ...f, address_snapshot: e.target.value }))}
+                placeholder={ar ? 'العنوان أو وصف الموقع' : 'Address or location description'}
+              />
+            </div>
+
+            {/* Photo capture */}
+            <div className="bg-erp-workspace rounded-lg p-3 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-medium text-erp-text flex items-center gap-1.5">
+                  <Camera className="w-4 h-4 text-erp-primary" />
+                  {ar ? 'صورة الواجهة' : 'Storefront Photo'}
+                </span>
+                <button
+                  onClick={() => photoInputRef.current?.click()}
+                  className="text-xs text-erp-primary hover:underline flex items-center gap-1"
+                >
+                  <Camera className="w-3 h-3" />
+                  {photoFile ? (ar ? 'تغيير الصورة' : 'Change photo') : (ar ? 'التقاط صورة' : 'Take photo')}
+                </button>
+              </div>
+              {photoFile && (
+                <p className="text-xs text-green-600">✓ {photoFile.name} ({(photoFile.size / 1024).toFixed(0)} KB)</p>
+              )}
+              {uploadingPhoto && (
+                <p className="text-xs text-erp-muted flex items-center gap-1">
+                  <Loader2 className="w-3 h-3 animate-spin" />
+                  {ar ? 'جاري الرفع...' : 'Uploading...'}
+                </p>
+              )}
+            </div>
+
+            {/* Notes and requirements */}
+            <FormField label={ar ? 'ملاحظات الزيارة' : 'Visit notes'}>
+              <textarea rows={2}
+                className="w-full border border-erp-border rounded-lg px-3 py-2 text-sm resize-none"
+                value={form.notes}
+                onChange={e => setForm(f => ({ ...f, notes: e.target.value }))}
+                placeholder={ar ? 'ما تم مناقشته...' : 'What was discussed...'}
+              />
+            </FormField>
+
+            <FormField label={ar ? 'متطلبات الشراء' : 'Purchase requirements'}>
+              <textarea rows={2}
+                className="w-full border border-erp-border rounded-lg px-3 py-2 text-sm resize-none"
+                value={form.purchase_requirements}
+                onChange={e => setForm(f => ({ ...f, purchase_requirements: e.target.value }))}
+                placeholder={ar ? 'احتياجات العميل من المنتجات' : 'Products the customer needs'}
+              />
+            </FormField>
+
+            {/* Competitor intelligence */}
+            <div className="border border-erp-border rounded-lg p-3 space-y-2">
+              <p className="text-xs font-medium text-erp-muted">{ar ? 'ملاحظات المنافسين (اختياري)' : 'Competitor observations (optional)'}</p>
+              <FormField label={ar ? 'اسم المنافس' : 'Competitor name'}>
+                <input
+                  value={form.competitor_name}
+                  onChange={e => setForm(f => ({ ...f, competitor_name: e.target.value }))}
+                  className="w-full border border-erp-border rounded-lg px-3 py-2 text-sm"
+                  placeholder={ar ? 'اسم المنافس الملاحَظ' : 'Competitor observed'}
+                />
+              </FormField>
+              {form.competitor_name && (
+                <FormField label={ar ? 'الملاحظات' : 'Notes'}>
+                  <input
+                    value={form.competitor_notes}
+                    onChange={e => setForm(f => ({ ...f, competitor_notes: e.target.value }))}
+                    className="w-full border border-erp-border rounded-lg px-3 py-2 text-sm"
+                    placeholder={ar ? 'سعر، منتج، ملاحظة' : 'Price, product, observation'}
+                  />
+                </FormField>
+              )}
+            </div>
+
+            <FormField label={ar ? 'الزيارة القادمة' : 'Next visit date'}>
+              <input type="date"
+                className="w-full border border-erp-border rounded-lg px-3 py-2 text-sm"
+                value={form.next_visit_date}
+                onChange={e => setForm(f => ({ ...f, next_visit_date: e.target.value }))}
+              />
+            </FormField>
+          </div>
         ) : detailVisit && (
-          <div className="p-6 space-y-5">
+          <div className="space-y-4">
             <div className="bg-erp-workspace rounded-lg p-4 space-y-1">
               <p className="text-xs text-erp-muted font-mono">{detailVisit.visit_number}</p>
               <p className="font-semibold text-erp-text text-lg">{detailVisit.customer_name}</p>
               <p className="text-sm text-erp-muted">{detailVisit.rep_name}</p>
             </div>
-
             <div className="grid grid-cols-2 gap-4 text-sm">
               <div>
                 <p className="text-xs text-erp-muted mb-1">{ar ? 'التاريخ' : 'Date'}</p>
@@ -333,28 +653,32 @@ export function CustomerVisits() {
                 </div>
               )}
             </div>
-
-            {(detailVisit.lat && detailVisit.lng) && (
-              <div className="flex items-center gap-2 text-sm text-erp-muted">
-                <MapPin size={14} />
+            {detailVisit.lat != null && (
+              <div className="flex items-center gap-2 text-sm text-green-700">
+                <MapPin className="w-4 h-4" />
                 <span>{detailVisit.lat}, {detailVisit.lng}</span>
+                <a
+                  href={`https://www.google.com/maps?q=${detailVisit.lat},${detailVisit.lng}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-xs text-erp-primary hover:underline ms-1"
+                >
+                  {ar ? 'عرض الخريطة' : 'View map'}
+                </a>
               </div>
             )}
-
             {detailVisit.address_snapshot && (
-              <div className="text-sm text-erp-muted">{detailVisit.address_snapshot}</div>
+              <p className="text-sm text-erp-muted">{detailVisit.address_snapshot}</p>
             )}
-
             {detailVisit.notes && (
               <div>
                 <p className="text-xs text-erp-muted mb-1">{ar ? 'ملاحظات' : 'Notes'}</p>
                 <p className="text-sm text-erp-text bg-erp-workspace rounded p-3">{detailVisit.notes}</p>
               </div>
             )}
-
             {detailVisit.photo_count > 0 && (
               <div className="flex items-center gap-2 text-sm text-erp-muted">
-                <Camera size={14} />
+                <Camera className="w-4 h-4" />
                 <span>{detailVisit.photo_count} {ar ? 'صورة' : 'photos'}</span>
               </div>
             )}
