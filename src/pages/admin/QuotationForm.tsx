@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import { createPortal } from "react-dom";
+import { CompanyIdentity, companyName as legalCompanyName, useCompanySettings, useProductThumbnails, ProductThumbnail } from "@/components/admin/CommercialDocument";
 import {
   ArrowLeft, Plus, Trash2, Copy, Printer, FileText,
   CheckCircle, AlertCircle, Loader2,
@@ -27,6 +28,8 @@ interface LineItem {
   unit_price: number;
   discount_percent: number;
   price_list_id?: string;
+  product_id?: string | null;
+  inventory_id?: string | null;
 }
 
 export interface QuotationFormProps {
@@ -74,7 +77,7 @@ function statusBadgeColor(status: string): BadgeColor {
 
 async function generateQuotationNumber(): Promise<string> {
   const year = new Date().getFullYear();
-  const prefix = `DIT-CARZIX-QTN-${year}-`;
+  const prefix = `CARZIX-QTN-${year}-`;
   const { data } = await supabase
     .from("quotations")
     .select("quotation_number")
@@ -109,12 +112,12 @@ function buildEmailSubject(qNumber: string): string {
   return `Quotation from CARZIX Qatar – ${qNumber}`;
 }
 
-function buildEmailBody(customerName: string, companyName: string, lang: "en" | "ar"): string {
+function buildEmailBody(customerName: string, companyName: string, lang: "en" | "ar", legalName: string): string {
   if (lang === "ar") {
     const recipient = companyName || customerName;
-    return `السادة / ${recipient} المحترمين،\n\nتحية طيبة وبعد،\n\nنشكر لكم اهتمامكم بمنتجات CARZIX، ويسعدنا إرفاق عرض السعر الخاص بالمنتجات المطلوبة.\n\nفي حال وجود أي استفسار، يسعدنا التواصل معكم.\n\nوتفضلوا بقبول فائق الاحترام،\nشركة الدوحة العالمية للتجارة\nالوكيل الحصري لعلامة CARZIX في دولة قطر`;
+    return `السادة / ${recipient} المحترمين،\n\nتحية طيبة وبعد،\n\nنشكر لكم اهتمامكم بمنتجات CARZIX، ويسعدنا إرفاق عرض السعر الخاص بالمنتجات المطلوبة.\n\nفي حال وجود أي استفسار، يسعدنا التواصل معكم.\n\nوتفضلوا بقبول فائق الاحترام،\n${legalName || "CARZIX Qatar"}`;
   }
-  return `Dear ${customerName},\n\nThank you for your interest in CARZIX products.\n\nPlease find attached our quotation for the requested items.\n\nShould you require any clarification, please feel free to contact us.\n\nBest regards,\nDoha International Trading Co.\nExclusive Distributor of CARZIX in Qatar`;
+  return `Dear ${customerName},\n\nThank you for your interest in CARZIX products.\n\nPlease find attached our quotation for the requested items.\n\nShould you require any clarification, please feel free to contact us.\n\nBest regards,\n${legalName || "CARZIX Qatar"}`;
 }
 
 // ─── Print labels ─────────────────────────────────────────────────────────────
@@ -212,6 +215,8 @@ function QuotationDocument({
   quotLang, createdAt,
 }: DocProps) {
   const pl = PL[quotLang];
+  const {profile} = useCompanySettings();
+  const thumbnail = useProductThumbnails(items);
   const isRTL = quotLang === "ar";
   const locale = quotLang === "ar" ? "ar-QA" : "en-GB";
   const dateStr = formatDate(createdAt, locale);
@@ -238,8 +243,7 @@ function QuotationDocument({
             CARZIX
           </div>
           <div style={{ fontSize: 12, fontWeight: 600, color: "#555", lineHeight: 1.6 }}>
-            {pl.company}<br />
-            {pl.tagline}
+            <CompanyIdentity profile={profile} lang={quotLang} />
           </div>
         </div>
         <div style={{ textAlign: isRTL ? "left" : "right" }}>
@@ -285,7 +289,7 @@ function QuotationDocument({
           {items.map((item, i) => (
             <tr key={item._key} style={{ background: i % 2 === 0 ? "#f8f9fb" : "#ffffff", borderBottom: "1px solid #e8e8e8" }}>
               <td style={{ padding: "10px 12px", color: "#666", textAlign: isRTL ? "right" : "left" }}>{i + 1}</td>
-              <td style={{ padding: "10px 12px", fontWeight: 500, textAlign: isRTL ? "right" : "left" }}>{item.product_name}</td>
+              <td style={{ padding: "10px 12px", fontWeight: 500, textAlign: isRTL ? "right" : "left" }}><ProductThumbnail src={thumbnail(item)} />{isRTL ? (item.product_name_ar || item.product_name) : item.product_name}{item.unit && <div style={{fontSize:11,color:"#555"}}>{item.unit}</div>}</td>
               <td style={{ padding: "10px 12px", textAlign: "center" }}>{item.quantity}</td>
               <td style={{ padding: "10px 12px", textAlign: "center", fontVariantNumeric: "tabular-nums" }}>
                 {fmtMoney(item.unit_price)}
@@ -364,7 +368,7 @@ function QuotationDocument({
 
       {/* Footer */}
       <div style={{ marginTop: 48, paddingTop: 16, borderTop: "1px solid #e0e0e0", textAlign: "center", fontSize: 11, color: "#999" }}>
-        <strong style={{ color: "#0F4C75" }}>CARZIX Qatar</strong>  ·  {pl.company}  ·  {pl.footer}
+        <strong style={{ color: "#0F4C75" }}>CARZIX Qatar</strong>  ·  {legalCompanyName(profile, quotLang)}
       </div>
     </div>
   );
@@ -472,6 +476,7 @@ export function QuotationForm({
 }: QuotationFormProps) {
   const isRTL = lang === "ar";
   const inp = inputStyle();
+  const {profile: sellerProfile} = useCompanySettings();
 
   // Quotation meta
   const [quotationNumber, setQuotationNumber] = useState<string>("");
@@ -554,6 +559,8 @@ export function QuotationForm({
         setItems(qItems.map((qi) => ({
           _key:           uid(),
           id:             qi.id,
+          product_id:     qi.product_id,
+          inventory_id:   qi.inventory_id,
           product_name:   qi.product_name,
           product_name_ar: qi.product_name_ar ?? undefined,
           description:    qi.description ?? undefined,
@@ -599,7 +606,7 @@ export function QuotationForm({
   const emailSubject = quotationNumber
     ? buildEmailSubject(quotationNumber)
     : "";
-  const emailBody = buildEmailBody(customerName, companyName, quotLang);
+  const emailBody = buildEmailBody(customerName, companyName, quotLang, legalCompanyName(sellerProfile, quotLang));
 
   // Item handlers
   const addItem = useCallback(() => {
@@ -617,7 +624,7 @@ export function QuotationForm({
   function applyPriceListItem(key: string, plId: string) {
     const pl = priceListItems.find((p) => p.id === plId);
     if (!pl) {
-      setItems((prev) => prev.map((i) => i._key === key ? { ...i, price_list_id: undefined } : i));
+      setItems((prev) => prev.map((i) => i._key === key ? { ...i, price_list_id: undefined, product_id: null, inventory_id: null } : i));
       return;
     }
     const name = quotLang === "ar" && pl.product_name_ar ? pl.product_name_ar : pl.product_name;
@@ -626,6 +633,8 @@ export function QuotationForm({
       i._key === key ? {
         ...i,
         price_list_id:  plId,
+        product_id:     pl.product_id,
+        inventory_id:   null,
         product_name:   name,
         product_name_ar: pl.product_name_ar ?? undefined,
         unit:            pl.size_or_unit ?? undefined,
@@ -708,6 +717,8 @@ export function QuotationForm({
         const { error: itemsError } = await supabase.from("quotation_items").insert(
           validItems.map((item) => ({
             quotation_id:   dbId!,
+            product_id: item.product_id ?? null,
+            inventory_id: item.inventory_id ?? null,
             product_name:   item.product_name,
             product_name_ar: item.product_name_ar || null,
             description:    item.description || null,
