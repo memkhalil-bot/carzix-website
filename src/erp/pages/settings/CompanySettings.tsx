@@ -15,6 +15,8 @@ interface Settings {
   email: string;
   website: string;
   usd_to_qar_rate: number;
+  default_vat_rate: number;
+  default_payment_terms: number;
   next_invoice_number: number;
   next_quotation_number: number;
   invoice_prefix: string;
@@ -93,7 +95,13 @@ export function CompanySettings() {
             <h3 className="text-sm font-semibold text-gray-900 dark:text-white">
               {lang === 'ar' ? 'الإعدادات المالية' : 'Financial'}
             </h3>
-            {field('usd_to_qar_rate', t('settings.usdRate', lang), 'number')}
+            <div className="grid grid-cols-2 gap-4">
+              {field('usd_to_qar_rate', t('settings.usdRate', lang), 'number')}
+              {field('default_payment_terms', lang === 'ar' ? 'شروط الدفع الافتراضية (أيام)' : 'Default Payment Terms (days)', 'number')}
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              {field('default_vat_rate', lang === 'ar' ? 'نسبة ضريبة القيمة المضافة الافتراضية (0.05 = 5%)' : 'Default VAT Rate (0.05 = 5%)', 'number')}
+            </div>
             {field('invoice_prefix', lang === 'ar' ? 'بادئة الفاتورة' : 'Invoice Prefix')}
             {field('quotation_prefix', lang === 'ar' ? 'بادئة عرض السعر' : 'Quotation Prefix')}
             <div className="grid grid-cols-2 gap-4">

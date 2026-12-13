@@ -41,6 +41,12 @@ import { APAgingReport } from './pages/reports/APAgingReport';
 import { GeneralLedger } from './pages/reports/GeneralLedger';
 import { BankReconciliation } from './pages/reports/BankReconciliation';
 import { SalesReturnList } from './pages/sales/SalesReturnList';
+import { FieldSalesDashboard } from './pages/field-sales/FieldSalesDashboard';
+import { SalesRepList } from './pages/field-sales/SalesRepList';
+import { CustomerVisits } from './pages/field-sales/CustomerVisits';
+import { DailyClosing } from './pages/field-sales/DailyClosing';
+import { TerritoryManager } from './pages/field-sales/TerritoryManager';
+import { CommissionPolicies } from './pages/field-sales/CommissionPolicies';
 
 // Route-level permission guard wrappers — UI supplement; backend RLS is authoritative.
 function G({ component: Comp, resource, action = 'view' }: {
@@ -116,6 +122,14 @@ function GuardedRoutes() {
       <Route path="/erp/reports/ap-aging">{() => <G component={APAgingReport} resource="reports" />}</Route>
       <Route path="/erp/reports/general-ledger">{() => <G component={GeneralLedger} resource="reports" />}</Route>
       <Route path="/erp/reports/bank-reconciliation">{() => <G component={BankReconciliation} resource="reports" />}</Route>
+
+      {/* Field Sales */}
+      <Route path="/erp/field-sales">{() => <G component={FieldSalesDashboard} resource="field_sales" />}</Route>
+      <Route path="/erp/field-sales/reps">{() => <G component={SalesRepList} resource="field_sales" />}</Route>
+      <Route path="/erp/field-sales/visits">{() => <G component={CustomerVisits} resource="field_sales" />}</Route>
+      <Route path="/erp/field-sales/daily-closing">{() => <G component={DailyClosing} resource="field_sales" />}</Route>
+      <Route path="/erp/field-sales/territories">{() => <G component={TerritoryManager} resource="field_sales" />}</Route>
+      <Route path="/erp/field-sales/commissions">{() => <G component={CommissionPolicies} resource="field_sales" />}</Route>
 
       {/* Website Requests */}
       <Route path="/erp/requests/products">{() => <G component={ProductRequests} resource="website" />}</Route>

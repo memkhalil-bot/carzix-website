@@ -6,6 +6,7 @@ import {
   Tag, ArrowDownToLine, Boxes, Layers, Target, Globe,
   BookOpen, Building2, UserCog, PieChart, RotateCcw,
   TrendingUp, Scale, Waves, Clock, Landmark,
+  MapPin, Briefcase, Percent, CalendarCheck,
 } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useRoute, useLocation } from 'wouter';
@@ -45,6 +46,17 @@ const NAV: NavGroup[] = [
       { labelKey: 'nav.payments',      path: '/erp/sales/payments',       icon: CreditCard },
       { labelKey: 'nav.targets',       path: '/erp/sales/targets',        icon: Target },
       { labelKey: 'nav.returns',        path: '/erp/sales/returns',        icon: RotateCcw },
+    ],
+  },
+  {
+    key: 'field_sales', labelKey: 'nav.fieldSales', icon: Briefcase,
+    children: [
+      { labelKey: 'nav.fieldSalesDashboard', path: '/erp/field-sales',              icon: LayoutDashboard },
+      { labelKey: 'nav.salesReps',           path: '/erp/field-sales/reps',          icon: Users },
+      { labelKey: 'nav.customerVisits',      path: '/erp/field-sales/visits',        icon: MapPin },
+      { labelKey: 'nav.dailyClosing',        path: '/erp/field-sales/daily-closing', icon: CalendarCheck },
+      { labelKey: 'nav.territories',         path: '/erp/field-sales/territories',   icon: MapPin },
+      { labelKey: 'nav.commissionPolicies',   path: '/erp/field-sales/commissions',   icon: Percent },
     ],
   },
   {
