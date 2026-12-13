@@ -40,7 +40,7 @@ export function CompanySettings() {
     e.preventDefault();
     setSaving(true);
     setError('');
-    const { error: err } = await supabase.from('company_settings').update(form).eq('singleton_guard', true);
+    const { error: err } = await supabase.from('company_settings').update(form).eq('id', true);
     setSaving(false);
     if (err) setError(err.message);
     else { setSaved(true); setTimeout(() => setSaved(false), 3000); }
