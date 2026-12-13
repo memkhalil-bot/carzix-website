@@ -32,7 +32,10 @@ CREATE TABLE IF NOT EXISTS public.company_settings (
 );
 
 -- If the table was already created by the admin-panel migration, add ERP columns.
+-- website, logo_url cover columns the admin-panel schema omitted.
+-- updated_at and created_at are already in production so IF NOT EXISTS is safe.
 ALTER TABLE public.company_settings
+  ADD COLUMN IF NOT EXISTS website             text DEFAULT 'https://carzix.qa',
   ADD COLUMN IF NOT EXISTS logo_url            text,
   ADD COLUMN IF NOT EXISTS base_currency       text NOT NULL DEFAULT 'QAR',
   ADD COLUMN IF NOT EXISTS usd_to_qar_rate     numeric(10,4) NOT NULL DEFAULT 3.6400,
