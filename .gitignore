@@ -114,3 +114,9 @@ test-results/
 
 # Manus version file (auto-generated, not part of source)
 client/public/__manus__/version.json
+
+# Supabase CLI temp files
+supabase/.temp/
+
+# Local SQL scratch files
+business_tests.sql
