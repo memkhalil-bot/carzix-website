@@ -1,11 +1,17 @@
 import { createClient } from '@supabase/supabase-js';
 
-// These point to the NEW carzix-erp project (populated once project is created)
-const SUPABASE_URL = import.meta.env.VITE_ERP_SUPABASE_URL as string;
-const SUPABASE_ANON = import.meta.env.VITE_ERP_SUPABASE_ANON_KEY as string;
+// Use ERP-specific vars if set; fall back to the shared project vars.
+// This allows the ERP to run against the same Supabase project as the website
+// until a dedicated ERP project is provisioned.
+const SUPABASE_URL =
+  (import.meta.env.VITE_ERP_SUPABASE_URL as string) ||
+  (import.meta.env.VITE_SUPABASE_URL as string);
+const SUPABASE_ANON =
+  (import.meta.env.VITE_ERP_SUPABASE_ANON_KEY as string) ||
+  (import.meta.env.VITE_SUPABASE_ANON_KEY as string);
 
-if (!SUPABASE_URL || !SUPABASE_ANON) {
-  console.warn('[ERP] VITE_ERP_SUPABASE_URL / VITE_ERP_SUPABASE_ANON_KEY not set — running in demo mode');
+if (!SUPABASE_URL || SUPABASE_URL.includes('placeholder')) {
+  console.warn('[ERP] No valid Supabase URL found — auth will not work');
 }
 
 export const supabase = createClient(

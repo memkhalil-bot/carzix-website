@@ -4,6 +4,7 @@ import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { PermissionGuard } from './components/PermissionGuard';
 import { ErpLogin } from './pages/Login';
 import { ErpInviteAccept } from './pages/auth/InviteAccept';
+import { ErpResetPassword } from './pages/auth/ResetPassword';
 import { ErpDashboard } from './pages/Dashboard';
 import { InventoryList } from './pages/inventory/InventoryList';
 import { CompanySettings } from './pages/settings/CompanySettings';
@@ -173,8 +174,9 @@ export function ErpApp() {
       <AuthProvider>
         <Switch>
           <Route path="/erp/login" component={ErpLogin} />
-          {/* Invite accept must be outside GuardedRoutes — user may not have an active employee yet */}
+          {/* Auth routes must be outside GuardedRoutes — user may not have an active session */}
           <Route path="/erp/auth/accept" component={ErpInviteAccept} />
+          <Route path="/erp/auth/reset-password" component={ErpResetPassword} />
           <Route path="/erp(.*)" component={GuardedRoutes} />
         </Switch>
       </AuthProvider>
