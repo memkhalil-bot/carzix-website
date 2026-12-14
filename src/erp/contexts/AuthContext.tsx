@@ -87,10 +87,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!employee) return false;
     if (employee.roles.includes('owner') || employee.roles.includes('admin')) return true;
     const roleMap: Record<string, string[]> = {
-      finance:   ['finance','reports','sales','procurement','inventory','products','customers','settings','employees'],
-      sales:     ['sales','customers','products','inventory','finance','website','reports'],
-      warehouse: ['inventory','procurement','products','reports'],
-      viewer:    ['products','inventory','sales','procurement','finance','customers','employees','settings','reports'],
+      finance:    ['finance','reports','sales','procurement','inventory','products','customers','settings','employees'],
+      sales:      ['sales','customers','products','inventory','finance','website','reports'],
+      warehouse:  ['inventory','procurement','products','reports'],
+      viewer:     ['products','inventory','sales','procurement','finance','customers','employees','settings','reports'],
+      sales_rep:  ['field_sales'],
+      manager:    ['field_sales','sales','customers','inventory','products','finance','procurement','reports','employees','settings'],
     };
     return employee.roles.some(role => {
       const resources = roleMap[role];

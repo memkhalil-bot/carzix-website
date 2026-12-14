@@ -37,6 +37,7 @@ export function RepMobileInvoice() {
   const [custody, setCustody] = useState<CustodyItem[]>([]);
   const [employeeId, setEmployeeId] = useState<string | null>(null);
   const [sessionId, setSessionId] = useState<string | null>(null);
+  const [companyName, setCompanyName] = useState('CARZIX');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState('');
@@ -88,6 +89,19 @@ export function RepMobileInvoice() {
         unit_price: r.product_variants?.sales_price_qar ?? 0,
       })));
       if (sessRes.data) setSessionId(sessRes.data.id);
+
+      // Company name — fetch from settings with graceful fallback
+      supabase
+        .from('company_settings')
+        .select('company_name_en, company_name_ar')
+        .limit(1)
+        .maybeSingle()
+        .then(({ data: cs }) => {
+          if (cs) {
+            const name = ar ? ((cs as any).company_name_ar || (cs as any).company_name_en) : (cs as any).company_name_en;
+            if (name) setCompanyName(name as string);
+          }
+        }, () => { /* silently keep 'CARZIX' */ });
     } finally {
       setLoading(false);
     }
@@ -215,19 +229,55 @@ export function RepMobileInvoice() {
     }
   };
 
+  const paymentMethodLabel = (method: string): { en: string; ar: string } => {
+    const map: Record<string, { en: string; ar: string }> = {
+      cash:          { en: 'Cash', ar: 'نقدي' },
+      card:          { en: 'Card', ar: 'بطاقة بنكية' },
+      pos:           { en: 'Card (POS)', ar: 'POS بطاقة' },
+      bank_transfer: { en: 'Bank Transfer', ar: 'تحويل بنكي' },
+      credit:        { en: 'Credit (Receivable)', ar: 'آجل (مديونية)' },
+    };
+    return map[method] ?? { en: method, ar: method };
+  };
+
   const handleShare = async () => {
     if (!result) return;
-    const customerName = ar
-      ? (selectedCustomer?.name_ar || selectedCustomer?.name || '')
-      : (selectedCustomer?.name || '');
-    const text = ar
-      ? `فاتورة رقم: ${result.invoice_number}\nالعميل: ${customerName}\nالإجمالي: ${fmtQAR(result.total)}\nالتاريخ: ${form.issue_date}`
-      : `Invoice: ${result.invoice_number}\nCustomer: ${customerName}\nTotal: ${fmtQAR(result.total)}\nDate: ${form.issue_date}`;
+    const customerName = selectedCustomer?.name || '';
+    const customerNameAr = selectedCustomer?.name_ar || selectedCustomer?.name || '';
+    const pmLabel = paymentMethodLabel(form.payment_method);
+
+    // Build a bilingual invoice message — no Vercel/ERP URLs exposed
+    const itemLines = items.map(i => {
+      const c = custody.find(c => c.variant_id === i.variant_id);
+      const name = c?.product_name ?? i.variant_id;
+      const disc = i.discount_pct > 0 ? ` (-${i.discount_pct}%)` : '';
+      return `• ${name}: ${i.quantity} × ${fmtQAR(i.unit_price)}${disc} = ${fmtQAR(i.line_total)}`;
+    }).join('\n');
+
+    const text = [
+      `*${companyName}*`,
+      ar ? 'فاتورة رسمية | Official Invoice' : 'Official Invoice | فاتورة رسمية',
+      '',
+      `${ar ? 'الفاتورة' : 'Invoice'}: ${result.invoice_number}`,
+      `${ar ? 'التاريخ' : 'Date'}: ${form.issue_date}`,
+      `${ar ? 'العميل' : 'Customer'}: ${ar ? customerNameAr : customerName}`,
+      '',
+      ar ? 'المنتجات / Products:' : 'Products / المنتجات:',
+      itemLines,
+      '',
+      `${ar ? 'المجموع قبل الضريبة' : 'Subtotal'}: ${fmtQAR(subtotal)}`,
+      `${ar ? `ضريبة (${(vatRate * 100).toFixed(0)}%)` : `VAT (${(vatRate * 100).toFixed(0)}%)`}: ${fmtQAR(vatAmount)}`,
+      `*${ar ? 'الإجمالي' : 'Total'}: ${fmtQAR(result.total)}*`,
+      '',
+      `${ar ? 'طريقة الدفع' : 'Payment'}: ${ar ? pmLabel.ar : pmLabel.en} ✅`,
+    ].join('\n');
 
     if (navigator.share) {
-      try { await navigator.share({ text, title: ar ? 'فاتورة CARZIX' : 'CARZIX Invoice' }); return; } catch {}
+      try {
+        await navigator.share({ text, title: `${companyName} — ${result.invoice_number}` });
+        return;
+      } catch { /* fall through to WhatsApp */ }
     }
-    // WhatsApp fallback
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
   };
 
@@ -236,20 +286,84 @@ export function RepMobileInvoice() {
     const customerName = ar
       ? (selectedCustomer?.name_ar || selectedCustomer?.name || '')
       : (selectedCustomer?.name || '');
+    const pmLabel = paymentMethodLabel(form.payment_method);
     const rows = items.map(i => {
       const c = custody.find(c => c.variant_id === i.variant_id);
       const name = c?.product_name ?? '';
-      return `<tr><td>${name}</td><td style="text-align:right">${i.quantity}</td><td style="text-align:right">${fmtQAR(i.unit_price)}</td><td style="text-align:right">${i.discount_pct}%</td><td style="text-align:right">${fmtQAR(i.line_total)}</td></tr>`;
+      return `<tr>
+        <td>${name}</td>
+        <td style="text-align:center">${i.quantity}</td>
+        <td style="text-align:right">${fmtQAR(i.unit_price)}</td>
+        <td style="text-align:center">${i.discount_pct > 0 ? i.discount_pct + '%' : '—'}</td>
+        <td style="text-align:right"><strong>${fmtQAR(i.line_total)}</strong></td>
+      </tr>`;
     }).join('');
+
     const html = `
-      <style>body{font-family:sans-serif;font-size:12px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #ddd;padding:4px 8px}th{background:#f5f5f5}h2{margin:0 0 4px}</style>
-      <h2>${ar ? 'فاتورة' : 'Invoice'}: ${result.invoice_number}</h2>
-      <p>${ar ? 'العميل' : 'Customer'}: ${customerName} | ${ar ? 'التاريخ' : 'Date'}: ${form.issue_date}</p>
+      <style>
+        body { font-family: Arial, sans-serif; font-size: 12px; color: #111; margin: 0; padding: 16px; }
+        .header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 2px solid #0F4C75; }
+        .company { font-size: 20px; font-weight: bold; color: #0F4C75; }
+        .invoice-meta { text-align: right; }
+        .invoice-meta .num { font-size: 16px; font-weight: bold; }
+        .section { margin: 12px 0; }
+        .section-title { font-size: 10px; color: #64748B; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 4px; }
+        table { width: 100%; border-collapse: collapse; margin: 12px 0; }
+        th { background: #F5F7FA; color: #64748B; font-size: 10px; text-transform: uppercase; padding: 6px 8px; text-align: left; border-bottom: 1px solid #E2E8F0; }
+        td { padding: 6px 8px; border-bottom: 1px solid #F0F0F0; vertical-align: top; }
+        .totals { margin-top: 8px; border-top: 1px solid #E2E8F0; padding-top: 8px; }
+        .totals-row { display: flex; justify-content: space-between; padding: 2px 0; font-size: 12px; }
+        .totals-row.grand { font-size: 14px; font-weight: bold; color: #0F4C75; border-top: 2px solid #0F4C75; padding-top: 6px; margin-top: 4px; }
+        .footer { margin-top: 24px; padding-top: 12px; border-top: 1px solid #E2E8F0; font-size: 10px; color: #64748B; text-align: center; }
+        .paid-badge { display: inline-block; background: #dcfce7; color: #16a34a; border-radius: 4px; padding: 2px 8px; font-size: 10px; font-weight: bold; margin-top: 4px; }
+      </style>
+      <div class="header">
+        <div>
+          <div class="company">${companyName}</div>
+          <div style="font-size:10px;color:#64748B;margin-top:2px">${ar ? 'فاتورة ضريبية' : 'Tax Invoice'}</div>
+        </div>
+        <div class="invoice-meta">
+          <div class="num">${result.invoice_number}</div>
+          <div style="color:#64748B;margin-top:2px">${form.issue_date}</div>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">${ar ? 'معلومات العميل' : 'Customer'}</div>
+        <strong>${customerName}</strong>
+        ${selectedCustomer?.customer_number ? `<div style="color:#64748B;font-size:10px">${selectedCustomer.customer_number}</div>` : ''}
+      </div>
+
       <table>
-        <thead><tr><th>${ar ? 'المنتج' : 'Product'}</th><th>${ar ? 'الكمية' : 'Qty'}</th><th>${ar ? 'السعر' : 'Price'}</th><th>${ar ? 'الخصم' : 'Disc'}</th><th>${ar ? 'الإجمالي' : 'Total'}</th></tr></thead>
+        <thead>
+          <tr>
+            <th>${ar ? 'المنتج' : 'Product'}</th>
+            <th style="text-align:center">${ar ? 'الكمية' : 'Qty'}</th>
+            <th style="text-align:right">${ar ? 'السعر' : 'Unit Price'}</th>
+            <th style="text-align:center">${ar ? 'الخصم' : 'Disc.'}</th>
+            <th style="text-align:right">${ar ? 'الإجمالي' : 'Total'}</th>
+          </tr>
+        </thead>
         <tbody>${rows}</tbody>
       </table>
-      <p style="text-align:right;margin-top:8px"><strong>${ar ? 'الإجمالي شامل الضريبة' : 'Total incl. VAT'}: ${fmtQAR(result.total)}</strong></p>
+
+      <div class="totals">
+        <div class="totals-row"><span>${ar ? 'المجموع قبل الضريبة' : 'Subtotal'}</span><span>${fmtQAR(subtotal)}</span></div>
+        <div class="totals-row"><span>${ar ? `ضريبة القيمة المضافة (${(vatRate * 100).toFixed(0)}%)` : `VAT (${(vatRate * 100).toFixed(0)}%)`}</span><span>${fmtQAR(vatAmount)}</span></div>
+        <div class="totals-row grand"><span>${ar ? 'الإجمالي' : 'Total'}</span><span>${fmtQAR(result.total)}</span></div>
+      </div>
+
+      <div class="section" style="margin-top:16px">
+        <div class="section-title">${ar ? 'طريقة الدفع' : 'Payment'}</div>
+        <span>${ar ? pmLabel.ar : pmLabel.en}</span>
+        <span class="paid-badge">${ar ? 'مدفوع' : 'PAID'}</span>
+      </div>
+
+      ${form.notes ? `<div class="section"><div class="section-title">${ar ? 'ملاحظات' : 'Notes'}</div><p style="color:#374151">${form.notes}</p></div>` : ''}
+
+      <div class="footer">
+        ${companyName} &mdash; ${ar ? 'مُصدرة من نظام CARZIX ERP' : 'Issued via CARZIX ERP'}
+      </div>
     `;
     printDocument(html, result.invoice_number);
   };

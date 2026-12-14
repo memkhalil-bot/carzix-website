@@ -1,5 +1,8 @@
 import { useEffect, useState, useRef, useCallback } from 'react';
-import { Plus, Eye, MapPin, Camera, Loader2, AlertCircle, UserPlus } from 'lucide-react';
+import { Plus, Eye, MapPin, Camera, Loader2, AlertCircle, UserPlus, Image } from 'lucide-react';
+
+const MAX_PHOTO_BYTES = 5 * 1024 * 1024; // 5 MB
+const ALLOWED_PHOTO_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/gif', 'image/heic'];
 import { Shell } from '../../components/layout/Shell';
 import { DataTable, type Column } from '../../components/ui/DataTable';
 import { StatusPill } from '../../components/ui/StatusPill';
@@ -49,7 +52,10 @@ export function CustomerVisits() {
   const [registerNew, setRegisterNew] = useState(false);
   const photoInputRef = useRef<HTMLInputElement>(null);
   const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [photoError, setPhotoError] = useState('');
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [visitPhotos, setVisitPhotos] = useState<{ id: string; storage_path: string; signed_url: string | null; caption: string | null }[]>([]);
+  const [loadingPhotos, setLoadingPhotos] = useState(false);
 
   const [form, setForm] = useState({
     customer_id: '',
@@ -105,6 +111,33 @@ export function CustomerVisits() {
   }, [ar]);
 
   useEffect(() => { load(); }, [load]);
+
+  // Load signed photo URLs when a visit detail is opened
+  useEffect(() => {
+    if (!detailVisit || detailVisit.photo_count === 0) {
+      setVisitPhotos([]);
+      return;
+    }
+    setLoadingPhotos(true);
+    supabase
+      .from('visit_photos')
+      .select('id, storage_path, caption')
+      .eq('visit_id', detailVisit.id)
+      .order('created_at', { ascending: true })
+      .then(async ({ data }) => {
+        if (!data) { setLoadingPhotos(false); return; }
+        const withUrls = await Promise.all(
+          data.map(async (p) => {
+            const { data: signed } = await supabase.storage
+              .from('erp-visit-photos')
+              .createSignedUrl(p.storage_path, 3600);
+            return { ...p, signed_url: signed?.signedUrl ?? null };
+          })
+        );
+        setVisitPhotos(withUrls);
+        setLoadingPhotos(false);
+      });
+  }, [detailVisit]);
 
   const captureGPS = async () => {
     if (!navigator.geolocation) {
@@ -250,6 +283,7 @@ export function CustomerVisits() {
     setNewCust({ name: '', name_ar: '', phone: '', whatsapp: '', city: '', address: '' });
     setRegisterNew(false);
     setPhotoFile(null);
+    setPhotoError('');
   };
 
   const purposeLabel = (p: string) => {
@@ -367,7 +401,22 @@ export function CustomerVisits() {
         accept="image/*"
         capture="environment"
         className="hidden"
-        onChange={e => { if (e.target.files?.[0]) setPhotoFile(e.target.files[0]); }}
+        onChange={e => {
+          setPhotoError('');
+          const file = e.target.files?.[0];
+          if (!file) return;
+          if (!ALLOWED_PHOTO_TYPES.includes(file.type)) {
+            setPhotoError(ar ? 'نوع الملف غير مدعوم. الرجاء اختيار صورة (JPEG، PNG، WebP)' : 'Unsupported file type. Please choose an image (JPEG, PNG, WebP)');
+            e.target.value = '';
+            return;
+          }
+          if (file.size > MAX_PHOTO_BYTES) {
+            setPhotoError(ar ? `حجم الصورة يتجاوز الحد المسموح (5 MB)` : `Image exceeds 5 MB limit`);
+            e.target.value = '';
+            return;
+          }
+          setPhotoFile(file);
+        }}
       />
 
       <Drawer
@@ -563,7 +612,10 @@ export function CustomerVisits() {
                   {photoFile ? (ar ? 'تغيير الصورة' : 'Change photo') : (ar ? 'التقاط صورة' : 'Take photo')}
                 </button>
               </div>
-              {photoFile && (
+              {photoError && (
+                <p className="text-xs text-red-600 flex items-start gap-1"><AlertCircle className="w-3.5 h-3.5 mt-0.5 shrink-0" />{photoError}</p>
+              )}
+              {photoFile && !photoError && (
                 <p className="text-xs text-green-600">✓ {photoFile.name} ({(photoFile.size / 1024).toFixed(0)} KB)</p>
               )}
               {uploadingPhoto && (
@@ -677,9 +729,37 @@ export function CustomerVisits() {
               </div>
             )}
             {detailVisit.photo_count > 0 && (
-              <div className="flex items-center gap-2 text-sm text-erp-muted">
-                <Camera className="w-4 h-4" />
-                <span>{detailVisit.photo_count} {ar ? 'صورة' : 'photos'}</span>
+              <div className="space-y-2">
+                <p className="text-xs text-erp-muted font-medium flex items-center gap-1.5">
+                  <Camera className="w-3.5 h-3.5" />
+                  {ar ? `الصور (${detailVisit.photo_count})` : `Photos (${detailVisit.photo_count})`}
+                </p>
+                {loadingPhotos ? (
+                  <div className="flex items-center gap-2 text-xs text-erp-muted">
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    {ar ? 'جاري تحميل الصور...' : 'Loading photos...'}
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-3 gap-2">
+                    {visitPhotos.map(p => (
+                      <div key={p.id} className="relative aspect-square rounded-lg overflow-hidden bg-gray-100 border border-erp-border">
+                        {p.signed_url ? (
+                          <a href={p.signed_url} target="_blank" rel="noopener noreferrer">
+                            <img
+                              src={p.signed_url}
+                              alt={p.caption ?? ''}
+                              className="w-full h-full object-cover hover:opacity-90 transition-opacity"
+                            />
+                          </a>
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center">
+                            <Image className="w-6 h-6 text-gray-300" />
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
           </div>

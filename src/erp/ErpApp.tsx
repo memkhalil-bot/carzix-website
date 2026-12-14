@@ -66,7 +66,7 @@ function G({ component: Comp, resource, action = 'view' }: {
 }
 
 function GuardedRoutes() {
-  const { user, loading } = useAuth();
+  const { user, employee, loading } = useAuth();
 
   if (loading) {
     return (
@@ -78,10 +78,19 @@ function GuardedRoutes() {
 
   if (!user) return <Redirect to="/erp/login" />;
 
+  // Sales reps (without owner/admin/manager privileges) go directly to their mobile workspace
+  const isRepOnly = !!employee &&
+    employee.roles.includes('sales_rep') &&
+    !employee.roles.includes('owner') &&
+    !employee.roles.includes('admin') &&
+    !employee.roles.includes('manager');
+
   return (
     <Switch>
-      {/* Dashboard — accessible to all authenticated employees */}
-      <Route path="/erp" component={ErpDashboard} />
+      {/* Dashboard — reps are redirected to their mobile workspace */}
+      <Route path="/erp">
+        {() => isRepOnly ? <Redirect to="/erp/field-sales/my-workspace" /> : <ErpDashboard />}
+      </Route>
       <Route path="/erp/reports/dashboard">{() => <G component={ExecutiveDashboard} resource="reports" />}</Route>
 
       {/* Inventory */}
