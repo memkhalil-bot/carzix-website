@@ -66,7 +66,7 @@ export function RepMobileInvoice() {
       const today = new Date().toISOString().slice(0, 10);
 
       const [custRes, custodyRes, sessRes] = await Promise.all([
-        supabase.from('customers').select('id,name,name_ar,customer_number').eq('status', 'active').order('name').limit(500),
+        supabase.from('customers').select('id,name,name_ar,customer_number').eq('is_active', true).order('name').limit(500),
         supabase.from('rep_stock_custody')
           .select('variant_id,quantity_held,product_variants(sku_suffix,products(name,name_ar),sales_price_qar)')
           .eq('employee_id', empRow.id)
@@ -163,9 +163,8 @@ export function RepMobileInvoice() {
           due_date: form.issue_date,
           status: 'draft',
           subtotal,
-          tax_qar: vatAmount,
+          vat_amount: vatAmount,
           total_amount: total,
-          balance_due: total,
           notes: form.notes || null,
           rep_session_id: sessionId,
         })
@@ -173,43 +172,34 @@ export function RepMobileInvoice() {
         .single();
       if (ie) throw ie;
 
-      // 3. Insert invoice items
+      // 3. Insert invoice items (description is NOT NULL)
       const { error: liErr } = await supabase.from('sales_invoice_items').insert(
-        items.map(item => ({
-          invoice_id: inv.id,
-          variant_id: item.variant_id,
-          quantity: item.quantity,
-          unit_price: item.unit_price,
-          discount_pct: item.discount_pct,
-          line_total: item.line_total,
-        }))
+        items.map(item => {
+          const c = custody.find(ci => ci.variant_id === item.variant_id);
+          return {
+            invoice_id: inv.id,
+            variant_id: item.variant_id,
+            description: c?.product_name || item.variant_id,
+            quantity: item.quantity,
+            unit_price: item.unit_price,
+            discount_pct: item.discount_pct,
+            line_total: item.line_total,
+          };
+        })
       );
       if (liErr) throw liErr;
 
-      // 4. Post the field invoice (deducts custody, confirms, calculates commission)
+      // 4. Post the field invoice: atomically deducts custody, creates journal entries,
+      //    records payment for cash/card, calculates commission.
+      const rpcMethod = form.payment_method === 'pos' ? 'card' : form.payment_method;
       const { data: postResult, error: postErr } = await supabase.rpc('post_field_invoice', {
         p_invoice_id: inv.id,
         p_employee_id: employeeId,
         p_session_id: sessionId ?? null,
         p_visit_id: null,
+        p_payment_method: rpcMethod,
       });
       if (postErr) throw postErr;
-
-      // 5. Record payment if not credit
-      if (form.payment_method !== 'credit') {
-        await supabase.from('sales_payments').insert({
-          invoice_id: inv.id,
-          payment_date: form.issue_date,
-          amount: total,
-          method: form.payment_method,
-          bank_reference: form.payment_ref || null,
-          status: 'confirmed',
-        });
-        // Update balance_due
-        await supabase.from('sales_invoices')
-          .update({ balance_due: 0 })
-          .eq('id', inv.id);
-      }
 
       setResult({
         invoice_id: inv.id,
