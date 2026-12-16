@@ -17,13 +17,14 @@ interface AuthContextValue {
   session: Session | null;
   employee: Employee | null;
   loading: boolean;
+  dbMissing: boolean;
   signIn: (email: string, password: string) => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
   hasPermission: (resource: string, action: string) => boolean;
 }
 
 const AuthContext = createContext<AuthContextValue>({
-  user: null, session: null, employee: null, loading: true,
+  user: null, session: null, employee: null, loading: true, dbMissing: false,
   signIn: async () => ({ error: null }),
   signOut: async () => {},
   hasPermission: () => false,
@@ -34,9 +35,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [employee, setEmployee] = useState<Employee | null>(null);
   const [loading, setLoading] = useState(true);
+  const [dbMissing, setDbMissing] = useState(false);
 
   async function loadEmployee(userId: string) {
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('employees')
       .select(`
         id, full_name, full_name_ar, email, job_title, avatar_url,
@@ -46,7 +48,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .eq('status', 'active')
       .single();
 
+    if (error) {
+      // code 42P01: relation does not exist — ERP schema has not been applied yet
+      if (error.code === '42P01' || error.message?.toLowerCase().includes('relation')) {
+        console.error('[ERP] employees table missing — ERP database migrations have not been applied.');
+        setDbMissing(true);
+      }
+      return;
+    }
+
     if (data) {
+      setDbMissing(false);
       setEmployee({
         ...data,
         roles: (data.employee_roles as any[]).map((r: any) => r.roles?.name).filter(Boolean),
@@ -104,7 +116,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, session, employee, loading, signIn, signOut, hasPermission }}>
+    <AuthContext.Provider value={{ user, session, employee, loading, dbMissing, signIn, signOut, hasPermission }}>
       {children}
     </AuthContext.Provider>
   );
