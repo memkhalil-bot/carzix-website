@@ -452,7 +452,7 @@ export function RepMobileInvoice() {
         {/* Customer */}
         <div className="bg-white rounded-xl border border-erp-border p-4 space-y-3">
           <h3 className="font-semibold text-erp-text">{ar ? 'بيانات العميل' : 'Customer'}</h3>
-          <FormField label={ar ? 'العميل' : 'Customer'} required>
+          <FormField as="custom" label={ar ? 'العميل' : 'Customer'} required>
             <select
               value={form.customer_id}
               onChange={e => setForm(p => ({ ...p, customer_id: e.target.value }))}
@@ -467,16 +467,16 @@ export function RepMobileInvoice() {
             </select>
           </FormField>
           <div className="grid grid-cols-2 gap-3">
-            <FormField label={ar ? 'التاريخ' : 'Date'}>
-              <input
+            <FormField as="custom" label={ar ? 'التاريخ' : 'Date'}>
+            <input
                 type="date"
                 value={form.issue_date}
                 onChange={e => setForm(p => ({ ...p, issue_date: e.target.value }))}
                 className="w-full border border-erp-border rounded-lg px-3 py-2 text-sm"
               />
             </FormField>
-            <FormField label={ar ? 'طريقة الدفع' : 'Payment'}>
-              <select
+            <FormField as="custom" label={ar ? 'طريقة الدفع' : 'Payment'}>
+            <select
                 value={form.payment_method}
                 onChange={e => setForm(p => ({ ...p, payment_method: e.target.value as any }))}
                 className="w-full border border-erp-border rounded-lg px-3 py-2 text-sm"
@@ -489,8 +489,8 @@ export function RepMobileInvoice() {
             </FormField>
           </div>
           {(form.payment_method === 'pos' || form.payment_method === 'bank_transfer') && (
-            <FormField label={ar ? 'رقم المرجع' : 'Reference #'}>
-              <input
+            <FormField as="custom" label={ar ? 'رقم المرجع' : 'Reference #'}>
+            <input
                 type="text"
                 value={form.payment_ref}
                 onChange={e => setForm(p => ({ ...p, payment_ref: e.target.value }))}
@@ -607,7 +607,7 @@ export function RepMobileInvoice() {
 
         {/* Notes */}
         <div className="bg-white rounded-xl border border-erp-border p-4">
-          <FormField label={ar ? 'ملاحظات' : 'Notes'}>
+          <FormField as="custom" label={ar ? 'ملاحظات' : 'Notes'}>
             <textarea
               value={form.notes}
               onChange={e => setForm(p => ({ ...p, notes: e.target.value }))}

@@ -31,6 +31,19 @@ body {
   overflow-x: hidden;
 }
 
+/* Keep the light ERP workspace independent of the dark marketing website. */
+.erp-shell { color-scheme: light; }
+@layer base { .erp-shell :where(input, select, textarea) { color: inherit; } }
+.erp-shell :where(input, textarea)::placeholder { color: #64748b; opacity: 1; }
+.erp-shell :where(select option) { background: #fff; color: #111827; }
+.erp-shell :where(main)::-webkit-scrollbar-track { background: #e2e8f0; }
+@media (prefers-color-scheme: dark) {
+  .erp-shell { color-scheme: dark; }
+  .erp-shell :where(input, textarea)::placeholder { color: #cbd5e1; }
+  .erp-shell :where(select option) { background: #1f2937; color: #f9fafb; }
+  .erp-shell :where(main)::-webkit-scrollbar-track { background: #1f2937; }
+}
+
 /* ── Arabic typography (RTL) ── */
 :root:lang(ar),
 [dir="rtl"] {

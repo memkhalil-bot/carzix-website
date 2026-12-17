@@ -32,7 +32,7 @@ export function Modal({ open, onClose, title, children, footer, size = 'md' }: P
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/50" onClick={onClose} />
       <div className={clsx(
-        'relative w-full bg-white dark:bg-gray-900 rounded-xl shadow-2xl flex flex-col max-h-[90vh]',
+        'relative w-full bg-white text-erp-text dark:bg-gray-900 dark:text-gray-100 rounded-xl shadow-2xl flex flex-col max-h-[90vh]',
         sizes[size]
       )}>
         <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 dark:border-gray-700 flex-shrink-0">

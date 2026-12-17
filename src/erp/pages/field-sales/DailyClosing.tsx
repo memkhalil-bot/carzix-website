@@ -209,59 +209,59 @@ export function DailyClosing() {
       >
         {creating ? (
           <div className="p-6 space-y-4">
-            <FormField label={ar ? 'التاريخ' : 'Date'} required>
-              <input type="date"
+            <FormField as="custom" label={ar ? 'التاريخ' : 'Date'} required>
+            <input type="date"
                 className="w-full border border-erp-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-erp-primary"
                 value={form.closing_date} onChange={e => setForm(f => ({ ...f, closing_date: e.target.value }))} />
             </FormField>
 
             <div className="grid grid-cols-2 gap-3">
-              <FormField label={ar ? 'عدد الفواتير' : 'Invoices'}>
-                <input type="number" min="0"
+              <FormField as="custom" label={ar ? 'عدد الفواتير' : 'Invoices'}>
+            <input type="number" min="0"
                   className="w-full border border-erp-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-erp-primary"
                   value={form.total_invoices} onChange={e => setForm(f => ({ ...f, total_invoices: e.target.value }))} />
               </FormField>
-              <FormField label={ar ? 'إجمالي المبيعات' : 'Total Sales (QAR)'}>
-                <input type="number" min="0" step="0.001"
+              <FormField as="custom" label={ar ? 'إجمالي المبيعات' : 'Total Sales (QAR)'}>
+            <input type="number" min="0" step="0.001"
                   className="w-full border border-erp-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-erp-primary"
                   value={form.total_sales} onChange={e => setForm(f => ({ ...f, total_sales: e.target.value }))} />
               </FormField>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
-              <FormField label={ar ? 'نقد محصّل' : 'Cash Collected'}>
-                <input type="number" min="0" step="0.001"
+              <FormField as="custom" label={ar ? 'نقد محصّل' : 'Cash Collected'}>
+            <input type="number" min="0" step="0.001"
                   className="w-full border border-erp-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-erp-primary"
                   value={form.total_cash_collected} onChange={e => setForm(f => ({ ...f, total_cash_collected: e.target.value }))} />
               </FormField>
-              <FormField label={ar ? 'بطاقة محصّلة' : 'Card Collected'}>
-                <input type="number" min="0" step="0.001"
+              <FormField as="custom" label={ar ? 'بطاقة محصّلة' : 'Card Collected'}>
+            <input type="number" min="0" step="0.001"
                   className="w-full border border-erp-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-erp-primary"
                   value={form.total_card_collected} onChange={e => setForm(f => ({ ...f, total_card_collected: e.target.value }))} />
               </FormField>
             </div>
 
-            <FormField label={ar ? 'المصاريف الميدانية' : 'Field Expenses'}>
-              <input type="number" min="0" step="0.001"
+            <FormField as="custom" label={ar ? 'المصاريف الميدانية' : 'Field Expenses'}>
+            <input type="number" min="0" step="0.001"
                 className="w-full border border-erp-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-erp-primary"
                 value={form.total_expenses} onChange={e => setForm(f => ({ ...f, total_expenses: e.target.value }))} />
             </FormField>
 
             <div className="grid grid-cols-2 gap-3">
-              <FormField label={ar ? 'مخزون افتتاحي' : 'Opening Stock'}>
-                <input type="number" min="0" step="0.001"
+              <FormField as="custom" label={ar ? 'مخزون افتتاحي' : 'Opening Stock'}>
+            <input type="number" min="0" step="0.001"
                   className="w-full border border-erp-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-erp-primary"
                   value={form.opening_stock_value} onChange={e => setForm(f => ({ ...f, opening_stock_value: e.target.value }))} />
               </FormField>
-              <FormField label={ar ? 'مخزون ختامي' : 'Closing Stock'}>
-                <input type="number" min="0" step="0.001"
+              <FormField as="custom" label={ar ? 'مخزون ختامي' : 'Closing Stock'}>
+            <input type="number" min="0" step="0.001"
                   className="w-full border border-erp-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-erp-primary"
                   value={form.closing_stock_value} onChange={e => setForm(f => ({ ...f, closing_stock_value: e.target.value }))} />
               </FormField>
             </div>
 
-            <FormField label={ar ? 'ملاحظات' : 'Notes'}>
-              <textarea rows={3}
+            <FormField as="custom" label={ar ? 'ملاحظات' : 'Notes'}>
+            <textarea rows={3}
                 className="w-full border border-erp-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-erp-primary resize-none"
                 value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} />
             </FormField>

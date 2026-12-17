@@ -36,7 +36,7 @@ export function StatCard({ title, value, subtitle, icon: Icon, color = 'blue', o
       <div className="min-w-0">
         <p className="text-sm text-gray-500 dark:text-gray-400 truncate">{title}</p>
         <p className="text-2xl font-semibold text-gray-900 dark:text-white mt-0.5 tabular-nums">{value}</p>
-        {subtitle && <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">{subtitle}</p>}
+        {subtitle && <p className="text-xs text-gray-600 dark:text-gray-300 mt-1">{subtitle}</p>}
       </div>
     </div>
   );

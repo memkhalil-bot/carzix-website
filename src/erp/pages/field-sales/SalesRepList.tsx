@@ -197,8 +197,8 @@ export function SalesRepList() {
               </div>
             </div>
 
-            <FormField label={ar ? 'إضافة مناطق' : 'Add Territories'}>
-              <div className="space-y-2 max-h-60 overflow-y-auto border border-erp-border rounded-lg p-3">
+            <FormField as="custom" label={ar ? 'إضافة مناطق' : 'Add Territories'}>
+            <div className="space-y-2 max-h-60 overflow-y-auto border border-erp-border rounded-lg p-3">
                 {territories.map(t => (
                   <label key={t.id} className="flex items-center gap-3 cursor-pointer hover:bg-erp-workspace rounded px-2 py-1.5">
                     <input

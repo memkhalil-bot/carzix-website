@@ -466,16 +466,16 @@ export function CustomerVisits() {
               {registerNew ? (
                 <div className="space-y-2">
                   <div className="grid grid-cols-2 gap-2">
-                    <FormField label={ar ? 'الاسم التجاري' : 'Business name'} required>
-                      <input
+                    <FormField as="custom" label={ar ? 'الاسم التجاري' : 'Business name'} required>
+            <input
                         value={newCust.name}
                         onChange={e => setNewCust(p => ({ ...p, name: e.target.value }))}
                         className="w-full border border-erp-border rounded-lg px-2 py-1.5 text-sm"
                         placeholder={ar ? 'اسم المحل' : 'Store name'}
                       />
                     </FormField>
-                    <FormField label={ar ? 'الاسم بالعربية' : 'Arabic name'}>
-                      <input
+                    <FormField as="custom" label={ar ? 'الاسم بالعربية' : 'Arabic name'}>
+            <input
                         value={newCust.name_ar}
                         onChange={e => setNewCust(p => ({ ...p, name_ar: e.target.value }))}
                         className="w-full border border-erp-border rounded-lg px-2 py-1.5 text-sm"
@@ -484,8 +484,8 @@ export function CustomerVisits() {
                     </FormField>
                   </div>
                   <div className="grid grid-cols-2 gap-2">
-                    <FormField label={ar ? 'هاتف' : 'Phone'}>
-                      <input
+                    <FormField as="custom" label={ar ? 'هاتف' : 'Phone'}>
+            <input
                         value={newCust.phone}
                         onChange={e => setNewCust(p => ({ ...p, phone: e.target.value }))}
                         className="w-full border border-erp-border rounded-lg px-2 py-1.5 text-sm"
@@ -493,8 +493,8 @@ export function CustomerVisits() {
                         placeholder="+974 ..."
                       />
                     </FormField>
-                    <FormField label={ar ? 'واتساب' : 'WhatsApp'}>
-                      <input
+                    <FormField as="custom" label={ar ? 'واتساب' : 'WhatsApp'}>
+            <input
                         value={newCust.whatsapp}
                         onChange={e => setNewCust(p => ({ ...p, whatsapp: e.target.value }))}
                         className="w-full border border-erp-border rounded-lg px-2 py-1.5 text-sm"
@@ -504,16 +504,16 @@ export function CustomerVisits() {
                     </FormField>
                   </div>
                   <div className="grid grid-cols-2 gap-2">
-                    <FormField label={ar ? 'المنطقة' : 'Region'}>
-                      <input
+                    <FormField as="custom" label={ar ? 'المنطقة' : 'Region'}>
+            <input
                         value={newCust.city}
                         onChange={e => setNewCust(p => ({ ...p, city: e.target.value }))}
                         className="w-full border border-erp-border rounded-lg px-2 py-1.5 text-sm"
                         placeholder={ar ? 'الدوحة، الوكرة...' : 'Doha, Wakra...'}
                       />
                     </FormField>
-                    <FormField label={ar ? 'العنوان' : 'Address'}>
-                      <input
+                    <FormField as="custom" label={ar ? 'العنوان' : 'Address'}>
+            <input
                         value={newCust.address}
                         onChange={e => setNewCust(p => ({ ...p, address: e.target.value }))}
                         className="w-full border border-erp-border rounded-lg px-2 py-1.5 text-sm"
@@ -540,8 +540,8 @@ export function CustomerVisits() {
 
             {/* Purpose and outcome */}
             <div className="grid grid-cols-2 gap-3">
-              <FormField label={ar ? 'الغرض' : 'Purpose'} required>
-                <select
+              <FormField as="custom" label={ar ? 'الغرض' : 'Purpose'} required>
+            <select
                   className="w-full border border-erp-border rounded-lg px-3 py-2 text-sm"
                   value={form.purpose}
                   onChange={e => setForm(f => ({ ...f, purpose: e.target.value as Purpose }))}
@@ -551,8 +551,8 @@ export function CustomerVisits() {
                   ))}
                 </select>
               </FormField>
-              <FormField label={ar ? 'النتيجة' : 'Outcome'}>
-                <select
+              <FormField as="custom" label={ar ? 'النتيجة' : 'Outcome'}>
+            <select
                   className="w-full border border-erp-border rounded-lg px-3 py-2 text-sm"
                   value={form.outcome}
                   onChange={e => setForm(f => ({ ...f, outcome: e.target.value as Outcome | '' }))}
@@ -627,8 +627,8 @@ export function CustomerVisits() {
             </div>
 
             {/* Notes and requirements */}
-            <FormField label={ar ? 'ملاحظات الزيارة' : 'Visit notes'}>
-              <textarea rows={2}
+            <FormField as="custom" label={ar ? 'ملاحظات الزيارة' : 'Visit notes'}>
+            <textarea rows={2}
                 className="w-full border border-erp-border rounded-lg px-3 py-2 text-sm resize-none"
                 value={form.notes}
                 onChange={e => setForm(f => ({ ...f, notes: e.target.value }))}
@@ -636,8 +636,8 @@ export function CustomerVisits() {
               />
             </FormField>
 
-            <FormField label={ar ? 'متطلبات الشراء' : 'Purchase requirements'}>
-              <textarea rows={2}
+            <FormField as="custom" label={ar ? 'متطلبات الشراء' : 'Purchase requirements'}>
+            <textarea rows={2}
                 className="w-full border border-erp-border rounded-lg px-3 py-2 text-sm resize-none"
                 value={form.purchase_requirements}
                 onChange={e => setForm(f => ({ ...f, purchase_requirements: e.target.value }))}
@@ -648,8 +648,8 @@ export function CustomerVisits() {
             {/* Competitor intelligence */}
             <div className="border border-erp-border rounded-lg p-3 space-y-2">
               <p className="text-xs font-medium text-erp-muted">{ar ? 'ملاحظات المنافسين (اختياري)' : 'Competitor observations (optional)'}</p>
-              <FormField label={ar ? 'اسم المنافس' : 'Competitor name'}>
-                <input
+              <FormField as="custom" label={ar ? 'اسم المنافس' : 'Competitor name'}>
+            <input
                   value={form.competitor_name}
                   onChange={e => setForm(f => ({ ...f, competitor_name: e.target.value }))}
                   className="w-full border border-erp-border rounded-lg px-3 py-2 text-sm"
@@ -657,8 +657,8 @@ export function CustomerVisits() {
                 />
               </FormField>
               {form.competitor_name && (
-                <FormField label={ar ? 'الملاحظات' : 'Notes'}>
-                  <input
+                <FormField as="custom" label={ar ? 'الملاحظات' : 'Notes'}>
+            <input
                     value={form.competitor_notes}
                     onChange={e => setForm(f => ({ ...f, competitor_notes: e.target.value }))}
                     className="w-full border border-erp-border rounded-lg px-3 py-2 text-sm"
@@ -668,8 +668,8 @@ export function CustomerVisits() {
               )}
             </div>
 
-            <FormField label={ar ? 'الزيارة القادمة' : 'Next visit date'}>
-              <input type="date"
+            <FormField as="custom" label={ar ? 'الزيارة القادمة' : 'Next visit date'}>
+            <input type="date"
                 className="w-full border border-erp-border rounded-lg px-3 py-2 text-sm"
                 value={form.next_visit_date}
                 onChange={e => setForm(f => ({ ...f, next_visit_date: e.target.value }))}

@@ -66,7 +66,7 @@ export async function refreshTargetAchievement(targetId: string): Promise<void> 
 export async function fetchCommissions(): Promise<Commission[]> {
   const { data, error } = await supabase
     .from('commissions')
-    .select('*, employees(full_name, full_name_ar)')
+    .select('*, employees!commissions_employee_id_fkey(full_name, full_name_ar)')
     .order('created_at', { ascending: false });
   if (error) throw error;
   return data ?? [];

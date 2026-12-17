@@ -330,8 +330,8 @@ export function StockTransferManager() {
           <div className="space-y-4">
             {msg && <p className="text-sm text-red-600">{msg}</p>}
 
-            <FormField label={ar ? 'الاتجاه' : 'Direction'} required>
-              <select
+            <FormField as="custom" label={ar ? 'الاتجاه' : 'Direction'} required>
+            <select
                 value={form.direction}
                 onChange={e => setForm(p => ({ ...p, direction: e.target.value as 'to_rep' | 'from_rep' }))}
                 className="w-full border border-erp-border rounded-lg px-3 py-2 text-sm"
@@ -341,8 +341,8 @@ export function StockTransferManager() {
               </select>
             </FormField>
 
-            <FormField label={ar ? 'المندوب' : 'Sales Rep'} required>
-              <select
+            <FormField as="custom" label={ar ? 'المندوب' : 'Sales Rep'} required>
+            <select
                 value={form.employee_id}
                 onChange={e => setForm(p => ({ ...p, employee_id: e.target.value }))}
                 className="w-full border border-erp-border rounded-lg px-3 py-2 text-sm"
@@ -356,8 +356,8 @@ export function StockTransferManager() {
               </select>
             </FormField>
 
-            <FormField label={ar ? 'المستودع' : 'Warehouse'} required>
-              <select
+            <FormField as="custom" label={ar ? 'المستودع' : 'Warehouse'} required>
+            <select
                 value={form.warehouse_id}
                 onChange={e => setForm(p => ({ ...p, warehouse_id: e.target.value }))}
                 className="w-full border border-erp-border rounded-lg px-3 py-2 text-sm"
@@ -416,8 +416,8 @@ export function StockTransferManager() {
               </div>
             </div>
 
-            <FormField label={ar ? 'ملاحظات' : 'Notes'}>
-              <textarea
+            <FormField as="custom" label={ar ? 'ملاحظات' : 'Notes'}>
+            <textarea
                 value={form.notes}
                 onChange={e => setForm(p => ({ ...p, notes: e.target.value }))}
                 className="w-full border border-erp-border rounded-lg px-3 py-2 text-sm"

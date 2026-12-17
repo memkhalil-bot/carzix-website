@@ -248,46 +248,34 @@ export function EmployeeList() {
         title={t('employees.invite', lang)}
       >
         <div className="flex flex-col gap-4">
-          <FormField label={ar ? 'الاسم الكامل (إنجليزي)' : 'Full Name (English)'}>
-            <input
+          <FormField label={ar ? 'الاسم الكامل (إنجليزي)' : 'Full Name (English)'}
               type="text"
               value={inviteForm.full_name}
               onChange={e => setInviteForm(f => ({ ...f, full_name: e.target.value }))}
-              className="w-full border rounded px-3 py-2 text-sm"
               placeholder={ar ? 'الاسم بالإنجليزية' : 'Full name in English'}
             />
-          </FormField>
 
-          <FormField label={ar ? 'الاسم الكامل (عربي)' : 'Full Name (Arabic)'}>
-            <input
+          <FormField label={ar ? 'الاسم الكامل (عربي)' : 'Full Name (Arabic)'}
               type="text"
               dir="rtl"
               value={inviteForm.full_name_ar}
               onChange={e => setInviteForm(f => ({ ...f, full_name_ar: e.target.value }))}
-              className="w-full border rounded px-3 py-2 text-sm"
               placeholder="الاسم بالعربية (اختياري)"
             />
-          </FormField>
 
-          <FormField label={ar ? 'البريد الإلكتروني' : 'Email'}>
-            <input
+          <FormField label={ar ? 'البريد الإلكتروني' : 'Email'}
               type="email"
               value={inviteForm.email}
               onChange={e => setInviteForm(f => ({ ...f, email: e.target.value }))}
-              className="w-full border rounded px-3 py-2 text-sm"
               placeholder="employee@company.com"
             />
-          </FormField>
 
-          <FormField label={ar ? 'المسمى الوظيفي' : 'Job Title'}>
-            <input
+          <FormField label={ar ? 'المسمى الوظيفي' : 'Job Title'}
               type="text"
               value={inviteForm.job_title}
               onChange={e => setInviteForm(f => ({ ...f, job_title: e.target.value }))}
-              className="w-full border rounded px-3 py-2 text-sm"
               placeholder={ar ? 'اختياري' : 'Optional'}
             />
-          </FormField>
 
           {msg && <p className="text-sm text-red-600 dark:text-red-400">{msg}</p>}
 
