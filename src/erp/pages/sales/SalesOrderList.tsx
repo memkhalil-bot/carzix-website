@@ -162,7 +162,7 @@ export function SalesOrderList() {
                 <select value={item.variant_id} onChange={e => updateLine(i, { variant_id: e.target.value })}
                   className="rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5">
                   <option value="">—</option>
-                  {variants.map(v => { const name = isAr ? v.products?.name_ar || v.products?.name : v.products?.name; return <option key={v.id} value={v.id}>{name} {v.size_ml}mL</option>; })}
+                  {variants.map(v => { const name = isAr ? v.products?.name_ar || v.products?.name : v.products?.name; return <option key={v.id} value={v.id}>{name} {v.size}</option>; })}
                 </select>
                 <input type="number" min="1" value={item.quantity_ordered} onChange={e => updateLine(i, { quantity_ordered: parseInt(e.target.value) || 1 })} className="rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-center" />
                 <input type="number" min="0" step="0.01" value={item.unit_price} onChange={e => updateLine(i, { unit_price: parseFloat(e.target.value) || 0 })} className="rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-right" />

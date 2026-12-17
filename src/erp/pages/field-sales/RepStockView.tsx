@@ -41,7 +41,7 @@ export function RepStockView() {
 
       const { data, error } = await supabase
         .from('rep_stock_custody')
-        .select('variant_id,quantity_held,quantity_reserved,updated_at,product_variants(sku_suffix,products(name,name_ar))')
+        .select('variant_id,quantity_held,quantity_reserved,updated_at,product_variants(sku,products(name,name_ar))')
         .eq('employee_id', empRow.id)
         .order('quantity_held', { ascending: false });
       if (error) { setMsg(error.message); return; }
@@ -53,7 +53,7 @@ export function RepStockView() {
         updated_at: r.updated_at,
         product_name: r.product_variants?.products?.name ?? '',
         product_name_ar: r.product_variants?.products?.name_ar ?? null,
-        sku: r.product_variants?.sku_suffix ?? '',
+        sku: r.product_variants?.sku ?? '',
       }));
       setRows(mapped);
       setTotalItems(mapped.reduce((s, r) => s + r.quantity_held, 0));

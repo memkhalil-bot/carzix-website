@@ -13,7 +13,7 @@ export async function fetchLandedCosts(): Promise<LandedCost[]> {
 export async function fetchLandedCostLines(lcId: string) {
   const { data, error } = await supabase
     .from('landed_cost_lines')
-    .select('*, product_variants(size_ml,sku_suffix,products(name,name_ar))')
+    .select('*, product_variants(size,sku,products(name,name_ar))')
     .eq('lc_id', lcId);
   if (error) throw error;
   return data ?? [];

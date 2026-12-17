@@ -36,7 +36,7 @@ export function ProductList() {
 
   const filtered = products.filter(p => {
     const q = search.toLowerCase();
-    const matchSearch = !q || p.name.toLowerCase().includes(q) || p.name_ar?.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q);
+    const matchSearch = !q || p.name.toLowerCase().includes(q) || p.name_ar?.toLowerCase().includes(q) || (p.sku ?? '').toLowerCase().includes(q);
     const matchCat = !catFilter || p.category_id === catFilter;
     return matchSearch && matchCat;
   });
@@ -68,6 +68,7 @@ export function ProductList() {
   };
 
   const columns: Column<Product>[] = [
+    { key: 'image_url', header: isAr ? 'الصورة' : 'Image', render: p => p.image_url ? <img src={p.image_url} alt={p.name} className="h-12 w-12 object-contain rounded" loading="lazy" /> : '—' },
     { key: 'sku', header: t('products.sku', lang), sortable: true },
     {
       key: 'name',

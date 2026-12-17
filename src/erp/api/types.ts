@@ -12,6 +12,7 @@ export interface Category { id: string; name: string; name_ar: string | null; }
 
 export interface Product {
   id: string; sku: string; name: string; name_ar: string | null;
+  image_url?: string | null;
   features: string[]; is_published: boolean; category_id: string | null;
   status: string; created_at: string;
   product_categories?: Category;
@@ -19,8 +20,8 @@ export interface Product {
 }
 
 export interface ProductVariant {
-  id: string; product_id: string; size_ml: number;
-  sku_suffix: string; barcode: string | null;
+  id: string; product_id: string; size: string;
+  sku: string;
   products?: Product;
 }
 
@@ -31,8 +32,8 @@ export interface ProductImage {
 export interface PriceTier { id: string; name: string; is_default: boolean; }
 
 export interface VariantPrice {
-  id: string; variant_id: string; tier_id: string;
-  price_qar: number; is_approved: boolean;
+  id: string; variant_id: string; price_tier_id: string;
+  unit_price: number; currency: CurrencyCode; is_approved: boolean;
   price_tiers?: PriceTier;
 }
 
