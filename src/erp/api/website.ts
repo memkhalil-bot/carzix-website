@@ -4,16 +4,17 @@ import type { ProductRequest, ContactMessage } from './types';
 export async function fetchProductRequests(): Promise<ProductRequest[]> {
   const { data, error } = await supabase
     .from('product_requests')
-    .select('*, website_clients(id,name,email,phone), product_variants(id,size,sku,products(name,name_ar))')
+    .select('id, client_name, client_email, products_summary, message, status, created_at')
     .order('created_at', { ascending: false });
   if (error) throw error;
-  return ((data ?? []) as any).map((r: any) => ({
-    ...r,
-    requester_name: r.website_clients?.name ?? null,
-    requester_email: r.website_clients?.email ?? null,
-    product_name: r.product_variants?.products?.name
-      ? `${r.product_variants.products.name} ${r.product_variants.size}`
-      : null,
+  return (data ?? []).map(r => ({
+    id: r.id,
+    requester_name: r.client_name ?? null,
+    requester_email: r.client_email ?? null,
+    product_name: r.products_summary ?? null,
+    notes: r.message ?? null,
+    status: r.status,
+    created_at: r.created_at,
   }));
 }
 
