@@ -1,0 +1,42 @@
+name: Field sales PostgreSQL candidate tests
+on:
+  push:
+    branches:
+      - 'claude/integration-2026-12-13'
+    paths:
+      - 'supabase/tests/field_sales/**'
+      - '.github/workflows/field-sales-postgres.yml'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'supabase/tests/field_sales/**'
+      - '.github/workflows/field-sales-postgres.yml'
+permissions:
+  contents: read
+jobs:
+  isolated-postgres:
+    name: Isolated PostgreSQL authorization tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: fixture-only
+          POSTGRES_DB: field_sales_fixture
+        options: >-
+          --health-cmd "pg_isready -U postgres -d field_sales_fixture"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Load synthetic legacy schema
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d field_sales_fixture -v ON_ERROR_STOP=1 < supabase/tests/field_sales/fixture.sql
+      - name: Apply phase 1 candidate to disposable database
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d field_sales_fixture -v ON_ERROR_STOP=1 < supabase/tests/field_sales/phase1_candidate.sql
+      - name: Reapply candidate to test idempotency
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d field_sales_fixture -v ON_ERROR_STOP=1 < supabase/tests/field_sales/phase1_candidate.sql
+      - name: Run authorization and session tests
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d field_sales_fixture -v ON_ERROR_STOP=1 < supabase/tests/field_sales/phase1_assertions.sql

@@ -54,7 +54,7 @@ function elapsed(startTime: string): string {
 export function RepWorkspace() {
   const { lang } = useLang();
   const { user } = useAuth();
-  const sessionActionsReady = false; // enable only after server RPC and access-control acceptance tests
+  const [sessionActionsReady, setSessionActionsReady] = useState(false);
   const [, navigate] = useLocation();
   const ar = lang === 'ar';
 
@@ -93,7 +93,11 @@ export function RepWorkspace() {
   const load = useCallback(async () => {
     setLoading(true);
     setMsg('');
+    setSessionActionsReady(false);
     try {
+      // Capabilities are issued by the backend after the security migration.
+      const { data: readiness, error: readinessError } = await supabase.rpc('erp_field_sales_capabilities');
+      setSessionActionsReady(!readinessError && readiness?.sessions === true);
       // Get the calling employee's ID
       const { data: empRow } = await supabase
         .from('employees')
@@ -112,7 +116,6 @@ export function RepWorkspace() {
           .select('id,session_number,start_time,start_lat,start_lng,status')
           .eq('employee_id', empRow.id)
           .eq('status', 'active')
-          .gte('start_time', today)
           .maybeSingle(),
         // Today's visits
         supabase
@@ -318,7 +321,7 @@ export function RepWorkspace() {
           )}
         </div>
 
-        {!sessionActionsReady && <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 text-amber-900 p-3 text-sm">{ar ? 'جلسات العمل والإصدار الميداني غير مفعّلين حتى اكتمال التحقق من الخادم.' : 'Work sessions and field posting are unavailable until server verification is complete.'}</p>}
+        {!sessionActionsReady && <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 text-amber-900 p-3 text-sm">{ar ? 'جلسات العمل غير مفعّلة لهذا الحساب أو لم يتم تثبيت التحقق من الخادم بعد.' : 'Work sessions are unavailable for this account or the server safety migration is not installed.'}</p>}
         {/* Today's stats */}
         <div className="grid grid-cols-3 gap-3">
           {[
