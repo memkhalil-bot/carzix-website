@@ -26,7 +26,6 @@ interface Transfer {
 interface LineItem {
   variant_id: string;
   quantity: number;
-  unit_cost_usd: string;
 }
 
 export function StockTransferManager() {
@@ -38,6 +37,8 @@ export function StockTransferManager() {
   const [warehouses, setWarehouses] = useState<{ id: string; name: string }[]>([]);
   const [variants, setVariants] = useState<{ id: string; sku: string; name: string; name_ar: string | null }[]>([]);
   const [loading, setLoading] = useState(true);
+  const [transfersReady, setTransfersReady] = useState(false);
+  const [requestId, setRequestId] = useState(() => crypto.randomUUID());
   const [msg, setMsg] = useState('');
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [confirmId, setConfirmId] = useState<string | null>(null);
@@ -51,17 +52,19 @@ export function StockTransferManager() {
     direction: 'to_rep' as 'to_rep' | 'from_rep',
     notes: '',
   });
-  const [items, setItems] = useState<LineItem[]>([{ variant_id: '', quantity: 1, unit_cost_usd: '' }]);
+  const [items, setItems] = useState<LineItem[]>([{ variant_id: '', quantity: 1 }]);
 
   const load = useCallback(async () => {
     setLoading(true);
     setMsg('');
     try {
+      const { data: capabilities, error: capabilityError } = await supabase.rpc('erp_field_sales_capabilities');
+      setTransfersReady(!capabilityError && capabilities?.transfers === true);
       const { data, error } = await supabase
         .from('rep_stock_transfers')
         .select(`
           id, transfer_number, direction, status, created_at, confirmed_at, notes,
-          employees(id, full_name, full_name_ar),
+          employees!rep_stock_transfers_employee_id_fkey(id, full_name, full_name_ar),
           warehouses(id, name),
           rep_stock_transfer_items(
             id, quantity,
@@ -70,7 +73,7 @@ export function StockTransferManager() {
         `)
         .order('created_at', { ascending: false })
         .limit(100);
-      if (error) { setMsg(error.message); return; }
+      if (error) { if (error.code !== 'PGRST205' && error.code !== '42P01') setMsg(error.message); setRows([]); return; }
       setRows((data ?? []) as unknown as Transfer[]);
     } finally {
       setLoading(false);
@@ -81,10 +84,11 @@ export function StockTransferManager() {
     load();
     const fetchLists = async () => {
       const [empRes, whRes, varRes] = await Promise.all([
-        supabase.from('employees').select('id,full_name,full_name_ar').eq('status', 'active').order('full_name'),
-        supabase.from('warehouses').select('id,name').order('name'),
+        supabase.from('employees').select('id,full_name,full_name_ar,employee_roles!employee_roles_employee_id_fkey!inner(roles!inner(name))').eq('employee_roles.roles.name','sales_rep').eq('status', 'active').order('full_name'),
+        supabase.from('warehouses').select('id,name').eq('is_active', true).order('name'),
         supabase.from('product_variants')
           .select('id,sku,products(name,name_ar)')
+          .eq('is_active', true)
           .order('sku')
           .limit(500),
       ]);
@@ -101,37 +105,21 @@ export function StockTransferManager() {
   }, [load]);
 
   const handleSave = async () => {
+    if (!transfersReady || saving) return;
     if (!form.employee_id || !form.warehouse_id) { setMsg(ar ? 'اختر الموظف والمستودع' : 'Select employee and warehouse'); return; }
     if (items.some(i => !i.variant_id || i.quantity <= 0)) { setMsg(ar ? 'أضف منتجاً صحيحاً على الأقل' : 'Add at least one valid item'); return; }
     setSaving(true);
     setMsg('');
     try {
-      const numRes = await supabase.rpc('next_transfer_number');
-      if (numRes.error) throw numRes.error;
-
-      const { data: transfer, error: te } = await supabase
-        .from('rep_stock_transfers')
-        .insert({
-          transfer_number: numRes.data,
-          employee_id: form.employee_id,
-          warehouse_id: form.warehouse_id,
-          direction: form.direction,
-          status: 'pending',
-          notes: form.notes || null,
-        })
-        .select('id')
-        .single();
-      if (te) throw te;
-
-      const { error: ie } = await supabase
-        .from('rep_stock_transfer_items')
-        .insert(items.map(i => ({
-          transfer_id: transfer.id,
-          variant_id: i.variant_id,
-          quantity: i.quantity,
-          unit_cost_usd: i.unit_cost_usd ? parseFloat(i.unit_cost_usd) : null,
-        })));
-      if (ie) throw ie;
+      const {error} = await supabase.rpc('create_rep_stock_transfer', {
+        p_request_id: requestId,
+        p_employee_id: form.employee_id,
+        p_warehouse_id: form.warehouse_id,
+        p_direction: form.direction,
+        p_items: items.map(({variant_id,quantity}) => ({variant_id,quantity})),
+        p_notes: form.notes || null,
+      });
+      if (error) throw error;
 
       setDrawerOpen(false);
       resetForm();
@@ -144,7 +132,7 @@ export function StockTransferManager() {
   };
 
   const handleConfirm = async () => {
-    if (!confirmId) return;
+    if (!confirmId || !transfersReady || saving) return;
     setSaving(true);
     setMsg('');
     try {
@@ -160,15 +148,11 @@ export function StockTransferManager() {
   };
 
   const handleCancel = async () => {
-    if (!cancelId) return;
+    if (!cancelId || !transfersReady || saving) return;
     setSaving(true);
     setMsg('');
     try {
-      const { error } = await supabase
-        .from('rep_stock_transfers')
-        .update({ status: 'cancelled', updated_at: new Date().toISOString() })
-        .eq('id', cancelId)
-        .eq('status', 'pending');
+      const { error } = await supabase.rpc('cancel_rep_stock_transfer', { p_transfer_id: cancelId });
       if (error) throw error;
       setCancelId(null);
       await load();
@@ -180,12 +164,13 @@ export function StockTransferManager() {
   };
 
   const resetForm = () => {
+    setRequestId(crypto.randomUUID());
     setForm({ employee_id: '', warehouse_id: '', direction: 'to_rep', notes: '' });
-    setItems([{ variant_id: '', quantity: 1, unit_cost_usd: '' }]);
+    setItems([{ variant_id: '', quantity: 1 }]);
     setMsg('');
   };
 
-  const addItem = () => setItems(prev => [...prev, { variant_id: '', quantity: 1, unit_cost_usd: '' }]);
+  const addItem = () => setItems(prev => [...prev, { variant_id: '', quantity: 1 }]);
   const removeItem = (i: number) => setItems(prev => prev.filter((_, idx) => idx !== i));
   const updateItem = (i: number, field: keyof LineItem, val: string | number) =>
     setItems(prev => prev.map((item, idx) => idx === i ? { ...item, [field]: val } : item));
@@ -248,7 +233,7 @@ export function StockTransferManager() {
           >
             {expanded[r.id] ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
           </button>
-          {r.status === 'pending' && (
+          {r.status === 'pending' && transfersReady && (
             <>
               <button
                 onClick={() => setConfirmId(r.id)}
@@ -281,10 +266,12 @@ export function StockTransferManager() {
           </div>
         )}
 
+        {!transfersReady && <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 text-amber-900 p-3 text-sm">{ar ? "نقل المخزون متوقف لحين اعتماد واختبار الربط المخزني والمحاسبي." : "Stock posting is disabled until the inventory and accounting integration is approved."}</p>}
         {/* Header */}
         <div className="flex items-center justify-between">
           <h1 className="text-xl font-bold text-erp-text">{ar ? 'نقل المخزون للمندوبين' : 'Rep Stock Transfers'}</h1>
           <button
+            disabled={!transfersReady || loading}
             onClick={() => { resetForm(); setDrawerOpen(true); }}
             className="flex items-center gap-2 bg-erp-primary hover:bg-erp-primary-hover text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors"
           >
@@ -319,7 +306,7 @@ export function StockTransferManager() {
               </button>
               <button
                 onClick={handleSave}
-                disabled={saving}
+                disabled={saving || !transfersReady}
                 className="px-4 py-2 bg-erp-primary hover:bg-erp-primary-hover text-white rounded-lg text-sm font-medium disabled:opacity-50"
               >
                 {saving ? (ar ? 'جاري الحفظ...' : 'Saving...') : (ar ? 'إنشاء' : 'Create')}

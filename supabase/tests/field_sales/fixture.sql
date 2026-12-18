@@ -21,7 +21,7 @@ CREATE TABLE competitor_records(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),em
 CREATE TABLE daily_closings(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),employee_id uuid REFERENCES employees(id),total_sales numeric DEFAULT 0,status text DEFAULT 'draft');
 CREATE TABLE rep_work_sessions(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),session_number text NOT NULL UNIQUE,employee_id uuid REFERENCES employees(id),start_time timestamptz DEFAULT now(),start_lat numeric(9,6),start_lng numeric(9,6),end_time timestamptz,status text DEFAULT 'active',created_at timestamptz DEFAULT now(),updated_at timestamptz DEFAULT now());
 CREATE TABLE commission_records(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),employee_id uuid REFERENCES employees(id),commission_amount numeric DEFAULT 0);
-CREATE TABLE rep_stock_custody(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),employee_id uuid REFERENCES employees(id),variant_id uuid,quantity_held numeric DEFAULT 0,UNIQUE(employee_id,variant_id));
+CREATE TABLE rep_stock_custody(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),employee_id uuid REFERENCES employees(id),variant_id uuid,quantity_held numeric DEFAULT 0,created_at timestamptz DEFAULT now(),updated_at timestamptz DEFAULT now(),UNIQUE(employee_id,variant_id));
 CREATE TABLE rep_sales_targets(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),employee_id uuid REFERENCES employees(id),target_amount numeric DEFAULT 0);
 ALTER TABLE employees ENABLE ROW LEVEL SECURITY;
 ALTER TABLE employee_roles ENABLE ROW LEVEL SECURITY;

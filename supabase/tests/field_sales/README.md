@@ -14,3 +14,6 @@ Deployment preconditions:
 - Obtain explicit owner approval for live migration. Never blindly apply canonical migrations 030-032 over the simplified schema.
 - Do not assign real representatives until all authorization and business workflows have passed.
 - Phase 2 still requires atomic stock transfers with custody cost valuation, accountable invoice posting, approved price validation, payment/commission reversal handling, reconciliation, secure storage and a tested dashboard. No financial writes are enabled by this candidate.
+
+## Phase 2 transfer candidate
+Tested using a separate synthetic inventory fixture, including canonical warehouse ledger writer, custody stock movements, request idempotency, atomic rollback and column-level cost confidentiality. Transfer capability is intentionally false pending valuation and accounting integration review. No customer sale, commission, or payment posting is enabled.
