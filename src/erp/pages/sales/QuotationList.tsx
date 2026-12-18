@@ -36,12 +36,15 @@ export function QuotationList() {
 
   const load = () => {
     setLoading(true);
-    Promise.all([fetchQuotations(), fetchCustomers(), fetchAllVariants(),fetchAllPrices(),fetchPriceTiers()])
-      .then(([q, c, v,p,t]) => { setRows(q); setCustomers(c); setVariants(v); setPrices(p as typeof prices);setTiers(t); })
+    Promise.all([fetchQuotations(), fetchCustomers(), fetchAllVariants()])
+      .then(([q, c, v]) => { setRows(q); setCustomers(c); setVariants(v); })
       .catch(e => setMsg(e.message))
       .finally(() => setLoading(false));
   };
   useEffect(load, []);
+  const [pricingError,setPricingError]=useState(false);
+  const [pricingLoading,setPricingLoading]=useState(false);
+  const loadPricing=()=>{setPricingLoading(true);setPricingError(false);return Promise.all([fetchAllPrices(),fetchPriceTiers()]).then(([p,t])=>{setPrices(p as typeof prices);setTiers(t);}).catch(()=>{setPrices([]);setTiers([]);setPricingError(true);}).finally(()=>setPricingLoading(false));};
 
   const filtered = rows.filter(r => {
     const q = search.toLowerCase();
@@ -55,9 +58,12 @@ export function QuotationList() {
 
   const customer=customers.find(c=>c.id===form.customer_id);
   const tier=tiers.find(t=>t.is_active!==false&&t.id===(customer?.price_tier_id||tiers.find(t=>t.is_default&&t.is_active!==false)?.id));
-  const approvedPrice=(id:string)=>{const today=todayISO();return prices.filter(p=>p.variant_id===id&&p.price_tier_id===tier?.id&&p.is_approved&&p.effective_from<=today&&(!p.effective_to||p.effective_to>=today)).sort((a,b)=>b.effective_from.localeCompare(a.effective_from))[0]?.unit_price;};
-  const lineTotal = (i: LineItem) => i.quantity * i.unit_price * (1 - i.discount_pct / 100);
-  const subtotal = items.reduce((s, i) => s + lineTotal(i), 0);
+  const approvedPrice=(id:string)=>{const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Qatar',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());return prices.filter(p=>p.variant_id===id&&p.price_tier_id===tier?.id&&p.is_approved&&p.effective_from<=today&&(!p.effective_to||p.effective_to>=today)).sort((a,b)=>b.effective_from.localeCompare(a.effective_from))[0]?.unit_price;};
+  const pricedItems = items.map(i=>({...i,unit_price:Number(approvedPrice(i.variant_id)??0)}));
+  const lineTotal = (i: LineItem) => Math.round(i.quantity * i.unit_price * (1 - i.discount_pct / 100)*100)/100;
+  const subtotal = pricedItems.reduce((s, i) => s + lineTotal(i), 0);
+  const missingPrice=pricedItems.some(i=>i.variant_id&&i.unit_price<=0);
+  const invalidDiscount=pricedItems.some(i=>!Number.isFinite(i.discount_pct)||i.discount_pct<0||i.discount_pct>100||Math.abs(i.discount_pct*100-Math.round(i.discount_pct*100))>0.00001);
 
   const updateLine = (i: number, patch: Partial<LineItem>) => setItems(p => p.map((l, idx) => idx === i ? { ...l, ...patch } : l));
   const addLine = () => setItems(p => [...p, { variant_id: '', quantity: 1, unit_price: 0, discount_pct: 0 }]);
@@ -65,8 +71,8 @@ export function QuotationList() {
 
   const handleCreate = async () => {
     if (!form.customer_id) return;
-    const validItems = items.filter(i => i.variant_id && i.quantity > 0);
-    if (!validItems.length||validItems.length!==items.length||!tier||validItems.some(i=>approvedPrice(i.variant_id)==null||Number(approvedPrice(i.variant_id))!==i.unit_price||i.unit_price<=0||i.discount_pct!==0)){setMsg(isAr?'اختر عميلًا وأصنافًا لها سعر معتمد. الخصومات الاستثنائية غير مفعلة حتى اعتماد السياسة.':'Select a customer and approved prices. Exceptional discounts are disabled pending policy approval.');return;}
+    const validItems = pricedItems.filter(i => i.variant_id && i.quantity > 0);
+    if (!validItems.length||validItems.length!==items.length||!tier||missingPrice||invalidDiscount||pricingLoading||pricingError){setMsg(isAr?'أكمل الأصناف والأسعار من قائمة الأسعار وتحقق من نسبة الخصم (0–100%).':'Complete items using the price list and check discounts (0–100%).');return;}
     setSaving(true);
     try {
       await createQuotation({ ...form, items: validItems });
@@ -108,7 +114,7 @@ export function QuotationList() {
               title={isAr ? 'إلى تاريخ' : 'To date'}
               className="rounded-lg border border-erp-border dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-erp-text dark:text-white focus:outline-none focus:ring-2 focus:ring-erp-primary" />
           </div>
-          <button onClick={() => { setForm({ customer_id: '', issue_date: todayISO(), expiry_date: '', notes: '' }); setItems([{ variant_id: '', quantity: 1, unit_price: 0, discount_pct: 0 }]); setDrawerOpen(true); }}
+          <button onClick={() => { setForm({ customer_id: '', issue_date: todayISO(), expiry_date: '', notes: '' }); setItems([{ variant_id: '', quantity: 1, unit_price: 0, discount_pct: 0 }]); setMsg(''); setDrawerOpen(true); void loadPricing(); }}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-erp-primary hover:bg-erp-primary-hover text-white text-sm font-medium">
             <Plus size={15} /> {lang === 'ar' ? 'عرض سعر جديد' : 'New Quotation'}
           </button>
@@ -119,14 +125,16 @@ export function QuotationList() {
       <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)} title={lang === 'ar' ? 'عرض سعر جديد' : 'New Quotation'} width="w-[600px]"
         footer={<>
           <button onClick={() => setDrawerOpen(false)} className="px-4 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg text-gray-700 dark:text-gray-300">{t('common.cancel', lang)}</button>
-          <button onClick={handleCreate} disabled={saving||!tier||items.some(i=>!i.variant_id||i.unit_price<=0)} className="px-4 py-2 text-sm bg-erp-primary hover:bg-erp-primary-hover text-white rounded-lg font-medium disabled:opacity-50">{saving ? t('common.loading', lang) : t('common.save', lang)}</button>
+          <button onClick={handleCreate} disabled={saving||pricingLoading||pricingError||!form.customer_id||!tier||!items.length||missingPrice||invalidDiscount||items.some(i=>!i.variant_id||i.quantity<=0)} className="px-4 py-2 text-sm bg-erp-primary hover:bg-erp-primary-hover text-white rounded-lg font-medium disabled:opacity-50">{saving ? t('common.loading', lang) : t('common.save', lang)}</button>
         </>}>
         <div className="space-y-4">
-          <FormField as="select" label={t('sales.customer', lang)} required value={form.customer_id} onChange={e => {setForm(p => ({ ...p, customer_id: e.target.value }));setItems([{variant_id:'',quantity:1,unit_price:0,discount_pct:0}]);}}>
+          {msg && <p role="alert" className="rounded-lg bg-red-50 text-red-800 p-3 text-sm">{msg}</p>}
+          {pricingError && <p role="alert" className="text-red-700 text-sm">{isAr?'تعذر تحميل الأسعار.':'Could not load prices.'} <button type="button" onClick={()=>void loadPricing()} className="underline">{isAr?'إعادة المحاولة':'Retry'}</button></p>}
+          <FormField as="select" label={t('sales.customer', lang)} required value={form.customer_id} onChange={e => setForm(p => ({ ...p, customer_id: e.target.value }))}>
             <option value="">—</option>
             {customers.map(c => <option key={c.id} value={c.id}>{isAr ? c.name_ar || c.name : c.name}</option>)}
           </FormField>
-          <p className="text-sm text-erp-muted">{isAr?'نوع العميل / قائمة الأسعار: ':'Customer pricing tier: '}{tier?(isAr?tier.name_ar||tier.name:tier.name):'—'}</p>
+
           <div className="grid grid-cols-2 gap-3">
             <FormField label={t('sales.issueDate', lang)} type="date" value={form.issue_date} disabled />
             <FormField label={lang === 'ar' ? 'تاريخ الانتهاء' : 'Expiry Date'} type="date" value={form.expiry_date} onChange={e => setForm(p => ({ ...p, expiry_date: e.target.value }))} />
@@ -146,20 +154,21 @@ export function QuotationList() {
               <span className="text-end">{lang === 'ar' ? 'الإجمالي' : 'Total'}</span>
               <span />
             </div>
-            {items.map((item, i) => (
+            {pricedItems.map((item, i) => (
               <div key={i} className="grid grid-cols-[1fr_60px_90px_60px_80px_24px] gap-1.5 items-center text-xs mb-1.5">
-                <select value={item.variant_id} disabled={!customer||!tier} onChange={e => updateLine(i, { variant_id: e.target.value,unit_price:Number(approvedPrice(e.target.value)??0),discount_pct:0 })}
+                <select value={item.variant_id} onChange={e => updateLine(i, { variant_id: e.target.value })}
                   className="rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-erp-text dark:text-gray-100 px-2 py-1.5">
                   <option value="">—</option>
-                  {variants.map(v => { const name = isAr ? v.products?.name_ar || v.products?.name : v.products?.name; return <option key={v.id} value={v.id} disabled={!(Number(approvedPrice(v.id))>0)}>{name} {v.size}</option>; })}
+                  {variants.map(v => { const name = isAr ? v.products?.name_ar || v.products?.name : v.products?.name; return <option key={v.id} value={v.id}>{name} {v.size}</option>; })}
                 </select>
                 <input type="number" min="1" value={item.quantity} onChange={e => updateLine(i, { quantity: parseInt(e.target.value) || 1 })} className="rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-erp-text dark:text-gray-100 px-2 py-1.5 text-center" />
-                <input type="number" min="0" step="0.01" value={item.unit_price || ""} readOnly aria-label={isAr?"السعر المعتمد":"Approved price"} className="rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-erp-text dark:text-gray-100 px-2 py-1.5 text-end" />
-                <input type="number" min="0" max="100" step="0.1" value={item.discount_pct} readOnly title={isAr?"الخصم غير مفعل حتى اعتماد السياسة":"Discount disabled pending policy approval"} className="rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-erp-text dark:text-gray-100 px-2 py-1.5 text-center" />
-                <span className="text-end font-medium tabular-nums">{fmtQAR(lineTotal(item))}</span>
+                <input type="number" min="0" step="0.01" value={item.unit_price || ""} readOnly placeholder={isAr?"غير مسعر":"No price"} aria-label={isAr?"السعر من القائمة":"Price from list"} className="rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-erp-text dark:text-gray-100 px-2 py-1.5 text-end" />
+                <input type="number" min="0" max="100" step="0.01" value={item.discount_pct} onChange={e => updateLine(i, { discount_pct: parseFloat(e.target.value) || 0 })} className="rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-erp-text dark:text-gray-100 px-2 py-1.5 text-center" />
+                <span className="text-end font-medium tabular-nums">{item.unit_price>0?fmtQAR(lineTotal(item)):'—'}</span>
                 <button onClick={() => removeLine(i)} className="text-gray-400 hover:text-red-500">×</button>
               </div>
             ))}
+            {missingPrice && <p role="status" className="text-sm text-amber-800 bg-amber-50 rounded p-2">{isAr?`لا يوجد سعر معتمد لبعض الأصناف في قائمة ${tier?.name_ar||tier?.name||"العميل"}. أضف السعر واعتمده في قائمة الأسعار أولاً.`:`Some items have no approved price in ${tier?.name||"the customer price list"}. Add and approve the price first.`}</p>}
             <div className="flex justify-between text-sm font-semibold mt-2 pt-2 border-t border-gray-100 dark:border-gray-700">
               <span>{t('common.total', lang)}</span><span>{fmtQAR(subtotal)}</span>
             </div>
