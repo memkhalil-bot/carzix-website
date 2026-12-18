@@ -5,7 +5,7 @@ import { FormField } from '../../components/ui/FormField';
 import { supabase } from '../../lib/supabase';
 import { useLang } from '../../contexts/LangContext';
 import { useAuth } from '../../contexts/AuthContext';
-import { fmtQAR, todayISO } from '../../lib/format';
+import { fmtQAR } from '../../lib/format';
 import { printDocument } from '../../lib/print';
 
 interface CustodyItem {
@@ -26,6 +26,8 @@ interface LineItem {
 interface Customer { id: string; name: string; name_ar: string | null; customer_number: string; price_tier_id: string | null }
 
 type Step = 'form' | 'confirm' | 'done';
+const qatarDate = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Qatar', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+const escapeHtml = (value: string) => value.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c] ?? c));
 
 export function RepMobileInvoice() {
   const { lang } = useLang();
@@ -42,18 +44,19 @@ export function RepMobileInvoice() {
   const [pricingError, setPricingError] = useState('');
   // Financial posting stays locked until the atomic backend is migrated and verified.
   const postingReady = false;
+  const [requestId, setRequestId] = useState(() => crypto.randomUUID());
   const isRepresentative = employee?.roles.includes('sales_rep') ?? false;
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState('');
   const [step, setStep] = useState<Step>('form');
-  const [result, setResult] = useState<{ invoice_id: string; invoice_number: string; total: number; commission: number } | null>(null);
+  const [result, setResult] = useState<{ invoice_id: string; invoice_number: string; total: number; commission: number; paid: boolean } | null>(null);
 
   const [form, setForm] = useState({
     customer_id: '',
-    issue_date: todayISO(),
+    issue_date: qatarDate(),
     notes: '',
-    payment_method: 'cash' as 'cash' | 'pos' | 'bank_transfer' | 'credit',
+    payment_method: 'cash' as 'cash' | 'pos' | 'bank_transfer',
     payment_ref: '',
   });
   const [items, setItems] = useState<LineItem[]>([{ variant_id: '', quantity: 1, unit_price: 0, discount_pct: 0, line_total: 0 }]);
@@ -69,8 +72,6 @@ export function RepMobileInvoice() {
       if (!empRow) return;
       setEmployeeId(empRow.id);
 
-      const today = new Date().toISOString().slice(0, 10);
-
       const [custRes, custodyRes, sessRes] = await Promise.all([
         supabase.from('customers').select('id,name,name_ar,customer_number,price_tier_id').eq('is_active', true).order('name').limit(500),
         supabase.from('rep_stock_custody')
@@ -81,7 +82,6 @@ export function RepMobileInvoice() {
           .select('id')
           .eq('employee_id', empRow.id)
           .eq('status', 'active')
-          .gte('start_time', today)
           .maybeSingle(),
       ]);
 
@@ -140,13 +140,13 @@ export function RepMobileInvoice() {
   useEffect(() => {
     setItems(current => current.map(item => {
       const unit_price = prices[item.variant_id] ?? 0;
-      return {...item, unit_price, discount_pct:0, line_total:Number((item.quantity*unit_price).toFixed(3))};
+      return {...item, unit_price, discount_pct:0, line_total:Number((item.quantity*unit_price).toFixed(2))};
     }));
   }, [prices]);
 
   const recalcLine = (item: LineItem): LineItem => {
     const total = item.quantity * item.unit_price * (1 - item.discount_pct / 100);
-    return { ...item, line_total: Math.max(0, parseFloat(total.toFixed(3))) };
+    return { ...item, line_total: Math.max(0, parseFloat(total.toFixed(2))) };
   };
 
   const updateItem = (idx: number, field: keyof LineItem, val: string | number) => {
@@ -169,8 +169,8 @@ export function RepMobileInvoice() {
 
   const subtotal = items.reduce((s, i) => s + i.line_total, 0);
   const vatRate = 0;
-  const vatAmount = parseFloat((subtotal * vatRate).toFixed(3));
-  const total = parseFloat((subtotal + vatAmount).toFixed(3));
+  const vatAmount = parseFloat((subtotal * vatRate).toFixed(2));
+  const total = parseFloat((subtotal + vatAmount).toFixed(2));
 
   const selectedCustomer = customers.find(c => c.id === form.customer_id);
 
@@ -182,6 +182,8 @@ export function RepMobileInvoice() {
     if (items.some(i => !i.variant_id || i.quantity <= 0)) { setMsg(ar ? 'أضف منتجاً صحيحاً' : 'Add at least one valid item'); return; }
     if (!employeeId) { setMsg(ar ? 'خطأ في بيانات المندوب' : 'Employee not found'); return; }
 
+    if (new Set(items.map(i => i.variant_id)).size !== items.length) { setMsg(ar ? 'لا تكرر الصنف في الفاتورة' : 'Do not repeat a product'); return; }
+    if (form.payment_method !== 'cash' && !form.payment_ref.trim()) { setMsg(ar ? 'أدخل رقم مرجع التحصيل' : 'Enter payment reference'); return; }
     // Validate stock
     for (const item of items) {
       const c = custody.find(c => c.variant_id === item.variant_id);
@@ -195,69 +197,14 @@ export function RepMobileInvoice() {
     setSaving(true);
     setMsg('');
     try {
-      // 1. Build invoice number
-      const { data: invNum, error: numErr } = await supabase.rpc('next_doc_number', { p_prefix: 'INV' });
-      if (numErr) throw numErr;
-
-      // 2. Create the invoice
-      const customerName = ar
-        ? (selectedCustomer?.name_ar || selectedCustomer?.name || '')
-        : (selectedCustomer?.name || '');
-
-      const { data: inv, error: ie } = await supabase
-        .from('sales_invoices')
-        .insert({
-          invoice_number: invNum,
-          customer_id: form.customer_id,
-          customer_name: customerName,
-          issue_date: form.issue_date,
-          due_date: form.issue_date,
-          status: 'draft',
-          subtotal,
-          vat_amount: vatAmount,
-          total_amount: total,
-          notes: form.notes || null,
-          rep_session_id: sessionId,
-        })
-        .select('id,invoice_number')
-        .single();
-      if (ie) throw ie;
-
-      // 3. Insert invoice items (description is NOT NULL)
-      const { error: liErr } = await supabase.from('sales_invoice_items').insert(
-        items.map(item => {
-          const c = custody.find(ci => ci.variant_id === item.variant_id);
-          return {
-            invoice_id: inv.id,
-            variant_id: item.variant_id,
-            description: c?.product_name || item.variant_id,
-            quantity: item.quantity,
-            unit_price: item.unit_price,
-            discount_pct: item.discount_pct,
-            line_total: item.line_total,
-          };
-        })
-      );
-      if (liErr) throw liErr;
-
-      // 4. Post the field invoice: atomically deducts custody, creates journal entries,
-      //    records payment for cash/card, calculates commission.
-      const rpcMethod = form.payment_method === 'pos' ? 'card' : form.payment_method;
-      const { data: postResult, error: postErr } = await supabase.rpc('post_field_invoice', {
-        p_invoice_id: inv.id,
-        p_employee_id: employeeId,
-        p_session_id: sessionId ?? null,
-        p_visit_id: null,
-        p_payment_method: rpcMethod,
+      const { data: posted, error } = await supabase.rpc('issue_field_invoice', {
+        p_request_id: requestId, p_customer_id: form.customer_id, p_session_id: sessionId,
+        p_items: items.map(i => ({ variant_id: i.variant_id, quantity: i.quantity, expected_price: i.unit_price })),
+        p_method: form.payment_method, p_reference: form.payment_ref.trim() || null, p_notes: form.notes || null,
       });
-      if (postErr) throw postErr;
-
-      setResult({
-        invoice_id: inv.id,
-        invoice_number: inv.invoice_number,
-        total,
-        commission: postResult?.commission ?? 0,
-      });
+      if (error) throw error;
+      if (!posted?.invoice_id || !posted?.invoice_number) throw new Error('Invalid posting response');
+      setResult({ invoice_id: posted.invoice_id, invoice_number: posted.invoice_number, total: Number(posted.total), commission: Number(posted.commission), paid: posted.paid === true });
       setStep('done');
     } catch (e: unknown) {
       setMsg(e instanceof Error ? e.message : String(e));
@@ -302,11 +249,9 @@ export function RepMobileInvoice() {
       ar ? 'المنتجات / Products:' : 'Products / المنتجات:',
       itemLines,
       '',
-      `${ar ? 'المجموع قبل الضريبة' : 'Subtotal'}: ${fmtQAR(subtotal)}`,
-      `${ar ? `ضريبة (${(vatRate * 100).toFixed(0)}%)` : `VAT (${(vatRate * 100).toFixed(0)}%)`}: ${fmtQAR(vatAmount)}`,
       `*${ar ? 'الإجمالي' : 'Total'}: ${fmtQAR(result.total)}*`,
       '',
-      `${ar ? 'طريقة الدفع' : 'Payment'}: ${ar ? pmLabel.ar : pmLabel.en} ✅`,
+      `${ar ? 'طريقة الدفع' : 'Payment'}: ${ar ? pmLabel.ar : pmLabel.en} — ${result.paid ? (ar ? 'مدفوعة' : 'Paid') : (ar ? 'بانتظار التحقق من التحصيل' : 'Collection pending verification')}`,
     ].join('\n');
 
     if (navigator.share) {
@@ -328,7 +273,7 @@ export function RepMobileInvoice() {
       const c = custody.find(c => c.variant_id === i.variant_id);
       const name = c?.product_name ?? '';
       return `<tr>
-        <td>${name}</td>
+        <td>${escapeHtml(name)}</td>
         <td style="text-align:center">${i.quantity}</td>
         <td style="text-align:right">${fmtQAR(i.unit_price)}</td>
         <td style="text-align:center">${i.discount_pct > 0 ? i.discount_pct + '%' : '—'}</td>
@@ -356,8 +301,8 @@ export function RepMobileInvoice() {
       </style>
       <div class="header">
         <div>
-          <div class="company">${companyName}</div>
-          <div style="font-size:10px;color:#64748B;margin-top:2px">${ar ? 'فاتورة ضريبية' : 'Tax Invoice'}</div>
+          <div class="company">${escapeHtml(companyName)}</div>
+          <div style="font-size:10px;color:#64748B;margin-top:2px">${ar ? 'فاتورة مبيعات' : 'Sales Invoice'}</div>
         </div>
         <div class="invoice-meta">
           <div class="num">${result.invoice_number}</div>
@@ -367,8 +312,8 @@ export function RepMobileInvoice() {
 
       <div class="section">
         <div class="section-title">${ar ? 'معلومات العميل' : 'Customer'}</div>
-        <strong>${customerName}</strong>
-        ${selectedCustomer?.customer_number ? `<div style="color:#64748B;font-size:10px">${selectedCustomer.customer_number}</div>` : ''}
+        <strong>${escapeHtml(customerName)}</strong>
+        ${selectedCustomer?.customer_number ? `<div style="color:#64748B;font-size:10px">${escapeHtml(selectedCustomer.customer_number)}</div>` : ''}
       </div>
 
       <table>
@@ -385,30 +330,29 @@ export function RepMobileInvoice() {
       </table>
 
       <div class="totals">
-        <div class="totals-row"><span>${ar ? 'المجموع قبل الضريبة' : 'Subtotal'}</span><span>${fmtQAR(subtotal)}</span></div>
-        <div class="totals-row"><span>${ar ? `ضريبة القيمة المضافة (${(vatRate * 100).toFixed(0)}%)` : `VAT (${(vatRate * 100).toFixed(0)}%)`}</span><span>${fmtQAR(vatAmount)}</span></div>
         <div class="totals-row grand"><span>${ar ? 'الإجمالي' : 'Total'}</span><span>${fmtQAR(result.total)}</span></div>
       </div>
 
       <div class="section" style="margin-top:16px">
         <div class="section-title">${ar ? 'طريقة الدفع' : 'Payment'}</div>
         <span>${ar ? pmLabel.ar : pmLabel.en}</span>
-        <span class="paid-badge">${ar ? 'مدفوع' : 'PAID'}</span>
+        <span class="paid-badge">${result.paid ? (ar ? 'مدفوع' : 'PAID') : (ar ? 'بانتظار التحقق' : 'PENDING VERIFICATION')}</span>
       </div>
 
-      ${form.notes ? `<div class="section"><div class="section-title">${ar ? 'ملاحظات' : 'Notes'}</div><p style="color:#374151">${form.notes}</p></div>` : ''}
+      ${form.notes ? `<div class="section"><div class="section-title">${ar ? 'ملاحظات' : 'Notes'}</div><p style="color:#374151">${escapeHtml(form.notes)}</p></div>` : ''}
 
       <div class="footer">
-        ${companyName} &mdash; ${ar ? 'مُصدرة من نظام CARZIX ERP' : 'Issued via CARZIX ERP'}
+        ${escapeHtml(companyName)} &mdash; ${ar ? 'مُصدرة من نظام CARZIX ERP' : 'Issued via CARZIX ERP'}
       </div>
     `;
     printDocument(html, result.invoice_number);
   };
 
   const resetInvoice = () => {
-    setForm({ customer_id: '', issue_date: todayISO(), notes: '', payment_method: 'cash', payment_ref: '' });
+    setForm({ customer_id: '', issue_date: qatarDate(), notes: '', payment_method: 'cash', payment_ref: '' });
     setItems([{ variant_id: '', quantity: 1, unit_price: 0, discount_pct: 0, line_total: 0 }]);
     setResult(null);
+    setRequestId(crypto.randomUUID());
     setStep('form');
     setMsg('');
     load();
@@ -435,6 +379,7 @@ export function RepMobileInvoice() {
             </h2>
             <p className="text-2xl font-bold text-erp-primary">{result.invoice_number}</p>
             <p className="text-erp-muted text-sm">{fmtQAR(result.total)}</p>
+            <p className="text-amber-800 text-sm">{result.paid ? (ar ? 'مدفوعة' : 'Paid') : (ar ? 'التحصيل بانتظار التحقق' : 'Collection pending verification')}</p>
             {result.commission > 0 && (
               <p className="text-sm text-green-700 font-medium">
                 {ar ? `العمولة المحسوبة: ${fmtQAR(result.commission)}` : `Calculated commission: ${fmtQAR(result.commission)}`}
@@ -510,7 +455,7 @@ export function RepMobileInvoice() {
             <input
                 type="date"
                 value={form.issue_date}
-                onChange={e => setForm(p => ({ ...p, issue_date: e.target.value }))}
+                readOnly
                 className="w-full border border-erp-border rounded-lg px-3 py-2 text-sm"
               />
             </FormField>
@@ -523,7 +468,7 @@ export function RepMobileInvoice() {
                 <option value="cash">{ar ? 'نقداً' : 'Cash'}</option>
                 <option value="pos">{ar ? 'بطاقة (POS)' : 'Card (POS)'}</option>
                 <option value="bank_transfer">{ar ? 'تحويل بنكي' : 'Bank Transfer'}</option>
-                <option value="credit">{ar ? 'آجل' : 'Credit'}</option>
+        
               </select>
             </FormField>
           </div>
@@ -633,7 +578,7 @@ export function RepMobileInvoice() {
           {/* Totals */}
           <div className="border-t border-erp-border pt-3 space-y-1">
             <div className="flex justify-between text-sm text-erp-muted">
-              <span>{ar ? 'المجموع قبل الضريبة' : 'Subtotal'}</span>
+              <span>{ar ? 'المجموع' : 'Subtotal'}</span>
               <span>{fmtQAR(subtotal)}</span>
             </div>
             <div className="flex justify-between font-bold text-erp-text">

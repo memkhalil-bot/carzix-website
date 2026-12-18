@@ -46,3 +46,9 @@ jobs:
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d field_sales_fixture -v ON_ERROR_STOP=1 < supabase/tests/field_sales/phase2_candidate.sql
       - name: Validate atomic transfers, idempotency and inventory value
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d field_sales_fixture -v ON_ERROR_STOP=1 < supabase/tests/field_sales/phase2_assertions.sql
+      - name: Load synthetic accounting fixture
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d field_sales_fixture -v ON_ERROR_STOP=1 < supabase/tests/field_sales/phase3_fixture.sql
+      - name: Apply atomic invoice and collection candidate
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d field_sales_fixture -v ON_ERROR_STOP=1 < supabase/tests/field_sales/phase3_candidate.sql
+      - name: Test invoice, journal, commission and verified collection
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d field_sales_fixture -v ON_ERROR_STOP=1 < supabase/tests/field_sales/phase3_assertions.sql
