@@ -2,6 +2,7 @@ import { Menu, Globe, Bell, ChevronDown, LogOut, User } from 'lucide-react';
 import { useState, useRef, useEffect } from 'react';
 import { useLang } from '../../contexts/LangContext';
 import { useAuth } from '../../contexts/AuthContext';
+import { supabase } from '../../lib/supabase';
 import { t } from '../../i18n';
 
 interface Props {
@@ -13,9 +14,50 @@ interface Props {
 
 export function TopBar({ title, onMenuClick, icon, actions }: Props) {
   const { setLang, isAr, lang } = useLang();
-  const { employee, signOut } = useAuth();
+  const { employee, user, signOut } = useAuth();
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const [noticeOpen,setNoticeOpen]=useState(false);
+  const [notices,setNotices]=useState<{key:string;ar:string;en:string;href:string}[]>([]);
+  const [selected,setSelected]=useState<string[]>([]);
+  const [noticeError,setNoticeError]=useState(false);
+  const [noticeBusy,setNoticeBusy]=useState(false);
+  const manager=employee?.roles.some(r=>r==='owner'||r==='admin')??false;
+  const rep=employee?.roles.includes('sales_rep')??false;
+  useEffect(()=>{
+    let active=true;
+    if(!user?.id||!employee?.id){setNotices([]);return;}
+    const load=async()=>{
+      const events:{key:string;ar:string;en:string;href:string}[]=[];
+      if(manager){
+        const [p,c]=await Promise.all([supabase.from('payment_submissions').select('id,reference_number,status,updated_at').in('status',['pending','verified']).order('updated_at',{ascending:false}).limit(50),supabase.from('daily_closings').select('id,closing_date,updated_at').eq('status','submitted').order('updated_at',{ascending:false}).limit(50)]);
+        if(p.error||c.error)throw p.error??c.error;
+        for(const x of p.data??[])events.push({key:'payment:'+x.id+':'+x.status+':'+x.updated_at,ar:'دفعة تحتاج مراجعة: '+x.reference_number,en:'Payment requires review: '+x.reference_number,href:'/erp/sales/payments'});
+        for(const x of c.data??[])events.push({key:'closing:'+x.id+':'+x.updated_at,ar:'إغلاق يومي ينتظر الاعتماد: '+x.closing_date,en:'Daily close pending approval: '+x.closing_date,href:'/erp/field-sales/daily-closing'});
+      }else if(rep){
+        const c=await supabase.from('daily_closings').select('id,closing_date,updated_at').eq('employee_id',employee.id).eq('status','approved').order('updated_at',{ascending:false}).limit(50);
+        if(c.error)throw c.error;
+        for(const x of c.data??[])events.push({key:'approved:'+x.id+':'+x.updated_at,ar:'تم اعتماد الإغلاق: '+x.closing_date,en:'Daily close approved: '+x.closing_date,href:'/erp/field-sales/daily-closing'});
+      }
+      const keys=events.map(e=>e.key);
+      const dismissed=keys.length?await supabase.from('erp_notification_dismissals').select('event_key').eq('user_id',user.id).in('event_key',keys):{data:[],error:null};
+      if(dismissed.error)throw dismissed.error;
+      const hidden=new Set((dismissed.data??[]).map(x=>x.event_key));
+      if(active){setNotices(events.filter(e=>!hidden.has(e.key)));setNoticeError(false);}
+    };
+    const refresh=()=>void load().catch(()=>{if(active)setNoticeError(true);});
+    refresh();const timer=setInterval(refresh,60000);
+    return()=>{active=false;clearInterval(timer);};
+  },[user?.id,employee?.id,manager,rep]);
+  const dismiss=async(keys:string[])=>{
+    if(!user?.id||!keys.length||noticeBusy)return;
+    setNoticeBusy(true);
+    try{
+      const {error}=await supabase.from('erp_notification_dismissals').upsert(keys.map(event_key=>({user_id:user.id,event_key})),{onConflict:'user_id,event_key',ignoreDuplicates:true});
+      if(error)throw error;
+      setNotices(old=>old.filter(n=>!keys.includes(n.key)));setSelected([]);setNoticeError(false);
+    }catch{setNoticeError(true);}finally{setNoticeBusy(false);}
+  };
 
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
@@ -65,15 +107,17 @@ export function TopBar({ title, onMenuClick, icon, actions }: Props) {
           <span className="font-medium text-xs">{isAr ? 'EN' : 'عربي'}</span>
         </button>
 
-        {/* Notifications placeholder */}
-        <button
-          className="relative p-2 rounded-lg text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
-          title={lang === 'ar' ? 'الإشعارات' : 'Notifications'}
-        >
-          <Bell size={18} />
-          {/* Dot placeholder — wired up in P2+ */}
-          <span className="absolute top-1.5 end-1.5 w-1.5 h-1.5 bg-red-500 rounded-full" />
-        </button>
+        <div className="relative">
+          <button type="button" aria-expanded={noticeOpen} onClick={()=>setNoticeOpen(v=>!v)} className="relative p-2 rounded-lg text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800" title={isAr?'الإشعارات':'Notifications'}>
+            <Bell size={18}/>{notices.length>0&&<span className="absolute top-0 end-0 rounded-full bg-red-600 text-white text-[10px] px-1">{notices.length}</span>}
+          </button>
+          {noticeOpen&&<div className="absolute end-0 mt-2 w-72 sm:w-96 max-h-[70vh] overflow-auto z-50 rounded-xl shadow-lg border border-erp-border bg-white text-gray-900 p-3">
+            <div className="flex items-center justify-between mb-3"><strong>{isAr?'الإشعارات':'Notifications'}</strong><button type="button" onClick={()=>setNoticeOpen(false)} aria-label={isAr?'إغلاق':'Close'}>×</button></div>
+            {noticeError&&<p role="alert" className="text-xs text-red-700">{isAr?'تعذر تحديث الإشعارات.':'Unable to refresh notifications.'}</p>}
+            <div className="flex gap-2 flex-wrap mb-2"><button type="button" disabled={noticeBusy||!selected.length} onClick={()=>void dismiss(selected)} className="text-xs text-red-700 disabled:opacity-40">{isAr?'مسح المحدد':'Clear selected'}</button><button type="button" disabled={noticeBusy||!notices.length} onClick={()=>void dismiss(notices.map(n=>n.key))} className="text-xs text-red-700 disabled:opacity-40">{isAr?'مسح الكل':'Clear all'}</button></div>
+            {notices.length===0&&!noticeError?<p className="text-sm text-gray-500">{isAr?'لا توجد إشعارات جديدة.':'No new notifications.'}</p>:notices.map(n=><div key={n.key} className="flex items-start gap-2 p-2 border-t"><input type="checkbox" aria-label={isAr?'تحديد الإشعار':'Select notification'} checked={selected.includes(n.key)} onChange={e=>setSelected(old=>e.target.checked?[...old,n.key]:old.filter(k=>k!==n.key))}/><a className="text-sm text-erp-primary hover:underline" href={n.href}>{isAr?n.ar:n.en}</a></div>)}
+          </div>}
+        </div>
 
         {/* User dropdown */}
         {employee && (
