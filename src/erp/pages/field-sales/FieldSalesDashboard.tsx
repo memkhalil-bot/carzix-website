@@ -30,19 +30,22 @@ export function FieldSalesDashboard() {
   const ar = lang === 'ar';
   const [reps, setReps]           = useState<RepSummary[]>([]);
   const [visits, setVisits]       = useState<RecentVisit[]>([]);
+  const [error, setError] = useState('');
   const [loading, setLoading]     = useState(true);
-  const [stats, setStats]         = useState({ activeReps: 0, todayVisits: 0, todaySales: 0, pendingClosings: 0 });
+  const [stats, setStats]         = useState({ activeReps: 0, todayVisits: 0, todaySales: null as number | null, pendingClosings: 0 });
 
   useEffect(() => {
     const today = new Date().toISOString().slice(0, 10);
 
     const fetchData = async () => {
       setLoading(true);
+      setError('');
       try {
         const [empRes, visitRes, closingRes] = await Promise.all([
           supabase
             .from('employees')
-            .select('id, full_name, full_name_ar, status')
+            .select('id, full_name, full_name_ar, status, employee_roles!employee_roles_employee_id_fkey!inner(roles!inner(name))')
+            .eq('employee_roles.roles.name', 'sales_rep')
             .eq('status', 'active')
             .limit(50),
           supabase
@@ -58,6 +61,8 @@ export function FieldSalesDashboard() {
             .eq('status', 'draft'),
         ]);
 
+        const failure = empRes.error ?? visitRes.error ?? closingRes.error;
+        if (failure) { setError(failure.message); return; }
         const employees = empRes.data ?? [];
         const todayVisits = visitRes.data ?? [];
 
@@ -89,11 +94,11 @@ export function FieldSalesDashboard() {
         setStats({
           activeReps: employees.length,
           todayVisits: todayVisits.length,
-          todaySales: 0,
+          todaySales: null,
           pendingClosings: closingRes.count ?? 0,
         });
       } catch (e) {
-        console.error(e);
+        setError(e instanceof Error ? e.message : String(e));
       } finally {
         setLoading(false);
       }
@@ -134,6 +139,7 @@ export function FieldSalesDashboard() {
   return (
     <Shell title={ar ? 'لوحة تحكم المبيعات الميدانية' : 'Field Sales Dashboard'}>
       <div className="p-6 space-y-6">
+        {error && <p role="alert" className="rounded-lg bg-red-50 border border-red-200 text-red-700 p-3 text-sm">{error}</p>}
         <div className="flex items-center justify-between">
           <h1 className="text-2xl font-bold text-erp-text">
             {ar ? 'لوحة المبيعات الميدانية' : 'Field Sales Dashboard'}
@@ -143,7 +149,7 @@ export function FieldSalesDashboard() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           <StatCard title={ar ? 'المندوبون النشطون' : 'Active Reps'} value={stats.activeReps} icon={Users} color="blue" />
           <StatCard title={ar ? 'زيارات اليوم' : "Today's Visits"} value={stats.todayVisits} icon={MapPin} color="green" />
-          <StatCard title={ar ? 'مبيعات اليوم' : "Today's Sales"} value={fmtQAR(stats.todaySales)} icon={TrendingUp} color="orange" />
+          <StatCard title={ar ? 'مبيعات اليوم' : "Today's Sales"} value={stats.todaySales == null ? '—' : fmtQAR(stats.todaySales)} icon={TrendingUp} color="orange" />
           <StatCard title={ar ? 'إغلاقات معلقة' : 'Pending Closings'} value={stats.pendingClosings} icon={FileText} color={stats.pendingClosings > 0 ? 'red' : 'gray'} />
         </div>
 

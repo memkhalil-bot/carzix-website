@@ -53,8 +53,10 @@ export function SalesRepList() {
         .select(`
           id, full_name, full_name_ar, email, phone,
           status, job_title, hire_date,
-          rep_territories(territory_id, territories(name, name_ar, code))
+          rep_territories(territory_id, territories(name, name_ar, code)),
+          employee_roles!employee_roles_employee_id_fkey!inner(roles!inner(name))
         `)
+        .eq('employee_roles.roles.name', 'sales_rep')
         .order('full_name'),
       supabase
         .from('customer_visits')
@@ -63,6 +65,8 @@ export function SalesRepList() {
       supabase.from('territories').select('id, name, name_ar, code').eq('is_active', true).order('name'),
     ])
       .then(([empRes, visitRes, terrRes]) => {
+        const failure = empRes.error ?? visitRes.error ?? terrRes.error;
+        if (failure) { setMsg(failure.message); setRows([]); return; }
         const visitCount: Record<string, number> = {};
         for (const v of (visitRes.data ?? [])) {
           visitCount[v.employee_id] = (visitCount[v.employee_id] ?? 0) + 1;

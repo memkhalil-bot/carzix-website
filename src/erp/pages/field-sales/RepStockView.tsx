@@ -10,7 +10,6 @@ import { useAuth } from '../../contexts/AuthContext';
 interface CustodyRow {
   variant_id: string;
   quantity_held: number;
-  quantity_reserved: number;
   updated_at: string;
   product_name: string;
   product_name_ar: string | null;
@@ -41,7 +40,7 @@ export function RepStockView() {
 
       const { data, error } = await supabase
         .from('rep_stock_custody')
-        .select('variant_id,quantity_held,quantity_reserved,updated_at,product_variants(sku,products(name,name_ar))')
+        .select('variant_id,quantity_held,updated_at,product_variants(sku,products(name,name_ar))')
         .eq('employee_id', empRow.id)
         .order('quantity_held', { ascending: false });
       if (error) { setMsg(error.message); return; }
@@ -49,7 +48,6 @@ export function RepStockView() {
       const mapped = (data ?? []).map((r: any) => ({
         variant_id: r.variant_id,
         quantity_held: r.quantity_held,
-        quantity_reserved: r.quantity_reserved,
         updated_at: r.updated_at,
         product_name: r.product_variants?.products?.name ?? '',
         product_name_ar: r.product_variants?.products?.name_ar ?? null,
@@ -77,28 +75,16 @@ export function RepStockView() {
     },
     {
       key: 'quantity_held',
-      header: ar ? 'المتاح' : 'Available',
+      header: ar ? 'عهدتي الحالية' : 'Quantity held',
       className: 'text-end',
       render: r => {
-        const avail = r.quantity_held - r.quantity_reserved;
+        const avail = r.quantity_held;
         return (
           <span className={`font-semibold tabular-nums ${avail < 5 ? 'text-orange-600' : 'text-green-600'}`}>
             {avail}
           </span>
         );
       },
-    },
-    {
-      key: 'quantity_reserved',
-      header: ar ? 'محجوز' : 'Reserved',
-      className: 'text-end',
-      render: r => <span className="text-erp-muted text-sm tabular-nums">{r.quantity_reserved}</span>,
-    },
-    {
-      key: 'quantity_held',
-      header: ar ? 'الإجمالي' : 'Total Held',
-      className: 'text-end',
-      render: r => <span className="font-bold tabular-nums">{r.quantity_held}</span>,
     },
   ];
 
@@ -131,7 +117,7 @@ export function RepStockView() {
         </div>
 
         {/* Low stock warning */}
-        {rows.some(r => (r.quantity_held - r.quantity_reserved) < 5 && r.quantity_held > 0) && (
+        {rows.some(r => r.quantity_held < 5 && r.quantity_held > 0) && (
           <div className="bg-orange-50 border border-orange-200 rounded-lg px-4 py-3 text-sm text-orange-700">
             {ar ? '⚠️ بعض الأصناف وصلت للحد الأدنى. يُنصح بطلب تجديد المخزون.' : '⚠️ Some items are running low. Consider requesting a stock replenishment.'}
           </div>

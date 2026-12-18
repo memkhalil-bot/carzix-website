@@ -2,10 +2,7 @@ import { useEffect, useState, useRef, useCallback } from 'react';
 import { useLocation } from 'wouter';
 import {
   Play, Square, MapPin, Clock, TrendingUp, Package, FileText,
-  Users, Calendar, DollarSign, Target, Receipt, ArrowRightLeft,
-  ChevronRight, AlertCircle, Loader2,
-  ShoppingCart, Gift, BarChart2, Clipboard, RefreshCw,
-  CalculatorIcon,
+  Target, ChevronRight, AlertCircle, Loader2, BarChart2, RefreshCw,
 } from 'lucide-react';
 import { Shell } from '../../components/layout/Shell';
 import { supabase } from '../../lib/supabase';
@@ -57,6 +54,7 @@ function elapsed(startTime: string): string {
 export function RepWorkspace() {
   const { lang } = useLang();
   const { user } = useAuth();
+  const sessionActionsReady = false; // enable only after server RPC and access-control acceptance tests
   const [, navigate] = useLocation();
   const ar = lang === 'ar';
 
@@ -107,7 +105,7 @@ export function RepWorkspace() {
 
       const today = new Date().toISOString().slice(0, 10);
 
-      const [sessRes, visitRes, invRes, commRes, stockRes, targetRes] = await Promise.all([
+      const [sessRes, visitRes, commRes, stockRes, targetRes] = await Promise.all([
         // Active session today
         supabase
           .from('rep_work_sessions')
@@ -122,12 +120,6 @@ export function RepWorkspace() {
           .select('id', { count: 'exact', head: true })
           .eq('employee_id', empRow.id)
           .eq('visit_date', today),
-        // Today's invoices and sales
-        supabase
-          .from('sales_invoices')
-          .select('id,total_amount,status')
-          .eq('status', 'confirmed')
-          .gte('issue_date', today),
         // Commission this month
         supabase
           .from('commission_records')
@@ -155,13 +147,14 @@ export function RepWorkspace() {
       if (sessRes.data) setSession(sessRes.data as WorkSession);
       else setSession(null);
 
-      const totalSales = (invRes.data ?? []).reduce((s: number, r: any) => s + (r.total_amount ?? 0), 0);
+      const error = sessRes.error ?? visitRes.error ?? commRes.error ?? stockRes.error ?? targetRes.error;
+      if (error) { setMsg(error.message); return; }
       const totalComm = (commRes.data ?? []).reduce((s: number, r: any) => s + (r.commission_amount ?? 0), 0);
 
       setStats({
         visits: visitRes.count ?? 0,
-        invoices: invRes.data?.length ?? 0,
-        sales: totalSales,
+        invoices: 0,
+        sales: 0,
         commission: totalComm,
         new_customers: 0,
         collections: 0,
@@ -185,6 +178,7 @@ export function RepWorkspace() {
   useEffect(() => { load(); }, [load]);
 
   const handleStartWork = async () => {
+    if (!sessionActionsReady) return;
     setWorking(true);
     setMsg('');
     try {
@@ -203,6 +197,7 @@ export function RepWorkspace() {
   };
 
   const handleEndWork = async () => {
+    if (!sessionActionsReady) return;
     if (!session) return;
     setWorking(true);
     setMsg('');
@@ -222,24 +217,10 @@ export function RepWorkspace() {
     }
   };
 
-  // Target progress (sum of invoices this period / target_amount)
-  const targetProgress = target ? Math.min(100, (stats.sales / target.target_amount) * 100) : 0;
-
   const quickActions = [
     { icon: FileText,         label: ar ? 'فاتورة جديدة'       : 'New Invoice',       href: '/erp/field-sales/my-invoice',   color: 'bg-erp-primary text-white' },
     { icon: MapPin,           label: ar ? 'زيارة جديدة'        : 'New Visit',         href: '/erp/field-sales/visits',        color: 'bg-green-600 text-white' },
     { icon: Package,          label: ar ? 'مخزوني'             : 'My Stock',          href: '/erp/field-sales/my-stock',      color: 'bg-orange-500 text-white' },
-    { icon: Users,            label: ar ? 'عملائي'             : 'My Customers',      href: '/erp/sales/customers',           color: 'bg-purple-600 text-white' },
-    { icon: Calendar,         label: ar ? 'خطة الزيارات'       : 'Visit Plan',        href: '/erp/field-sales/visits',        color: 'bg-sky-500 text-white' },
-    { icon: DollarSign,       label: ar ? 'التحصيلات'          : 'Collections',       href: '/erp/field-sales/collections',   color: 'bg-teal-600 text-white' },
-    { icon: Target,           label: ar ? 'أهدافي'             : 'My Targets',        href: '/erp/field-sales/my-targets',    color: 'bg-yellow-500 text-white' },
-    { icon: TrendingUp,       label: ar ? 'عمولاتي'            : 'My Commissions',    href: '/erp/field-sales/my-commissions', color: 'bg-erp-gold text-white' },
-    { icon: ArrowRightLeft,   label: ar ? 'طلب مخزون'          : 'Stock Request',     href: '/erp/field-sales/stock-request', color: 'bg-indigo-600 text-white' },
-    { icon: Receipt,          label: ar ? 'المرتجعات'          : 'Returns',           href: '/erp/sales/returns',             color: 'bg-red-500 text-white' },
-    { icon: Clipboard,        label: ar ? 'المصاريف'           : 'Expenses',          href: '/erp/field-sales/expenses',      color: 'bg-pink-500 text-white' },
-    { icon: ShoppingCart,     label: ar ? 'عروض الأسعار'       : 'Quotations',        href: '/erp/sales/quotations',          color: 'bg-cyan-600 text-white' },
-    { icon: Gift,             label: ar ? 'العينات'            : 'Samples',           href: '/erp/field-sales/samples',       color: 'bg-lime-600 text-white' },
-    { icon: CalculatorIcon,   label: ar ? 'حاسبة التخفيف'      : 'Dilution Calc',     href: '/erp/field-sales/dilution',      color: 'bg-slate-600 text-white' },
     { icon: BarChart2,        label: ar ? 'الإغلاق اليومي'     : 'Daily Closing',     href: '/erp/field-sales/daily-closing', color: 'bg-erp-primary text-white' },
   ];
 
@@ -307,7 +288,7 @@ export function RepWorkspace() {
             </div>
             <button
               onClick={session ? handleEndWork : handleStartWork}
-              disabled={working}
+              disabled={working || !sessionActionsReady}
               className={`shrink-0 flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold text-sm transition-colors disabled:opacity-50 ${
                 session
                   ? 'bg-red-600 hover:bg-red-700 text-white'
@@ -337,12 +318,13 @@ export function RepWorkspace() {
           )}
         </div>
 
+        {!sessionActionsReady && <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 text-amber-900 p-3 text-sm">{ar ? 'جلسات العمل والإصدار الميداني غير مفعّلين حتى اكتمال التحقق من الخادم.' : 'Work sessions and field posting are unavailable until server verification is complete.'}</p>}
         {/* Today's stats */}
         <div className="grid grid-cols-3 gap-3">
           {[
-            { label: ar ? 'الزيارات' : 'Visits',     value: stats.visits,                 color: 'text-blue-600'  },
-            { label: ar ? 'الفواتير'  : 'Invoices',   value: stats.invoices,               color: 'text-green-600' },
-            { label: ar ? 'المبيعات'  : 'Sales',      value: fmtQAR(stats.sales), color: 'text-erp-primary', small: true },
+            { label: ar ? 'الزيارات' : 'Visits',     value: stats.visits,                 color: 'text-erp-primary'  },
+            { label: ar ? 'الفواتير'  : 'Invoices',   value: '—',               color: 'text-green-600' },
+            { label: ar ? 'المبيعات'  : 'Sales',      value: '—', color: 'text-erp-primary', small: true },
           ].map(s => (
             <div key={s.label} className="bg-white rounded-xl border border-erp-border p-3 text-center">
               <p className={`font-bold text-lg ${s.color} ${s.small ? 'text-base' : ''}`}>{s.value}</p>
@@ -370,17 +352,8 @@ export function RepWorkspace() {
             </div>
             {target ? (
               <>
-                <div className="flex items-end gap-1">
-                  <span className="font-bold text-erp-text text-sm">{Math.round(targetProgress)}%</span>
-                  <span className="text-xs text-erp-muted mb-0.5">{ar ? 'مكتمل' : 'of target'}</span>
-                </div>
-                <div className="mt-2 h-2 bg-gray-100 rounded-full overflow-hidden">
-                  <div
-                    className="h-full bg-erp-primary rounded-full transition-all"
-                    style={{ width: `${targetProgress}%` }}
-                  />
-                </div>
-                <p className="text-xs text-erp-muted mt-1">{fmtQAR(target.target_amount)}</p>
+                <p className="font-bold text-erp-text">{fmtQAR(target.target_amount)}</p>
+                <p className="text-xs text-erp-muted mt-1">{ar ? 'نسبة الإنجاز غير متاحة حتى ربط الفواتير بالمندوب' : 'Progress unavailable pending representative invoice linkage'}</p>
               </>
             ) : (
               <p className="text-sm text-erp-muted">{ar ? 'لا يوجد هدف نشط' : 'No active target'}</p>
@@ -423,7 +396,7 @@ export function RepWorkspace() {
           <h3 className="text-sm font-semibold text-erp-text mb-3">
             {ar ? 'الإجراءات السريعة' : 'Quick Actions'}
           </h3>
-          <div className="grid grid-cols-5 gap-2">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             {quickActions.map(action => {
               const Icon = action.icon;
               return (

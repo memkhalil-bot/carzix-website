@@ -13,7 +13,6 @@ interface CustodyItem {
   quantity_held: number;
   product_name: string;
   sku: string;
-  unit_price: number;
 }
 
 interface LineItem {
@@ -24,13 +23,13 @@ interface LineItem {
   line_total: number;
 }
 
-interface Customer { id: string; name: string; name_ar: string | null; customer_number: string }
+interface Customer { id: string; name: string; name_ar: string | null; customer_number: string; price_tier_id: string | null }
 
 type Step = 'form' | 'confirm' | 'done';
 
 export function RepMobileInvoice() {
   const { lang } = useLang();
-  const { user } = useAuth();
+  const { user, employee } = useAuth();
   const ar = lang === 'ar';
 
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -38,6 +37,12 @@ export function RepMobileInvoice() {
   const [employeeId, setEmployeeId] = useState<string | null>(null);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [companyName, setCompanyName] = useState('CARZIX');
+  const [defaultTier, setDefaultTier] = useState<string | null>(null);
+  const [prices, setPrices] = useState<Record<string, number>>({});
+  const [pricingError, setPricingError] = useState('');
+  // Financial posting stays locked until the atomic backend is migrated and verified.
+  const postingReady = false;
+  const isRepresentative = employee?.roles.includes('sales_rep') ?? false;
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState('');
@@ -67,7 +72,7 @@ export function RepMobileInvoice() {
       const today = new Date().toISOString().slice(0, 10);
 
       const [custRes, custodyRes, sessRes] = await Promise.all([
-        supabase.from('customers').select('id,name,name_ar,customer_number').eq('is_active', true).order('name').limit(500),
+        supabase.from('customers').select('id,name,name_ar,customer_number,price_tier_id').eq('is_active', true).order('name').limit(500),
         supabase.from('rep_stock_custody')
           .select('variant_id,quantity_held,product_variants(sku,size,products(name,name_ar))')
           .eq('employee_id', empRow.id)
@@ -86,19 +91,23 @@ export function RepMobileInvoice() {
         quantity_held: r.quantity_held,
         product_name: ar ? (r.product_variants?.products?.name_ar || r.product_variants?.products?.name || '') : (r.product_variants?.products?.name || ''),
         sku: r.product_variants?.sku ?? '',
-        unit_price: 0,
       })));
-      if (sessRes.data) setSessionId(sessRes.data.id);
+      const loadError = custRes.error ?? custodyRes.error ?? sessRes.error;
+      if (loadError) setMsg(loadError.message);
+      setSessionId(sessRes.data?.id ?? null);
+      const { data: defaultPriceTier, error: tierError } = await supabase.from('price_tiers').select('id').eq('is_default',true).eq('is_active',true).maybeSingle();
+      if (tierError) setMsg(tierError.message);
+      setDefaultTier(defaultPriceTier?.id ?? null);
 
       // Company name — fetch from settings with graceful fallback
       supabase
         .from('company_settings')
-        .select('company_name_en, company_name_ar')
+        .select('company_name, company_name_ar')
         .limit(1)
         .maybeSingle()
         .then(({ data: cs }) => {
           if (cs) {
-            const name = ar ? ((cs as any).company_name_ar || (cs as any).company_name_en) : (cs as any).company_name_en;
+            const name = ar ? ((cs as any).company_name_ar || (cs as any).company_name) : (cs as any).company_name;
             if (name) setCompanyName(name as string);
           }
         }, () => { /* silently keep 'CARZIX' */ });
@@ -108,6 +117,32 @@ export function RepMobileInvoice() {
   }, [ar, user?.id]);
 
   useEffect(() => { load(); }, [load]);
+
+  const tierId = customers.find(c => c.id === form.customer_id)?.price_tier_id ?? defaultTier;
+  useEffect(() => {
+    let active = true;
+    setPrices({});
+    setPricingError('');
+    if (!form.customer_id || !tierId) return;
+    supabase.from('variant_prices').select('variant_id,unit_price,effective_from')
+      .eq('price_tier_id',tierId).eq('is_approved',true).eq('currency','QAR')
+      .lte('effective_from',form.issue_date).or('effective_to.is.null,effective_to.gte.'+form.issue_date)
+      .order('effective_from',{ascending:false})
+      .then(({data,error}) => {
+        if (!active) return;
+        if (error) { setPricingError(error.message); return; }
+        const next: Record<string,number> = {};
+        for (const row of data ?? []) if (!(row.variant_id in next)) next[row.variant_id] = Number(row.unit_price);
+        setPrices(next);
+      });
+    return () => { active = false; };
+  }, [form.customer_id, form.issue_date, tierId]);
+  useEffect(() => {
+    setItems(current => current.map(item => {
+      const unit_price = prices[item.variant_id] ?? 0;
+      return {...item, unit_price, discount_pct:0, line_total:Number((item.quantity*unit_price).toFixed(3))};
+    }));
+  }, [prices]);
 
   const recalcLine = (item: LineItem): LineItem => {
     const total = item.quantity * item.unit_price * (1 - item.discount_pct / 100);
@@ -121,8 +156,7 @@ export function RepMobileInvoice() {
         const next = { ...it, [field]: field === 'variant_id' ? val : (parseFloat(String(val)) || 0) };
         // Auto-fill price from custody when product selected
         if (field === 'variant_id') {
-          const c = custody.find(c => c.variant_id === val);
-          if (c) next.unit_price = c.unit_price;
+          next.unit_price = prices[String(val)] ?? 0;
         }
         return recalcLine(next);
       });
@@ -134,13 +168,16 @@ export function RepMobileInvoice() {
   const removeItem = (idx: number) => setItems(p => p.filter((_, i) => i !== idx));
 
   const subtotal = items.reduce((s, i) => s + i.line_total, 0);
-  const vatRate = 0.05;
+  const vatRate = 0;
   const vatAmount = parseFloat((subtotal * vatRate).toFixed(3));
   const total = parseFloat((subtotal + vatAmount).toFixed(3));
 
   const selectedCustomer = customers.find(c => c.id === form.customer_id);
 
   const handleSubmit = async () => {
+    if (!postingReady || !isRepresentative) { setMsg(ar ? 'إصدار الفواتير الميدانية متوقف حتى اكتمال التحقق المحاسبي.' : 'Field invoice posting is unavailable pending accounting verification.'); return; }
+    if (!sessionId) { setMsg(ar ? 'ابدأ جلسة العمل أولاً' : 'Start a work session first'); return; }
+    if (items.some(i => !(i.variant_id in prices) || i.unit_price !== prices[i.variant_id] || i.unit_price <= 0)) { setMsg(ar ? 'لا يوجد سعر معتمد لبعض الأصناف' : 'Some items have no approved price'); return; }
     if (!form.customer_id) { setMsg(ar ? 'اختر العميل' : 'Select a customer'); return; }
     if (items.some(i => !i.variant_id || i.quantity <= 0)) { setMsg(ar ? 'أضف منتجاً صحيحاً' : 'Add at least one valid item'); return; }
     if (!employeeId) { setMsg(ar ? 'خطأ في بيانات المندوب' : 'Employee not found'); return; }
@@ -443,6 +480,8 @@ export function RepMobileInvoice() {
           </div>
         )}
 
+        {!postingReady && <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 text-amber-900 p-3 text-sm">{ar ? 'معاينة فقط: إصدار الفواتير متوقف لحين تأمين الربط المحاسبي والمخزني.' : 'Preview only: posting is disabled until accounting and inventory integration is verified.'}</p>}
+        {pricingError && <p role="alert" className="text-red-700 text-sm">{pricingError}</p>}
         {!sessionId && (
           <div className="bg-orange-50 border border-orange-200 text-orange-700 rounded-lg px-4 py-3 text-sm">
             {ar ? 'تنبيه: لم تبدأ جلسة عمل. يُنصح ببدء العمل أولاً.' : 'Note: No active work session. Consider starting your work day first.'}
@@ -564,8 +603,10 @@ export function RepMobileInvoice() {
                       type="number"
                       min="0"
                       step="0.01"
-                      value={item.unit_price}
-                      onChange={e => updateItem(idx, 'unit_price', e.target.value)}
+                      value={item.variant_id in prices ? item.unit_price : ''}
+                      placeholder={ar ? 'غير معتمد' : 'No approved price'}
+                      readOnly
+                      aria-readonly="true"
                       className="w-full border border-erp-border rounded-lg px-2 py-1.5 text-sm"
                     />
                   </div>
@@ -576,7 +617,8 @@ export function RepMobileInvoice() {
                       min="0"
                       max="100"
                       value={item.discount_pct}
-                      onChange={e => updateItem(idx, 'discount_pct', e.target.value)}
+                      readOnly
+                      aria-readonly="true"
                       className="w-full border border-erp-border rounded-lg px-2 py-1.5 text-sm"
                     />
                   </div>
@@ -593,10 +635,6 @@ export function RepMobileInvoice() {
             <div className="flex justify-between text-sm text-erp-muted">
               <span>{ar ? 'المجموع قبل الضريبة' : 'Subtotal'}</span>
               <span>{fmtQAR(subtotal)}</span>
-            </div>
-            <div className="flex justify-between text-sm text-erp-muted">
-              <span>{ar ? 'ضريبة القيمة المضافة (5%)' : 'VAT (5%)'}</span>
-              <span>{fmtQAR(vatAmount)}</span>
             </div>
             <div className="flex justify-between font-bold text-erp-text">
               <span>{ar ? 'الإجمالي' : 'Total'}</span>
@@ -621,13 +659,13 @@ export function RepMobileInvoice() {
         {/* Submit */}
         <button
           onClick={handleSubmit}
-          disabled={saving}
+          disabled={saving || !postingReady || !isRepresentative}
           className="w-full flex items-center justify-center gap-2 bg-erp-primary hover:bg-erp-primary-hover text-white py-4 rounded-xl font-semibold text-base transition-colors disabled:opacity-50"
         >
           {saving ? (
             <><Loader2 className="w-5 h-5 animate-spin" /> {ar ? 'جاري الإصدار...' : 'Posting...'}</>
           ) : (
-            ar ? `إصدار الفاتورة — ${fmtQAR(total)}` : `Post Invoice — ${fmtQAR(total)}`
+            !postingReady ? (ar ? 'الإصدار متوقف مؤقتاً' : 'Posting temporarily unavailable') : (ar ? `إصدار الفاتورة — ${fmtQAR(total)}` : `Post Invoice — ${fmtQAR(total)}`)
           )}
         </button>
       </div>

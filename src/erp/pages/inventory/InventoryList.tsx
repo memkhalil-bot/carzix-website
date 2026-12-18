@@ -5,6 +5,7 @@ import { StatusPill } from '../../components/ui/StatusPill';
 import { supabase } from '../../lib/supabase';
 import { useLang } from '../../contexts/LangContext';
 import { t } from '../../i18n';
+import { fmtQAR } from '../../lib/format';
 
 interface StockRow {
   variant_id: string;
@@ -16,6 +17,8 @@ interface StockRow {
   minimum_stock: number;
   average_cost_usd: number;
   stock_value_usd: number;
+  average_cost_qar: number | null;
+  stock_value_qar: number | null;
   is_low_stock: boolean;
   warehouse_name: string;
 }
@@ -25,12 +28,28 @@ export function InventoryList() {
   const [rows, setRows] = useState<StockRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const [error, setError] = useState('');
+  const [rate, setRate] = useState<number | null>(null);
 
   useEffect(() => {
-    supabase.rpc('erp_stock_overview').then(({ data }) => {
-      if (data) setRows(data as StockRow[]);
-      setLoading(false);
-    });
+    let active = true;
+    Promise.all([
+      supabase.rpc('erp_stock_overview'),
+      supabase.from('company_settings').select('usd_to_qar_rate').limit(1).maybeSingle(),
+    ]).then(([stock, settings]) => {
+      if (!active) return;
+      if (stock.error) { setError(stock.error.message); return; }
+      const candidate = Number(settings.data?.usd_to_qar_rate);
+      const validRate = !settings.error && Number.isFinite(candidate) && candidate > 0 ? candidate : null;
+      setRate(validRate);
+      setRows(((stock.data ?? []) as StockRow[]).map(row => ({
+        ...row,
+        average_cost_qar: validRate === null ? null : Number(row.average_cost_usd) * validRate,
+        stock_value_qar: validRate === null ? null : Number(row.stock_value_usd) * validRate,
+      })));
+    }).catch(e => { if (active) setError(e instanceof Error ? e.message : String(e)); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
   }, []);
 
   const filtered = rows.filter(r => {
@@ -42,7 +61,7 @@ export function InventoryList() {
     );
   });
 
-  const totalValue = rows.reduce((s, r) => s + (r.stock_value_usd ?? 0), 0);
+  const totalValue = rate === null ? null : rows.reduce((s, r) => s + (r.stock_value_qar ?? 0), 0);
 
   const columns: Column<StockRow>[] = [
     { key: 'sku', header: t('inventory.sku', lang), sortable: true },
@@ -56,7 +75,7 @@ export function InventoryList() {
     {
       key: 'quantity_on_hand',
       header: t('inventory.onHand', lang),
-      align: 'right',
+      align: 'end',
       sortable: true,
       render: r => (
         <span className={r.is_low_stock ? 'text-red-600 dark:text-red-400 font-semibold' : ''}>
@@ -67,21 +86,21 @@ export function InventoryList() {
     {
       key: 'minimum_stock',
       header: t('inventory.minStock', lang),
-      align: 'right',
+      align: 'end',
       render: r => r.minimum_stock,
     },
     {
-      key: 'average_cost_usd',
-      header: t('inventory.costUSD', lang),
-      align: 'right',
-      render: r => `$${Number(r.average_cost_usd).toFixed(2)}`,
+      key: 'average_cost_qar',
+      header: isAr ? 'التكلفة (ر.ق)' : 'Cost (QAR)',
+      align: 'end',
+      render: r => r.average_cost_qar == null ? '—' : fmtQAR(r.average_cost_qar),
     },
     {
-      key: 'stock_value_usd',
-      header: t('inventory.valueUSD', lang),
-      align: 'right',
+      key: 'stock_value_qar',
+      header: isAr ? 'القيمة (ر.ق)' : 'Value (QAR)',
+      align: 'end',
       sortable: true,
-      render: r => `$${Number(r.stock_value_usd).toFixed(2)}`,
+      render: r => r.stock_value_qar == null ? '—' : fmtQAR(r.stock_value_qar),
     },
     {
       key: 'is_low_stock',
@@ -96,6 +115,8 @@ export function InventoryList() {
   return (
     <Shell title={t('nav.inventory', lang)}>
       <div className="space-y-4">
+        {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-red-700">{error}</p>}
+        {!loading && !error && rate === null && <p role="status" className="rounded-lg bg-amber-50 p-3 text-amber-900">{isAr ? "سعر الصرف المعتمد غير متاح؛ لن نعرض قيمة تقديرية غير مؤكدة." : "Approved exchange rate unavailable; monetary values are withheld."}</p>}
         {/* Summary bar */}
         <div className="flex flex-wrap gap-4 items-center justify-between">
           <div className="flex gap-6 text-sm">
@@ -105,7 +126,7 @@ export function InventoryList() {
             </span>
             <span className="text-gray-500">
               {lang === 'ar' ? 'القيمة الإجمالية:' : 'Total Value:'}{' '}
-              <strong className="text-gray-900 dark:text-white">${totalValue.toFixed(2)}</strong>
+              <strong className="text-gray-900 dark:text-white">{totalValue === null ? '—' : fmtQAR(totalValue)}</strong>
             </span>
             <span className="text-orange-600 dark:text-orange-400">
               {lang === 'ar' ? 'مخزون منخفض:' : 'Low Stock:'}{' '}
@@ -122,8 +143,8 @@ export function InventoryList() {
         </div>
 
         <DataTable
-          data={filtered as any[]}
-          columns={columns as any}
+          data={filtered}
+          columns={columns}
           keyField="variant_id"
           loading={loading}
           emptyMessage={t('common.noData', lang)}
