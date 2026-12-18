@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import * as XLSX from 'xlsx';
+import { DataTable, type Column } from '../../components/ui/DataTable';
 import { Shell } from '../../components/layout/Shell';
 import { useLang } from '../../contexts/LangContext';
 import { useAuth } from '../../contexts/AuthContext';
@@ -96,10 +97,12 @@ export function PriceList() {
         <button disabled={busy||!tierName.trim()||tiers.some(t=>t.name.toLowerCase()===tierName.trim().toLowerCase())} onClick={()=>void perform(async()=>{await createPriceTier(tierName,tierAr);setTierName('');setTierAr('');})} className="border border-erp-border rounded-lg px-3 py-2 text-sm disabled:opacity-50">{ar?'إضافة قائمة أسعار':'Add price tier'}</button>
       </div>}
       <p className="text-xs text-erp-muted">{ar?'الأسعار بالريال القطري لكل حجم. الحفظ ينشئ مسودة بتاريخ اليوم؛ الاعتماد خطوة مستقلة.':'QAR prices per variant. Saving creates a draft dated today; approval is separate.'}</p>
-      {loading?<p>{ar?'جارٍ التحميل…':'Loading…'}</p>:<div className="overflow-x-auto rounded-xl border border-erp-border bg-white dark:bg-gray-900"><table className="w-full text-sm">
-        <thead className="bg-slate-100 dark:bg-slate-800"><tr><th className="p-3 text-start">SKU</th><th className="p-3 text-start">{ar?'المنتج':'Product'}</th><th className="p-3 text-start">{ar?'التكلفة (ر.ق)':'Cost QAR'}</th>{tiers.map(t=><th key={t.id} className="p-3 text-start">{ar?t.name_ar||t.name:t.name}</th>)}</tr></thead>
-        <tbody>{variants.map(v=><tr key={v.id} className="border-t border-erp-border"><td className="p-3">{v.sku}</td><td className="p-3">{ar?v.products.name_ar||v.products.name:v.products.name} — {v.size}</td><td className="p-3">{costs[v.id]==null?'—':costs[v.id].toFixed(2)}</td>{tiers.map(t=>{const pr=current(v.id,t.id), d=drafts[key(v.id,t.id)];return <td key={t.id} className="p-3"><input aria-label={v.sku+' '+t.name} type="number" min="0" step="0.01" disabled={!canEdit||busy} value={d?.unit_price??pr?.unit_price??''} onChange={e=>edit(v.id,t.id,e.target.value)} className="w-28 border border-erp-border rounded p-1.5 bg-transparent"/><div className="text-xs mt-1 text-erp-muted">{margin(costs[v.id],d?.unit_price??pr?.unit_price)===''?'—':margin(costs[v.id],d?.unit_price??pr?.unit_price)+'%'}</div><div className="text-xs mt-1">{d?<span className="text-amber-700">{ar?'تعديل غير محفوظ':'Unsaved'}</span>:pr?(pr.is_approved?<span className="text-green-700">{ar?'معتمد':'Approved'}</span>:<span className="text-amber-700">{ar?'مسودة':'Draft'} {canApprove&&employee&&<button disabled={busy} className="text-erp-primary underline" onClick={()=>void perform(()=>approvePrice(pr.id,employee.id))}>{ar?'اعتماد':'Approve'}</button>}</span>):'—'}</div></td>;})}</tr>)}</tbody>
-      </table></div>}
+      <DataTable data={variants} keyField="id" loading={loading} stickyHeader columns={([
+        { key:'sku', header:'SKU', sortable:true },
+        { key:'products', header:ar?'المنتج':'Product', exportValue:v=> (ar?v.products.name_ar||v.products.name:v.products.name)+' — '+v.size, render:v=>(ar?v.products.name_ar||v.products.name:v.products.name)+' — '+v.size },
+        { key:'cost', header:ar?'التكلفة (ر.ق)':'Cost QAR', align:'end', exportValue:v=>costs[v.id]??'', render:v=>costs[v.id]==null?'—':costs[v.id].toFixed(2) },
+        ...tiers.map((t):Column<(typeof variants)[number]>=>({key:t.id,header:ar?t.name_ar||t.name:t.name,exportValue:v=>drafts[key(v.id,t.id)]?.unit_price??current(v.id,t.id)?.unit_price??'',render:v=>{const pr=current(v.id,t.id), d=drafts[key(v.id,t.id)];return <><input aria-label={v.sku+' '+t.name} type="number" min="0" step="0.01" disabled={!canEdit||busy} value={d?.unit_price??pr?.unit_price??''} onChange={e=>edit(v.id,t.id,e.target.value)} className="w-28 border border-erp-border rounded p-1.5 bg-transparent"/><div className="text-xs mt-1 text-erp-muted">{margin(costs[v.id],d?.unit_price??pr?.unit_price)===''?'—':margin(costs[v.id],d?.unit_price??pr?.unit_price)+'%'}</div><div className="text-xs mt-1">{d?<span className="text-amber-700">{ar?'تعديل غير محفوظ':'Unsaved'}</span>:pr?(pr.is_approved?<span className="text-green-700">{ar?'معتمد':'Approved'}</span>:<span className="text-amber-700">{ar?'مسودة':'Draft'} {canApprove&&employee&&<button disabled={busy} className="text-erp-primary underline" onClick={()=>void perform(()=>approvePrice(pr.id,employee.id))}>{ar?'اعتماد':'Approve'}</button>}</span>):'—'}</div></>;}}))
+      ] satisfies Column<(typeof variants)[number]>[])} />
     </div>
   </Shell>;
 }
