@@ -6,7 +6,7 @@ CREATE TABLE product_variants(id uuid PRIMARY KEY, sku text,is_active boolean DE
 CREATE TABLE inventory(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),variant_id uuid REFERENCES product_variants(id),warehouse_id uuid REFERENCES warehouses(id),quantity_on_hand numeric(12,3) NOT NULL CHECK(quantity_on_hand>=0),quantity_reserved numeric(12,3) DEFAULT 0,average_cost_usd numeric(12,4) DEFAULT 0,updated_at timestamptz DEFAULT now(),UNIQUE(variant_id,warehouse_id));
 CREATE TABLE inventory_transactions(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),txn_number text UNIQUE,txn_type inventory_txn_type,variant_id uuid REFERENCES product_variants(id),warehouse_id uuid REFERENCES warehouses(id),quantity numeric(12,3),unit_cost_usd numeric(12,4),reference_type text,reference_id uuid,note text,performed_by uuid);
 CREATE SEQUENCE inventory_txn_seq;
-CREATE FUNCTION public.erp_has_permission(p_resource text,p_action permission_action) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
+CREATE FUNCTION public.erp_has_permission(p_resource text,p_action permission_action) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER AS $
  SELECT p_resource='inventory' AND p_action='edit' AND EXISTS(SELECT 1 FROM employees WHERE id=erp_field_private.actor_id()) AND erp_field_private.has_role(ARRAY['owner','admin'])
 $$;
 CREATE FUNCTION public.erp_my_employee() RETURNS uuid LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $ SELECT id FROM employees WHERE id=erp_field_private.actor_id() $;

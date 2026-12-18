@@ -14,7 +14,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.7.0
       - name: Start disposable Supabase (never linked)
         run: |
           mkdir -p "$RUNNER_TEMP/field-local"
