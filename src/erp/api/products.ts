@@ -116,3 +116,10 @@ export async function createPriceTier(name: string, name_ar: string): Promise<vo
   const { error } = await supabase.from('price_tiers').insert({ name: name.trim(), name_ar: name_ar.trim() || null, is_default: false, is_active: true }).select('id').single();
   if (error) throw error;
 }
+
+export async function deleteProducts(ids:string[]):Promise<void>{
+  if(!ids.length)return;
+  const {data,error}=await supabase.from('products').delete().in('id',ids).select('id');
+  if(error)throw error;
+  if(data?.length!==ids.length)throw new Error('Some products could not be deleted. Refresh the list.');
+}

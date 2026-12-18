@@ -19,6 +19,7 @@ import { PurchaseOrderList } from './pages/procurement/PurchaseOrderList';
 import { GoodsReceiptList } from './pages/procurement/GoodsReceiptList';
 import { SupplierInvoiceList } from './pages/procurement/SupplierInvoiceList';
 import { LandedCostList } from './pages/procurement/LandedCostList';
+import { DiscountPolicies } from './pages/sales/DiscountPolicies';
 import { QuotationList } from './pages/sales/QuotationList';
 import { SalesOrderList } from './pages/sales/SalesOrderList';
 import { SalesInvoiceList } from './pages/sales/SalesInvoiceList';
@@ -168,6 +169,7 @@ function GuardedRoutes() {
       <Route path="/erp/procurement/landed-costs">{() => <G component={LandedCostList} resource="procurement" />}</Route>
 
       {/* Sales */}
+      <Route path="/erp/sales/discount-policies">{() => <G component={DiscountPolicies} resource="sales" />}</Route>
       <Route path="/erp/sales/quotations">{() => <G component={QuotationList} resource="sales" />}</Route>
       <Route path="/erp/sales/orders">{() => <G component={SalesOrderList} resource="sales" />}</Route>
       <Route path="/erp/sales/invoices">{() => <G component={SalesInvoiceList} resource="sales" />}</Route>

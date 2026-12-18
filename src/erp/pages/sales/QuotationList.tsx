@@ -10,7 +10,7 @@ import { useLang } from '../../contexts/LangContext';
 import { t } from '../../i18n';
 import { fetchQuotations, createQuotation } from '../../api/sales';
 import { fetchCustomers } from '../../api/customers';
-import { fetchAllVariants } from '../../api/products';
+import { fetchAllVariants, fetchAllPrices, fetchPriceTiers } from '../../api/products';
 import type { Quotation } from '../../api/types';
 import { fmtQAR, fmtDate, todayISO } from '../../lib/format';
 
@@ -21,6 +21,8 @@ export function QuotationList() {
   const [rows, setRows] = useState<Quotation[]>([]);
   const [customers, setCustomers] = useState<any[]>([]);
   const [variants, setVariants] = useState<any[]>([]);
+  const [prices,setPrices]=useState<(Awaited<ReturnType<typeof fetchAllPrices>>[number]&{effective_from:string;effective_to:string|null})[]>([]);
+  const [tiers,setTiers]=useState<Awaited<ReturnType<typeof fetchPriceTiers>>>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
@@ -34,8 +36,8 @@ export function QuotationList() {
 
   const load = () => {
     setLoading(true);
-    Promise.all([fetchQuotations(), fetchCustomers(), fetchAllVariants()])
-      .then(([q, c, v]) => { setRows(q); setCustomers(c); setVariants(v); })
+    Promise.all([fetchQuotations(), fetchCustomers(), fetchAllVariants(),fetchAllPrices(),fetchPriceTiers()])
+      .then(([q, c, v,p,t]) => { setRows(q); setCustomers(c); setVariants(v); setPrices(p as typeof prices);setTiers(t); })
       .catch(e => setMsg(e.message))
       .finally(() => setLoading(false));
   };
@@ -44,13 +46,16 @@ export function QuotationList() {
   const filtered = rows.filter(r => {
     const q = search.toLowerCase();
     const rr = r as any;
-    if (q && !rr.qtn_number?.toLowerCase().includes(q) && !(r.customers as any)?.name?.toLowerCase().includes(q)) return false;
+    if (q && !rr.quotation_number?.toLowerCase().includes(q) && !(r.customers as any)?.name?.toLowerCase().includes(q)) return false;
     if (statusFilter && r.status !== statusFilter) return false;
-    if (dateFrom && rr.issue_date < dateFrom) return false;
+    if (dateFrom && rr.created_at?.slice(0,10) < dateFrom) return false;
     if (dateTo && rr.issue_date > dateTo) return false;
     return true;
   });
 
+  const customer=customers.find(c=>c.id===form.customer_id);
+  const tier=tiers.find(t=>t.is_active!==false&&t.id===(customer?.price_tier_id||tiers.find(t=>t.is_default&&t.is_active!==false)?.id));
+  const approvedPrice=(id:string)=>{const today=todayISO();return prices.filter(p=>p.variant_id===id&&p.price_tier_id===tier?.id&&p.is_approved&&p.effective_from<=today&&(!p.effective_to||p.effective_to>=today)).sort((a,b)=>b.effective_from.localeCompare(a.effective_from))[0]?.unit_price;};
   const lineTotal = (i: LineItem) => i.quantity * i.unit_price * (1 - i.discount_pct / 100);
   const subtotal = items.reduce((s, i) => s + lineTotal(i), 0);
 
@@ -61,7 +66,7 @@ export function QuotationList() {
   const handleCreate = async () => {
     if (!form.customer_id) return;
     const validItems = items.filter(i => i.variant_id && i.quantity > 0);
-    if (!validItems.length) return;
+    if (!validItems.length||validItems.length!==items.length||!tier||validItems.some(i=>approvedPrice(i.variant_id)==null||Number(approvedPrice(i.variant_id))!==i.unit_price||i.unit_price<=0||i.discount_pct!==0)){setMsg(isAr?'اختر عميلًا وأصنافًا لها سعر معتمد. الخصومات الاستثنائية غير مفعلة حتى اعتماد السياسة.':'Select a customer and approved prices. Exceptional discounts are disabled pending policy approval.');return;}
     setSaving(true);
     try {
       await createQuotation({ ...form, items: validItems });
@@ -72,10 +77,10 @@ export function QuotationList() {
   };
 
   const columns: Column<Quotation>[] = [
-    { key: 'id', header: t('sales.quotationNumber', lang), sortable: false, render: r => (r as any).qtn_number || '—' },
+    { key: 'id', header: t('sales.quotationNumber', lang), sortable: false, render: r => (r as any).quotation_number || '—' },
     { key: 'customer_id', header: t('sales.customer', lang), render: r => { const c = r.customers as any; return isAr ? c?.name_ar || c?.name || '—' : c?.name || '—'; } },
-    { key: 'issue_date', header: t('sales.issueDate', lang), render: r => fmtDate((r as any).issue_date) },
-    { key: 'expiry_date', header: lang === 'ar' ? 'تاريخ الانتهاء' : 'Expiry', render: r => r.expiry_date ? fmtDate(r.expiry_date) : '—' },
+    { key: 'issue_date', header: t('sales.issueDate', lang), render: r => fmtDate((r as any).created_at) },
+    { key: 'expiry_date', header: lang === 'ar' ? 'تاريخ الانتهاء' : 'Expiry', render: r => (r as any).valid_until ? fmtDate((r as any).valid_until) : '—' },
     { key: 'status', header: t('common.status', lang), render: r => <StatusPill status={r.status} label={r.status} /> },
     { key: 'total_amount', header: t('common.total', lang), align: 'right', render: r => fmtQAR(r.total_amount || 0) },
   ];
@@ -114,15 +119,16 @@ export function QuotationList() {
       <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)} title={lang === 'ar' ? 'عرض سعر جديد' : 'New Quotation'} width="w-[600px]"
         footer={<>
           <button onClick={() => setDrawerOpen(false)} className="px-4 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg text-gray-700 dark:text-gray-300">{t('common.cancel', lang)}</button>
-          <button onClick={handleCreate} disabled={saving} className="px-4 py-2 text-sm bg-erp-primary hover:bg-erp-primary-hover text-white rounded-lg font-medium disabled:opacity-50">{saving ? t('common.loading', lang) : t('common.save', lang)}</button>
+          <button onClick={handleCreate} disabled={saving||!tier||items.some(i=>!i.variant_id||i.unit_price<=0)} className="px-4 py-2 text-sm bg-erp-primary hover:bg-erp-primary-hover text-white rounded-lg font-medium disabled:opacity-50">{saving ? t('common.loading', lang) : t('common.save', lang)}</button>
         </>}>
         <div className="space-y-4">
-          <FormField as="select" label={t('sales.customer', lang)} required value={form.customer_id} onChange={e => setForm(p => ({ ...p, customer_id: e.target.value }))}>
+          <FormField as="select" label={t('sales.customer', lang)} required value={form.customer_id} onChange={e => {setForm(p => ({ ...p, customer_id: e.target.value }));setItems([{variant_id:'',quantity:1,unit_price:0,discount_pct:0}]);}}>
             <option value="">—</option>
             {customers.map(c => <option key={c.id} value={c.id}>{isAr ? c.name_ar || c.name : c.name}</option>)}
           </FormField>
+          <p className="text-sm text-erp-muted">{isAr?'نوع العميل / قائمة الأسعار: ':'Customer pricing tier: '}{tier?(isAr?tier.name_ar||tier.name:tier.name):'—'}</p>
           <div className="grid grid-cols-2 gap-3">
-            <FormField label={t('sales.issueDate', lang)} type="date" value={form.issue_date} onChange={e => setForm(p => ({ ...p, issue_date: e.target.value }))} />
+            <FormField label={t('sales.issueDate', lang)} type="date" value={form.issue_date} disabled />
             <FormField label={lang === 'ar' ? 'تاريخ الانتهاء' : 'Expiry Date'} type="date" value={form.expiry_date} onChange={e => setForm(p => ({ ...p, expiry_date: e.target.value }))} />
           </div>
           <FormField as="textarea" label={t('common.notes', lang)} value={form.notes} onChange={e => setForm(p => ({ ...p, notes: e.target.value }))} rows={2} />
@@ -135,22 +141,22 @@ export function QuotationList() {
             <div className="text-xs grid grid-cols-[1fr_60px_90px_60px_80px_24px] gap-1 mb-1 text-gray-500 px-0.5">
               <span>{lang === 'ar' ? 'المنتج' : 'Product'}</span>
               <span className="text-center">{lang === 'ar' ? 'الكمية' : 'Qty'}</span>
-              <span className="text-right">{lang === 'ar' ? 'السعر' : 'Price'}</span>
+              <span className="text-end">{lang === 'ar' ? 'السعر' : 'Price'}</span>
               <span className="text-center">{lang === 'ar' ? 'خصم%' : 'Disc%'}</span>
-              <span className="text-right">{lang === 'ar' ? 'الإجمالي' : 'Total'}</span>
+              <span className="text-end">{lang === 'ar' ? 'الإجمالي' : 'Total'}</span>
               <span />
             </div>
             {items.map((item, i) => (
               <div key={i} className="grid grid-cols-[1fr_60px_90px_60px_80px_24px] gap-1.5 items-center text-xs mb-1.5">
-                <select value={item.variant_id} onChange={e => updateLine(i, { variant_id: e.target.value })}
+                <select value={item.variant_id} disabled={!customer||!tier} onChange={e => updateLine(i, { variant_id: e.target.value,unit_price:Number(approvedPrice(e.target.value)??0),discount_pct:0 })}
                   className="rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-erp-text dark:text-gray-100 px-2 py-1.5">
                   <option value="">—</option>
-                  {variants.map(v => { const name = isAr ? v.products?.name_ar || v.products?.name : v.products?.name; return <option key={v.id} value={v.id}>{name} {v.size}</option>; })}
+                  {variants.map(v => { const name = isAr ? v.products?.name_ar || v.products?.name : v.products?.name; return <option key={v.id} value={v.id} disabled={!(Number(approvedPrice(v.id))>0)}>{name} {v.size}</option>; })}
                 </select>
                 <input type="number" min="1" value={item.quantity} onChange={e => updateLine(i, { quantity: parseInt(e.target.value) || 1 })} className="rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-erp-text dark:text-gray-100 px-2 py-1.5 text-center" />
-                <input type="number" min="0" step="0.01" value={item.unit_price} onChange={e => updateLine(i, { unit_price: parseFloat(e.target.value) || 0 })} className="rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-erp-text dark:text-gray-100 px-2 py-1.5 text-right" />
-                <input type="number" min="0" max="100" step="0.1" value={item.discount_pct} onChange={e => updateLine(i, { discount_pct: parseFloat(e.target.value) || 0 })} className="rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-erp-text dark:text-gray-100 px-2 py-1.5 text-center" />
-                <span className="text-right font-medium tabular-nums">{fmtQAR(lineTotal(item))}</span>
+                <input type="number" min="0" step="0.01" value={item.unit_price || ""} readOnly aria-label={isAr?"السعر المعتمد":"Approved price"} className="rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-erp-text dark:text-gray-100 px-2 py-1.5 text-end" />
+                <input type="number" min="0" max="100" step="0.1" value={item.discount_pct} readOnly title={isAr?"الخصم غير مفعل حتى اعتماد السياسة":"Discount disabled pending policy approval"} className="rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-erp-text dark:text-gray-100 px-2 py-1.5 text-center" />
+                <span className="text-end font-medium tabular-nums">{fmtQAR(lineTotal(item))}</span>
                 <button onClick={() => removeLine(i)} className="text-gray-400 hover:text-red-500">×</button>
               </div>
             ))}

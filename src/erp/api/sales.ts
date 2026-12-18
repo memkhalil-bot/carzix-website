@@ -15,25 +15,10 @@ export async function createQuotation(fields: {
   customer_id: string; expiry_date?: string; notes?: string;
   items: { variant_id: string; quantity: number; unit_price: number; discount_pct: number }[];
 }) {
-  const qtnNumber = await nextDocNumber('QTN');
-  const subtotal = fields.items.reduce((s, i) => s + i.quantity * i.unit_price * (1 - i.discount_pct / 100), 0);
-  const { data: qtn, error } = await supabase
-    .from('quotations')
-    .insert({
-      quotation_number: qtnNumber, customer_id: fields.customer_id,
-      valid_until: fields.expiry_date ?? null, notes: fields.notes ?? null,
-      status: 'draft', subtotal, total_amount: subtotal,
-    })
-    .select()
-    .single();
-  if (error) throw error;
-  if (fields.items.length > 0) {
-    const { error: ie } = await supabase.from('quotation_items').insert(
-      fields.items.map(i => ({ ...i, quotation_id: qtn.id }))
-    );
-    if (ie) throw ie;
-  }
-  return qtn;
+  const {data,error}=await supabase.rpc('create_erp_quotation_draft',{p_customer_id:fields.customer_id,p_expiry_date:fields.expiry_date||null,p_notes:fields.notes||null,p_items:fields.items});
+  if(error)throw error;
+  return data;
+
 }
 
 // Sales orders

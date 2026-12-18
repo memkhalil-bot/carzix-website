@@ -41,6 +41,7 @@ const NAV: NavGroup[] = [
     key: 'sales', labelKey: 'nav.sales', icon: ShoppingCart,
     children: [
       { labelKey: 'nav.quotations',    path: '/erp/sales/quotations',     icon: FileText },
+      { labelKey: 'nav.discountPolicies', path: '/erp/sales/discount-policies', icon: Percent },
       { labelKey: 'nav.salesOrders',   path: '/erp/sales/orders',         icon: Layers },
       { labelKey: 'nav.salesInvoices', path: '/erp/sales/invoices',       icon: Receipt },
       { labelKey: 'nav.deliveryNotes', path: '/erp/sales/delivery-notes', icon: Boxes },
