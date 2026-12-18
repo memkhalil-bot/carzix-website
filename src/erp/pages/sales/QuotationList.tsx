@@ -21,7 +21,7 @@ export function QuotationList() {
   const [rows, setRows] = useState<Quotation[]>([]);
   const [customers, setCustomers] = useState<any[]>([]);
   const [variants, setVariants] = useState<any[]>([]);
-  const [prices,setPrices]=useState<Awaited<ReturnType<typeof fetchAllPrices>>>([]);
+  const [prices,setPrices]=useState<(Awaited<ReturnType<typeof fetchAllPrices>>[number]&{effective_from:string;effective_to:string|null})[]>([]);
   const [tiers,setTiers]=useState<Awaited<ReturnType<typeof fetchPriceTiers>>>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -37,7 +37,7 @@ export function QuotationList() {
   const load = () => {
     setLoading(true);
     Promise.all([fetchQuotations(), fetchCustomers(), fetchAllVariants(),fetchAllPrices(),fetchPriceTiers()])
-      .then(([q, c, v,p,t]) => { setRows(q); setCustomers(c); setVariants(v); setPrices(p);setTiers(t); })
+      .then(([q, c, v,p,t]) => { setRows(q); setCustomers(c); setVariants(v); setPrices(p as typeof prices);setTiers(t); })
       .catch(e => setMsg(e.message))
       .finally(() => setLoading(false));
   };
