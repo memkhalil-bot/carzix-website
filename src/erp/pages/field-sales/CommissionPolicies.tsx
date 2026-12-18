@@ -197,26 +197,26 @@ export function CommissionPolicies() {
         title={editing ? (ar ? 'تعديل السياسة' : 'Edit Policy') : (ar ? 'سياسة جديدة' : 'New Policy')}
       >
         <div className="p-6 space-y-4">
-          <FormField label={ar ? 'الاسم (إنجليزي)' : 'Name (English)'} required>
+          <FormField as="custom" label={ar ? 'الاسم (إنجليزي)' : 'Name (English)'} required>
             <input className="w-full border border-erp-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-erp-primary"
               value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} />
           </FormField>
-          <FormField label={ar ? 'الاسم (عربي)' : 'Name (Arabic)'}>
+          <FormField as="custom" label={ar ? 'الاسم (عربي)' : 'Name (Arabic)'}>
             <input dir="rtl" className="w-full border border-erp-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-erp-primary"
               value={form.name_ar} onChange={e => setForm(f => ({ ...f, name_ar: e.target.value }))} />
           </FormField>
 
           <div className="grid grid-cols-2 gap-3">
-            <FormField label={ar ? 'نوع الحساب' : 'Calculation Type'} required>
-              <select className="w-full border border-erp-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-erp-primary"
+            <FormField as="custom" label={ar ? 'نوع الحساب' : 'Calculation Type'} required>
+            <select className="w-full border border-erp-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-erp-primary"
                 value={form.calc_type} onChange={e => setForm(f => ({ ...f, calc_type: e.target.value as CalcType }))}>
                 <option value="percentage">{ar ? 'نسبة مئوية' : 'Percentage'}</option>
                 <option value="fixed_per_unit">{ar ? 'ثابت لكل وحدة' : 'Fixed per unit'}</option>
                 <option value="tiered">{ar ? 'متدرج' : 'Tiered'}</option>
               </select>
             </FormField>
-            <FormField label={ar ? 'يُطبق على' : 'Applies To'} required>
-              <select className="w-full border border-erp-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-erp-primary"
+            <FormField as="custom" label={ar ? 'يُطبق على' : 'Applies To'} required>
+            <select className="w-full border border-erp-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-erp-primary"
                 value={form.applies_to} onChange={e => setForm(f => ({ ...f, applies_to: e.target.value as AppliesTo }))}>
                 <option value="net_sales">{ar ? 'صافي المبيعات' : 'Net Sales'}</option>
                 <option value="gross_profit">{ar ? 'الربح الإجمالي' : 'Gross Profit'}</option>
@@ -226,8 +226,8 @@ export function CommissionPolicies() {
           </div>
 
           {form.calc_type !== 'tiered' && (
-            <FormField label={ar ? 'المعدل الأساسي (%)' : 'Base Rate (%)'} required>
-              <input type="number" min="0" max="100" step="0.01"
+            <FormField as="custom" label={ar ? 'المعدل الأساسي (%)' : 'Base Rate (%)'} required>
+            <input type="number" min="0" max="100" step="0.01"
                 className="w-full border border-erp-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-erp-primary"
                 value={form.base_rate} onChange={e => setForm(f => ({ ...f, base_rate: e.target.value }))}
                 placeholder="3.00" />
@@ -244,16 +244,16 @@ export function CommissionPolicies() {
               </div>
               {tiers.map((tier, i) => (
                 <div key={i} className="grid grid-cols-3 gap-2 items-end">
-                  <FormField label={ar ? 'من' : 'From'}>
-                    <input type="number" className="w-full border border-erp-border rounded px-2 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-erp-primary"
+                  <FormField as="custom" label={ar ? 'من' : 'From'}>
+            <input type="number" className="w-full border border-erp-border rounded px-2 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-erp-primary"
                       value={tier.min_amount} onChange={e => setTiers(t => t.map((x, j) => j === i ? { ...x, min_amount: e.target.value } : x))} />
                   </FormField>
-                  <FormField label={ar ? 'إلى' : 'To'}>
-                    <input type="number" className="w-full border border-erp-border rounded px-2 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-erp-primary"
+                  <FormField as="custom" label={ar ? 'إلى' : 'To'}>
+            <input type="number" className="w-full border border-erp-border rounded px-2 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-erp-primary"
                       placeholder="∞" value={tier.max_amount} onChange={e => setTiers(t => t.map((x, j) => j === i ? { ...x, max_amount: e.target.value } : x))} />
                   </FormField>
-                  <FormField label={ar ? 'نسبة (%)' : 'Rate (%)'}>
-                    <input type="number" step="0.01" className="w-full border border-erp-border rounded px-2 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-erp-primary"
+                  <FormField as="custom" label={ar ? 'نسبة (%)' : 'Rate (%)'}>
+            <input type="number" step="0.01" className="w-full border border-erp-border rounded px-2 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-erp-primary"
                       value={tier.rate} onChange={e => setTiers(t => t.map((x, j) => j === i ? { ...x, rate: e.target.value } : x))} />
                   </FormField>
                 </div>
@@ -261,7 +261,7 @@ export function CommissionPolicies() {
             </div>
           )}
 
-          <FormField label={ar ? 'الحالة' : 'Status'}>
+          <FormField as="custom" label={ar ? 'الحالة' : 'Status'}>
             <label className="flex items-center gap-2 cursor-pointer">
               <input type="checkbox" className="rounded" checked={form.is_active} onChange={e => setForm(f => ({ ...f, is_active: e.target.checked }))} />
               <span className="text-sm text-erp-text">{ar ? 'نشطة' : 'Active'}</span>

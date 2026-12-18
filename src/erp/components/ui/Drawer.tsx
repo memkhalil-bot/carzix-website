@@ -22,20 +22,19 @@ export function Drawer({ open, onClose, title, children, footer, width = 'w-[440
     return () => document.removeEventListener('keydown', handler);
   }, [open, onClose]);
 
+  if (!open) return null;
+
   return (
     <>
       {open && <div className="fixed inset-0 z-40 bg-black/40" onClick={onClose} />}
-      <div className={clsx(
-        'fixed inset-y-0 z-50 flex flex-col bg-white dark:bg-gray-900 shadow-2xl transition-transform duration-200 max-w-full',
+      <div role="dialog" aria-modal="true" aria-label={title} className={clsx(
+        'fixed inset-y-0 z-50 flex flex-col bg-white text-erp-text dark:bg-gray-900 dark:text-gray-100 shadow-2xl transition-transform duration-200 max-w-full',
         width,
-        isAr ? 'left-0' : 'right-0',
-        open
-          ? 'translate-x-0'
-          : isAr ? '-translate-x-full' : 'translate-x-full'
+        isAr ? 'left-0' : 'right-0'
       )}>
         <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 dark:border-gray-700 flex-shrink-0">
           <h2 className="text-base font-semibold text-gray-900 dark:text-white">{title}</h2>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200">
+          <button aria-label={isAr ? "إغلاق" : "Close"} onClick={onClose} className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200">
             <X size={20} />
           </button>
         </div>

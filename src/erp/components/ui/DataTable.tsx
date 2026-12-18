@@ -392,7 +392,7 @@ export function DataTable<T extends object>({
                   key={String(col.key)}
                   onClick={col.sortable ? () => handleSort(String(col.key)) : undefined}
                   className={clsx(
-                    'px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400',
+                    'px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-300',
                     colAlignClass(col.align),
                     col.sortable &&
                       'cursor-pointer select-none hover:text-gray-700 dark:hover:text-gray-200',
@@ -413,7 +413,7 @@ export function DataTable<T extends object>({
           <tbody className="divide-y divide-gray-100 dark:divide-gray-700/50">
             {loading ? (
               <tr>
-                <td colSpan={colCount} className="px-4 py-10 text-center text-gray-400">
+                <td colSpan={colCount} className="px-4 py-10 text-center text-gray-600 dark:text-gray-300">
                   <div className="flex items-center justify-center gap-2">
                     <div className="w-4 h-4 border-2 border-erp-primary border-t-transparent rounded-full animate-spin" />
                     {ar ? 'جاري التحميل…' : 'Loading…'}
@@ -422,7 +422,7 @@ export function DataTable<T extends object>({
               </tr>
             ) : displayRows.length === 0 ? (
               <tr>
-                <td colSpan={colCount} className="px-4 py-10 text-center text-gray-400">
+                <td colSpan={colCount} className="px-4 py-10 text-center text-gray-600 dark:text-gray-300">
                   {emptyMessage}
                 </td>
               </tr>

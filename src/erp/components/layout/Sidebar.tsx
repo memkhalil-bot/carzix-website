@@ -93,7 +93,6 @@ const NAV: NavGroup[] = [
   {
     key: 'reports', labelKey: 'nav.reports', icon: BarChart2,
     children: [
-      { labelKey: 'nav.execDashboard',      path: '/erp/reports/dashboard',          icon: BarChart2 },
       { labelKey: 'nav.profitLoss',         path: '/erp/reports/profit-loss',        icon: TrendingUp },
       { labelKey: 'nav.balanceSheet',       path: '/erp/reports/balance-sheet',      icon: Scale },
       { labelKey: 'nav.cashFlow',           path: '/erp/reports/cash-flow',          icon: Waves },

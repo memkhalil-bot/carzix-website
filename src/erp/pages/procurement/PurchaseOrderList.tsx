@@ -153,7 +153,7 @@ export function PurchaseOrderList() {
                     <option value="">—</option>
                     {variants.map(v => {
                       const name = isAr ? v.products?.name_ar || v.products?.name : v.products?.name;
-                      return <option key={v.id} value={v.id}>{name} {v.size_ml}mL</option>;
+                      return <option key={v.id} value={v.id}>{name} {v.size}</option>;
                     })}
                   </select>
                   <input type="number" min="1" value={item.quantity_ordered} onChange={e => updateLine(i, 'quantity_ordered', parseInt(e.target.value) || 1)}

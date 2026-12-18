@@ -227,7 +227,7 @@ export function SalesReturnList() {
       <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)}
         title={ar ? 'إنشاء مرتجع' : 'Create Return'}>
         <div className="flex flex-col gap-4">
-          <FormField label={ar ? 'الفاتورة' : 'Invoice'}>
+          <FormField as="custom" label={ar ? 'الفاتورة' : 'Invoice'}>
             <input
               type="text"
               value={invoiceSearch}
@@ -265,13 +265,13 @@ export function SalesReturnList() {
             )}
           </FormField>
 
-          <FormField label={ar ? 'اسم العميل' : 'Customer Name'}>
+          <FormField as="custom" label={ar ? 'اسم العميل' : 'Customer Name'}>
             <input type="text" value={form.customer_name}
               onChange={e => setForm(f => ({ ...f, customer_name: e.target.value }))}
               className="w-full border rounded px-3 py-2 text-sm" />
           </FormField>
 
-          <FormField label={ar ? 'سبب الإرجاع' : 'Reason'}>
+          <FormField as="custom" label={ar ? 'سبب الإرجاع' : 'Reason'}>
             <select value={form.reason}
               onChange={e => setForm(f => ({ ...f, reason: e.target.value as ReturnReason }))}
               className="w-full border rounded px-3 py-2 text-sm">
@@ -281,7 +281,7 @@ export function SalesReturnList() {
             </select>
           </FormField>
 
-          <FormField label={ar ? 'ملاحظات' : 'Notes'}>
+          <FormField as="custom" label={ar ? 'ملاحظات' : 'Notes'}>
             <textarea value={form.reason_notes}
               onChange={e => setForm(f => ({ ...f, reason_notes: e.target.value }))}
               rows={2}

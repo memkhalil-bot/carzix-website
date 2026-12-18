@@ -1,5 +1,6 @@
-import { Switch, Route, Redirect } from 'wouter';
-import { LangProvider } from './contexts/LangContext';
+import { Component, type ReactNode } from 'react';
+import { Switch, Route, Redirect, Link, useLocation } from 'wouter';
+import { LangProvider, useLang } from './contexts/LangContext';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { PermissionGuard } from './components/PermissionGuard';
 import { ErpLogin } from './pages/Login';
@@ -32,7 +33,6 @@ import { ProductRequests } from './pages/requests/ProductRequests';
 import { ContactMessages } from './pages/requests/ContactMessages';
 import { PermissionMatrix } from './pages/settings/PermissionMatrix';
 import { ApprovalLimits } from './pages/settings/ApprovalLimits';
-import { ExecutiveDashboard } from './pages/reports/ExecutiveDashboard';
 import { TrialBalance } from './pages/reports/TrialBalance';
 import { ProfitLoss } from './pages/reports/ProfitLoss';
 import { BalanceSheet } from './pages/reports/BalanceSheet';
@@ -64,6 +64,34 @@ function G({ component: Comp, resource, action = 'view' }: {
       <Comp />
     </PermissionGuard>
   );
+}
+
+class ErpRouteBoundary extends Component<{ children: ReactNode; isAr: boolean }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch(error: Error) { console.error('ERP route render error:', error); }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    const ar = this.props.isAr;
+    return (
+      <div className="min-h-screen bg-erp-workspace text-erp-text flex items-center justify-center p-6">
+        <div role="alert" className="max-w-md rounded-xl border border-erp-border bg-white p-6 space-y-4">
+          <h1 className="text-lg font-semibold">{ar ? 'تعذر عرض الصفحة' : 'Unable to display this page'}</h1>
+          <p className="text-sm text-gray-600">{ar ? 'حدث خطأ في عرض الصفحة. يمكنك المحاولة مرة أخرى أو العودة إلى لوحة التحكم.' : 'A display error occurred. Retry or return to the dashboard.'}</p>
+          <div className="flex flex-wrap gap-3">
+            <button className="bg-erp-primary text-white rounded-lg px-4 py-2 text-sm" onClick={() => this.setState({ failed: false })}>{ar ? 'إعادة المحاولة' : 'Retry'}</button>
+            <Link href="/erp" className="border border-erp-border text-erp-primary rounded-lg px-4 py-2 text-sm">{ar ? 'لوحة التحكم' : 'Dashboard'}</Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+}
+
+function ProtectedErpRoutes() {
+  const [location] = useLocation();
+  const { isAr } = useLang();
+  return <ErpRouteBoundary key={location} isAr={isAr}><GuardedRoutes /></ErpRouteBoundary>;
 }
 
 function GuardedRoutes() {
@@ -119,7 +147,7 @@ function GuardedRoutes() {
       <Route path="/erp">
         {() => isRepOnly ? <Redirect to="/erp/field-sales/my-workspace" /> : <ErpDashboard />}
       </Route>
-      <Route path="/erp/reports/dashboard">{() => <G component={ExecutiveDashboard} resource="reports" />}</Route>
+      <Route path="/erp/reports/dashboard">{() => <Redirect to="/erp" />}</Route>
 
       {/* Inventory */}
       <Route path="/erp/inventory">{() => <G component={InventoryList} resource="inventory" />}</Route>
@@ -204,7 +232,7 @@ export function ErpApp() {
           {/* Auth routes must be outside GuardedRoutes — user may not have an active session */}
           <Route path="/erp/auth/accept" component={ErpInviteAccept} />
           <Route path="/erp/auth/reset-password" component={ErpResetPassword} />
-          <Route path="/erp(.*)" component={GuardedRoutes} />
+          <Route path="/erp(.*)" component={ProtectedErpRoutes} />
         </Switch>
       </AuthProvider>
     </LangProvider>

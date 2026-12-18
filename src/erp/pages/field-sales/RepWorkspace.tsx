@@ -137,7 +137,7 @@ export function RepWorkspace() {
         // Rep stock custody
         supabase
           .from('rep_stock_custody')
-          .select('variant_id,quantity_held,product_variants(sku_suffix,products(name,name_ar))')
+          .select('variant_id,quantity_held,product_variants(sku,products(name,name_ar))')
           .eq('employee_id', empRow.id)
           .gt('quantity_held', 0)
           .limit(10),
@@ -171,7 +171,7 @@ export function RepWorkspace() {
         variant_id: r.variant_id,
         quantity_held: r.quantity_held,
         product_name: ar ? (r.product_variants?.products?.name_ar || r.product_variants?.products?.name || '') : (r.product_variants?.products?.name || ''),
-        sku: r.product_variants?.sku_suffix ?? '',
+        sku: r.product_variants?.sku ?? '',
       }));
       setStock(stockItems);
 

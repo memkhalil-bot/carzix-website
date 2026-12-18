@@ -31,6 +31,8 @@ interface Overview {
   outstanding_payables?: number;
   overdue_invoices?: number;
   // Field sales metrics — from migration 031
+  total_customers?: number;
+  expenses_mtd?: number;
   field_active_reps?: number;
   field_visits_today?: number;
   field_sales_today?: number;
@@ -66,7 +68,14 @@ export function ErpDashboard() {
     try {
       const { data: d, error } = await supabase.rpc('erp_dashboard_overview');
       if (error) throw error;
-      if (d) setData(d as Overview);
+      if (d) {
+        let overview = d as Overview;
+        if (hasPermission('customers', 'view')) {
+          const { count, error: customerError } = await supabase.from('customers').select('id', { count: 'exact', head: true });
+          if (!customerError && count != null) overview = { ...overview, total_customers: count };
+        }
+        setData(overview);
+      }
     } catch (e: unknown) {
       setMsg(e instanceof Error ? e.message : String(e));
     } finally {
@@ -81,7 +90,8 @@ export function ErpDashboard() {
 
   const showFinance = hasPermission('finance', 'view') || hasPermission('reports', 'view');
   const showFieldSales = hasPermission('field_sales', 'view');
-  const margin = data?.gross_margin_pct ?? 0;
+  const margin = data?.gross_margin_pct;
+  const valueOf = (n: number | undefined, format: (n: number) => string = fmt) => loading || n == null ? '—' : format(Number(n));
 
   return (
     <Shell title={t('dashboard.title', lang)}>
@@ -114,17 +124,22 @@ export function ErpDashboard() {
           </h2>
           <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
             <div className="cursor-pointer" onClick={() => navigate('/erp/inventory/stock')} title={lang === 'ar' ? 'عرض المخزون' : 'View inventory'}>
-              <StatCard title={t('dashboard.inventoryValue', lang)} value={loading ? '—' : mask(`$${fmt(data?.inventory_value_usd ?? 0, 0)}`)} subtitle={lang === 'ar' ? 'بالدولار الأمريكي' : 'USD cost basis'} icon={Package} color="blue" />
+              <StatCard title={t('dashboard.inventoryValue', lang)} value={mask(valueOf(data?.inventory_value_usd, n => `$${fmt(n, 0)}`))} subtitle={lang === 'ar' ? 'بالدولار الأمريكي' : 'USD cost basis'} icon={Package} color="blue" />
             </div>
             <div className="cursor-pointer" onClick={() => navigate('/erp/inventory/stock')} title={lang === 'ar' ? 'عرض المخزون المنخفض' : 'View low stock'}>
-              <StatCard title={t('dashboard.lowStock', lang)} value={loading ? '—' : fmt(data?.low_stock_count ?? 0)} subtitle={loading ? '' : (lang === 'ar' ? `من ${fmt(data?.total_skus ?? 0)} صنف` : `of ${fmt(data?.total_skus ?? 0)} SKUs`)} icon={AlertTriangle} color={(data?.low_stock_count ?? 0) > 0 ? 'orange' : 'green'} />
+              <StatCard title={t('dashboard.lowStock', lang)} value={valueOf(data?.low_stock_count)} subtitle={data?.total_skus == null || loading ? '' : (lang === 'ar' ? `من ${fmt(data.total_skus)} صنف` : `of ${fmt(data.total_skus)} SKUs`)} icon={AlertTriangle} color={(data?.low_stock_count ?? 0) > 0 ? 'orange' : 'green'} />
             </div>
             <div className="cursor-pointer" onClick={() => navigate('/erp/website/requests')} title={lang === 'ar' ? 'عرض الطلبات' : 'View requests'}>
-              <StatCard title={t('dashboard.pendingRequests', lang)} value={loading ? '—' : fmt(data?.pending_requests ?? 0)} icon={MessageSquare} color="purple" />
+              <StatCard title={t('dashboard.pendingRequests', lang)} value={valueOf(data?.pending_requests)} icon={MessageSquare} color="purple" />
             </div>
             <div className="cursor-pointer" onClick={() => navigate('/erp/sales/invoices')} title={lang === 'ar' ? 'عرض الفواتير' : 'View invoices'}>
-              <StatCard title={t('dashboard.draftInvoices', lang)} value={loading ? '—' : fmt(data?.draft_invoices ?? 0)} icon={FileText} color="blue" />
+              <StatCard title={t('dashboard.draftInvoices', lang)} value={valueOf(data?.draft_invoices)} icon={FileText} color="blue" />
             </div>
+            {hasPermission('customers', 'view') && (
+              <div className="cursor-pointer" onClick={() => navigate('/erp/sales/customers')} title={lang === 'ar' ? 'عرض العملاء' : 'View customers'}>
+                <StatCard icon={Users} color="green" title={lang === 'ar' ? 'إجمالي العملاء' : 'Total Customers'} value={valueOf(data?.total_customers)} />
+              </div>
+            )}
           </div>
         </section>
 
@@ -137,16 +152,16 @@ export function ErpDashboard() {
               </h2>
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                 <div className="cursor-pointer" onClick={() => navigate('/erp/reports/income-statement')} title={lang === 'ar' ? 'عرض التقارير' : 'View report'}>
-                  <StatCard icon={TrendingUp} color="green" title={t('dashboard.revenueMTD', lang)} value={loading ? '—' : mask(fmtQAR(data?.revenue_mtd ?? 0))} />
+                  <StatCard icon={TrendingUp} color="green" title={t('dashboard.revenueMTD', lang)} value={mask(valueOf(data?.revenue_mtd, fmtQAR))} />
                 </div>
                 <div className="cursor-pointer" onClick={() => navigate('/erp/reports/income-statement')} title={lang === 'ar' ? 'عرض التقارير' : 'View report'}>
-                  <StatCard icon={TrendingUp} color="blue" title={t('dashboard.revenueYTD', lang)} value={loading ? '—' : mask(fmtQAR(data?.revenue_ytd ?? 0))} />
+                  <StatCard icon={TrendingUp} color="blue" title={t('dashboard.revenueYTD', lang)} value={mask(valueOf(data?.revenue_ytd, fmtQAR))} />
                 </div>
                 <div className="cursor-pointer" onClick={() => navigate('/erp/reports/income-statement')} title={lang === 'ar' ? 'عرض التقارير' : 'View report'}>
-                  <StatCard icon={TrendingDown} color="orange" title={lang === 'ar' ? 'تكلفة البضاعة' : 'COGS YTD'} value={loading ? '—' : mask(fmtQAR(data?.cogs_ytd ?? 0))} />
+                  <StatCard icon={TrendingDown} color="orange" title={lang === 'ar' ? 'تكلفة البضاعة' : 'COGS YTD'} value={mask(valueOf(data?.cogs_ytd, fmtQAR))} />
                 </div>
                 <div className="cursor-pointer" onClick={() => navigate('/erp/reports/income-statement')} title={lang === 'ar' ? 'عرض التقارير' : 'View report'}>
-                  <StatCard icon={DollarSign} color={margin >= 40 ? 'green' : margin >= 20 ? 'blue' : 'red'} title={t('dashboard.grossMargin', lang)} value={loading ? '—' : (showSensitive ? `${margin.toFixed(1)}%` : '•••')} subtitle={loading ? '' : mask(fmtQAR(data?.gross_profit_ytd ?? 0))} />
+                  <StatCard icon={DollarSign} color={margin == null ? 'gray' : margin >= 40 ? 'green' : margin >= 20 ? 'blue' : 'red'} title={t('dashboard.grossMargin', lang)} value={showSensitive ? valueOf(margin, n => `${n.toFixed(1)}%`) : '•••'} subtitle={mask(valueOf(data?.gross_profit_ytd, fmtQAR))} />
                 </div>
               </div>
             </section>
@@ -157,16 +172,16 @@ export function ErpDashboard() {
               </h2>
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                 <div className="cursor-pointer" onClick={() => navigate('/erp/sales/invoices')} title={lang === 'ar' ? 'عرض الفواتير' : 'View invoices'}>
-                  <StatCard icon={TrendingUp} color="blue" title={t('dashboard.receivables', lang)} value={loading ? '—' : mask(fmtQAR(data?.outstanding_receivables ?? 0))} />
+                  <StatCard icon={TrendingUp} color="blue" title={t('dashboard.receivables', lang)} value={mask(valueOf(data?.outstanding_receivables, fmtQAR))} />
                 </div>
                 <div className="cursor-pointer" onClick={() => navigate('/erp/purchases/invoices')} title={lang === 'ar' ? 'عرض الفواتير' : 'View invoices'}>
-                  <StatCard icon={TrendingDown} color="red" title={t('dashboard.payables', lang)} value={loading ? '—' : mask(fmtQAR(data?.outstanding_payables ?? 0))} />
+                  <StatCard icon={TrendingDown} color="red" title={t('dashboard.payables', lang)} value={mask(valueOf(data?.outstanding_payables, fmtQAR))} />
                 </div>
                 <div className="cursor-pointer" onClick={() => navigate('/erp/sales/invoices')} title={lang === 'ar' ? 'عرض الفواتير المتأخرة' : 'View overdue invoices'}>
-                  <StatCard icon={AlertCircle} color={(data?.overdue_invoices ?? 0) > 0 ? 'red' : 'green'} title={t('dashboard.overdueInvoices', lang)} value={loading ? '—' : fmt(data?.overdue_invoices ?? 0)} subtitle={loading ? '' : (lang === 'ar' ? `${fmt(data?.unpaid_invoices ?? 0)} غير مدفوعة` : `${fmt(data?.unpaid_invoices ?? 0)} unpaid`)} />
+                  <StatCard icon={AlertCircle} color={(data?.overdue_invoices ?? 0) > 0 ? 'red' : 'green'} title={t('dashboard.overdueInvoices', lang)} value={valueOf(data?.overdue_invoices)} subtitle={data?.unpaid_invoices == null || loading ? '' : (lang === 'ar' ? `${fmt(data.unpaid_invoices)} غير مدفوعة` : `${fmt(data.unpaid_invoices)} unpaid`)} />
                 </div>
                 <div className="cursor-pointer" onClick={() => navigate('/erp/finance/expenses')} title={lang === 'ar' ? 'عرض المصروفات' : 'View expenses'}>
-                  <StatCard icon={TrendingDown} color="gray" title={t('dashboard.expensesYTD', lang)} value={loading ? '—' : mask(fmtQAR(data?.expenses_ytd ?? 0))} subtitle={new Date().getFullYear().toString()} />
+                  <StatCard icon={TrendingDown} color="gray" title={t('dashboard.expensesYTD', lang)} value={mask(valueOf(data?.expenses_ytd, fmtQAR))} subtitle={new Date().getFullYear().toString()} />
                 </div>
               </div>
             </section>
@@ -184,61 +199,42 @@ export function ErpDashboard() {
                 icon={Users}
                 color="blue"
                 title={lang === 'ar' ? 'مندوبون نشطون' : 'Active Reps'}
-                value={loading ? '—' : fmt(data?.field_active_reps ?? 0)}
+                value={valueOf(data?.field_active_reps)}
               />
               <StatCard
                 icon={MapPin}
                 color="purple"
                 title={lang === 'ar' ? 'الزيارات اليوم' : 'Visits Today'}
-                value={loading ? '—' : fmt(data?.field_visits_today ?? 0)}
+                value={valueOf(data?.field_visits_today)}
               />
               <StatCard
                 icon={TrendingUp}
                 color="green"
                 title={lang === 'ar' ? 'مبيعات اليوم' : 'Sales Today'}
-                value={loading ? '—' : fmtQAR(data?.field_sales_today ?? 0)}
+                value={valueOf(data?.field_sales_today, fmtQAR)}
               />
               <StatCard
                 icon={Users}
                 color="blue"
                 title={lang === 'ar' ? 'عملاء جدد' : 'New Customers'}
-                value={loading ? '—' : fmt(data?.field_new_customers_today ?? 0)}
+                value={valueOf(data?.field_new_customers_today)}
               />
               <StatCard
                 icon={Clock}
                 color={(data?.field_pending_closings ?? 0) > 0 ? 'orange' : 'green'}
                 title={lang === 'ar' ? 'إغلاق معلق' : 'Pending Closings'}
-                value={loading ? '—' : fmt(data?.field_pending_closings ?? 0)}
+                value={valueOf(data?.field_pending_closings)}
               />
               <StatCard
                 icon={Briefcase}
                 color="blue"
                 title={lang === 'ar' ? 'عمولات معلقة' : 'Pending Commission'}
-                value={loading ? '—' : fmtQAR(data?.field_pending_commission ?? 0)}
+                value={valueOf(data?.field_pending_commission, fmtQAR)}
               />
             </div>
           </section>
         )}
 
-        {/* Chart placeholders — built in P3 */}
-        <div className="grid lg:grid-cols-2 gap-4">
-          <div className="rounded-xl border border-erp-border dark:border-gray-700 bg-white dark:bg-gray-900 p-6">
-            <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-4">
-              {lang === 'ar' ? 'المبيعات الشهرية' : 'Monthly Sales'}
-            </h3>
-            <div className="h-40 flex items-center justify-center text-sm text-gray-400">
-              {lang === 'ar' ? 'الرسم البياني قريباً — المرحلة 3' : 'Chart coming in Phase 3'}
-            </div>
-          </div>
-          <div className="rounded-xl border border-erp-border dark:border-gray-700 bg-white dark:bg-gray-900 p-6">
-            <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-4">
-              {lang === 'ar' ? 'المصاريف حسب الفئة' : 'Expenses by Category'}
-            </h3>
-            <div className="h-40 flex items-center justify-center text-sm text-gray-400">
-              {lang === 'ar' ? 'الرسم البياني قريباً — المرحلة 3' : 'Chart coming in Phase 3'}
-            </div>
-          </div>
-        </div>
       </div>
     </Shell>
   );

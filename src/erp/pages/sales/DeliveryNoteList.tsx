@@ -122,10 +122,10 @@ export function DeliveryNoteList() {
                 driverName: (r as any).driver_name || null,
                 vehicleRef: (r as any).vehicle_ref || null,
                 items: ((r as any).delivery_note_items || []).map((i: any) => ({
-                  sku: i.product_variants?.sku_suffix || '—',
+                  sku: i.product_variants?.sku || '—',
                   name: isAr ? i.product_variants?.products?.name_ar || i.product_variants?.products?.name || '—'
                              : i.product_variants?.products?.name || '—',
-                  size: `${i.product_variants?.size_ml ?? ''}mL`,
+                  size: i.product_variants?.size ?? '—',
                   quantity: i.quantity_dispatched,
                   unit: lang === 'ar' ? 'وحدة' : 'pcs',
                 })),
@@ -199,7 +199,7 @@ export function DeliveryNoteList() {
                 <select value={item.variant_id} onChange={e => setItems(p => p.map((l, idx) => idx === i ? { ...l, variant_id: e.target.value } : l))}
                   className="rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5">
                   <option value="">—</option>
-                  {variants.map(v => { const name = isAr ? v.products?.name_ar || v.products?.name : v.products?.name; return <option key={v.id} value={v.id}>{name} {v.size_ml}mL</option>; })}
+                  {variants.map(v => { const name = isAr ? v.products?.name_ar || v.products?.name : v.products?.name; return <option key={v.id} value={v.id}>{name} {v.size}</option>; })}
                 </select>
                 <input type="number" min="1" value={item.quantity} onChange={e => setItems(p => p.map((l, idx) => idx === i ? { ...l, quantity: parseInt(e.target.value) || 1 } : l))}
                   className="rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-center" />

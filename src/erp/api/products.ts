@@ -10,7 +10,7 @@ export async function fetchCategories(): Promise<Category[]> {
 export async function fetchProducts(): Promise<Product[]> {
   const { data, error } = await supabase
     .from('products')
-    .select('*, product_categories(id,name,name_ar), product_variants(id,product_id,size_ml,sku_suffix,barcode)')
+    .select('*, product_categories(id,name,name_ar), product_variants(id,product_id,size,sku)')
     .order('name');
   if (error) throw error;
   return data ?? [];
@@ -21,7 +21,7 @@ export async function fetchVariantsByProduct(productId: string): Promise<Product
     .from('product_variants')
     .select('*')
     .eq('product_id', productId)
-    .order('size_ml');
+    .order('sort_order').order('size');
   if (error) throw error;
   return data ?? [];
 }
@@ -42,7 +42,7 @@ export async function fetchPriceTiers(): Promise<PriceTier[]> {
 }
 
 export async function fetchVariantPrices(variantId?: string): Promise<VariantPrice[]> {
-  let q = supabase.from('variant_prices').select('*, price_tiers(id,name,is_default)');
+  let q = supabase.from('variant_prices').select('*, price_tiers(id,name,is_default)').eq('currency', 'QAR');
   if (variantId) q = q.eq('variant_id', variantId);
   const { data, error } = await q;
   if (error) throw error;
@@ -52,18 +52,17 @@ export async function fetchVariantPrices(variantId?: string): Promise<VariantPri
 export async function fetchAllPrices(): Promise<(VariantPrice & { product_variants: ProductVariant & { products: { name: string; name_ar: string | null } } })[]> {
   const { data, error } = await supabase
     .from('variant_prices')
-    .select('*, price_tiers(id,name,is_default), product_variants(id,size_ml,sku_suffix,product_id,products(name,name_ar))')
-    .order('product_variants(products(name))');
+    .select('*, price_tiers(id,name,is_default), product_variants(id,size,sku,product_id,products(name,name_ar))')
+    .eq('currency', 'QAR').order('effective_from', { ascending: false });
   if (error) throw error;
   return (data ?? []) as any;
 }
 
 export async function upsertProduct(product: Partial<Product>): Promise<Product> {
-  const { data, error } = await supabase
-    .from('products')
-    .upsert(product, { onConflict: 'id' })
-    .select()
-    .single();
+  const { id, sku, name, name_ar, category_id, features, is_published, image_url } = product;
+  const payload = { sku, name, name_ar, category_id, features, is_published, image_url };
+  const query = id ? supabase.from('products').update(payload).eq('id', id) : supabase.from('products').insert(payload);
+  const { data, error } = await query.select().single();
   if (error) throw error;
   return data;
 }
@@ -84,9 +83,11 @@ export async function upsertVariant(variant: Partial<ProductVariant>): Promise<P
 }
 
 export async function upsertPrice(price: Partial<VariantPrice>): Promise<VariantPrice> {
+  if (!price.id || price.unit_price == null || !Number.isFinite(price.unit_price) || price.unit_price < 0) throw new Error('Invalid price');
   const { data, error } = await supabase
     .from('variant_prices')
-    .upsert(price, { onConflict: 'id' })
+    .update({ unit_price: price.unit_price, is_approved: false, approved_by: null, approved_at: null })
+    .eq('id', price.id).eq('currency', 'QAR')
     .select()
     .single();
   if (error) throw error;

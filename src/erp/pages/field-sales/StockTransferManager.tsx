@@ -20,7 +20,7 @@ interface Transfer {
   notes: string | null;
   employees: { id: string; full_name: string; full_name_ar: string | null } | null;
   warehouses: { id: string; name: string } | null;
-  rep_stock_transfer_items: { id: string; quantity: number; product_variants: { sku_suffix: string; products: { name: string; name_ar: string | null } } | null }[];
+  rep_stock_transfer_items: { id: string; quantity: number; product_variants: { sku: string; products: { name: string; name_ar: string | null } } | null }[];
 }
 
 interface LineItem {
@@ -36,7 +36,7 @@ export function StockTransferManager() {
   const [rows, setRows] = useState<Transfer[]>([]);
   const [employees, setEmployees] = useState<{ id: string; full_name: string; full_name_ar: string | null }[]>([]);
   const [warehouses, setWarehouses] = useState<{ id: string; name: string }[]>([]);
-  const [variants, setVariants] = useState<{ id: string; sku_suffix: string; name: string; name_ar: string | null }[]>([]);
+  const [variants, setVariants] = useState<{ id: string; sku: string; name: string; name_ar: string | null }[]>([]);
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState('');
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -65,7 +65,7 @@ export function StockTransferManager() {
           warehouses(id, name),
           rep_stock_transfer_items(
             id, quantity,
-            product_variants(sku_suffix, products(name, name_ar))
+            product_variants(sku, products(name, name_ar))
           )
         `)
         .order('created_at', { ascending: false })
@@ -84,15 +84,15 @@ export function StockTransferManager() {
         supabase.from('employees').select('id,full_name,full_name_ar').eq('status', 'active').order('full_name'),
         supabase.from('warehouses').select('id,name').order('name'),
         supabase.from('product_variants')
-          .select('id,sku_suffix,products(name,name_ar)')
-          .order('sku_suffix')
+          .select('id,sku,products(name,name_ar)')
+          .order('sku')
           .limit(500),
       ]);
       setEmployees((empRes.data ?? []) as any[]);
       setWarehouses((whRes.data ?? []) as any[]);
       setVariants((varRes.data ?? []).map((v: any) => ({
         id: v.id,
-        sku_suffix: v.sku_suffix,
+        sku: v.sku,
         name: v.products?.name ?? '',
         name_ar: v.products?.name_ar ?? null,
       })));
@@ -330,8 +330,8 @@ export function StockTransferManager() {
           <div className="space-y-4">
             {msg && <p className="text-sm text-red-600">{msg}</p>}
 
-            <FormField label={ar ? 'الاتجاه' : 'Direction'} required>
-              <select
+            <FormField as="custom" label={ar ? 'الاتجاه' : 'Direction'} required>
+            <select
                 value={form.direction}
                 onChange={e => setForm(p => ({ ...p, direction: e.target.value as 'to_rep' | 'from_rep' }))}
                 className="w-full border border-erp-border rounded-lg px-3 py-2 text-sm"
@@ -341,8 +341,8 @@ export function StockTransferManager() {
               </select>
             </FormField>
 
-            <FormField label={ar ? 'المندوب' : 'Sales Rep'} required>
-              <select
+            <FormField as="custom" label={ar ? 'المندوب' : 'Sales Rep'} required>
+            <select
                 value={form.employee_id}
                 onChange={e => setForm(p => ({ ...p, employee_id: e.target.value }))}
                 className="w-full border border-erp-border rounded-lg px-3 py-2 text-sm"
@@ -356,8 +356,8 @@ export function StockTransferManager() {
               </select>
             </FormField>
 
-            <FormField label={ar ? 'المستودع' : 'Warehouse'} required>
-              <select
+            <FormField as="custom" label={ar ? 'المستودع' : 'Warehouse'} required>
+            <select
                 value={form.warehouse_id}
                 onChange={e => setForm(p => ({ ...p, warehouse_id: e.target.value }))}
                 className="w-full border border-erp-border rounded-lg px-3 py-2 text-sm"
@@ -390,7 +390,7 @@ export function StockTransferManager() {
                         <option value="">{ar ? 'اختر منتجاً' : 'Select product'}</option>
                         {variants.map(v => (
                           <option key={v.id} value={v.id}>
-                            {ar ? (v.name_ar || v.name) : v.name} ({v.sku_suffix})
+                            {ar ? (v.name_ar || v.name) : v.name} ({v.sku})
                           </option>
                         ))}
                       </select>
@@ -416,8 +416,8 @@ export function StockTransferManager() {
               </div>
             </div>
 
-            <FormField label={ar ? 'ملاحظات' : 'Notes'}>
-              <textarea
+            <FormField as="custom" label={ar ? 'ملاحظات' : 'Notes'}>
+            <textarea
                 value={form.notes}
                 onChange={e => setForm(p => ({ ...p, notes: e.target.value }))}
                 className="w-full border border-erp-border rounded-lg px-3 py-2 text-sm"

@@ -19,6 +19,7 @@ export function ProductRequests() {
 
   const load = () => {
     setLoading(true);
+    setMsg('');
     fetchProductRequests()
       .then(setRows)
       .catch(e => setMsg(e.message))
@@ -43,10 +44,10 @@ export function ProductRequests() {
     { key: 'product_name', header: lang === 'ar' ? 'المنتج المطلوب' : 'Product Requested', render: r => r.product_name || '—' },
     { key: 'notes', header: lang === 'ar' ? 'الملاحظات' : 'Notes', render: r => r.notes ? <span className="text-xs text-gray-600 dark:text-gray-400 line-clamp-2">{r.notes}</span> : '—' },
     { key: 'status', header: t('common.status', lang), render: r => <StatusPill status={r.status} label={r.status} /> },
-    { key: 'id', header: t('common.actions', lang), render: r => r.status === 'pending' ? (
+    { key: 'id', header: t('common.actions', lang), render: r => r.status === 'new' ? (
       <div className="flex gap-2">
-        <button onClick={e => { e.stopPropagation(); handleStatus(r.id, 'responded'); }} className="inline-flex items-center gap-1 text-xs text-green-600 hover:underline"><CheckCircle size={12} />{lang === 'ar' ? 'تمت الإجابة' : 'Responded'}</button>
-        <button onClick={e => { e.stopPropagation(); handleStatus(r.id, 'rejected'); }} className="inline-flex items-center gap-1 text-xs text-red-500 hover:underline"><XCircle size={12} />{lang === 'ar' ? 'رفض' : 'Reject'}</button>
+        <button onClick={e => { e.stopPropagation(); handleStatus(r.id, 'contacted'); }} className="inline-flex items-center gap-1 text-xs text-green-600 hover:underline"><CheckCircle size={12} />{lang === 'ar' ? 'تم التواصل' : 'Contacted'}</button>
+        <button onClick={e => { e.stopPropagation(); handleStatus(r.id, 'closed'); }} className="inline-flex items-center gap-1 text-xs text-red-500 hover:underline"><XCircle size={12} />{lang === 'ar' ? 'إغلاق' : 'Close'}</button>
       </div>
     ) : null },
   ];

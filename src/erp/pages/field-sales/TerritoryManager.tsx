@@ -140,23 +140,23 @@ export function TerritoryManager() {
         title={editing ? (ar ? 'تعديل المنطقة' : 'Edit Territory') : (ar ? 'منطقة جديدة' : 'New Territory')}
       >
         <div className="p-6 space-y-4">
-          <FormField label={ar ? 'الاسم (إنجليزي)' : 'Name (English)'} required>
+          <FormField as="custom" label={ar ? 'الاسم (إنجليزي)' : 'Name (English)'} required>
             <input className="w-full border border-erp-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-erp-primary"
               value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} />
           </FormField>
-          <FormField label={ar ? 'الاسم (عربي)' : 'Name (Arabic)'}>
+          <FormField as="custom" label={ar ? 'الاسم (عربي)' : 'Name (Arabic)'}>
             <input dir="rtl" className="w-full border border-erp-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-erp-primary"
               value={form.name_ar} onChange={e => setForm(f => ({ ...f, name_ar: e.target.value }))} />
           </FormField>
-          <FormField label={ar ? 'الرمز' : 'Code'} required>
+          <FormField as="custom" label={ar ? 'الرمز' : 'Code'} required>
             <input className="w-full border border-erp-border rounded-lg px-3 py-2 text-sm font-mono uppercase focus:outline-none focus:ring-2 focus:ring-erp-primary"
               value={form.code} onChange={e => setForm(f => ({ ...f, code: e.target.value.toUpperCase() }))} placeholder="e.g. DOHA-N" />
           </FormField>
-          <FormField label={ar ? 'الوصف' : 'Description'}>
+          <FormField as="custom" label={ar ? 'الوصف' : 'Description'}>
             <textarea rows={3} className="w-full border border-erp-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-erp-primary resize-none"
               value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} />
           </FormField>
-          <FormField label={ar ? 'الحالة' : 'Status'}>
+          <FormField as="custom" label={ar ? 'الحالة' : 'Status'}>
             <label className="flex items-center gap-2 cursor-pointer">
               <input type="checkbox" className="rounded" checked={form.is_active} onChange={e => setForm(f => ({ ...f, is_active: e.target.checked }))} />
               <span className="text-sm text-erp-text">{ar ? 'نشطة' : 'Active'}</span>
