@@ -28,7 +28,7 @@ export function SupplierList() {
 
   const filtered = rows.filter(r => {
     const q = search.toLowerCase();
-    return !q || r.name.toLowerCase().includes(q) || r.code.toLowerCase().includes(q);
+    return !q || r.name.toLowerCase().includes(q) || r.supplier_number.toLowerCase().includes(q);
   });
 
   const handleSave = async () => {
@@ -46,15 +46,14 @@ export function SupplierList() {
   };
 
   const columns: Column<Supplier>[] = [
-    { key: 'code', header: t('suppliers.code', lang), sortable: true },
+    { key: 'supplier_number', header: t('suppliers.code', lang), sortable: true },
     {
       key: 'name', header: t('suppliers.nameEn', lang), sortable: true,
       render: r => isAr ? (r.name_ar || r.name) : r.name,
     },
     { key: 'phone', header: t('customers.phone', lang), render: r => r.phone ?? '—' },
     { key: 'currency', header: t('suppliers.currency', lang) },
-    { key: 'payment_terms_days', header: t('suppliers.paymentTerms', lang), align: 'right' },
-    { key: 'default_lead_days', header: t('suppliers.leadDays', lang), align: 'right' },
+    { key: 'payment_terms', header: t('suppliers.paymentTerms', lang), align: 'right', render: r => `${r.payment_terms ?? 30}d` },
   ];
 
   return (
@@ -63,7 +62,7 @@ export function SupplierList() {
         {msg && <div className="text-sm text-red-600 bg-red-50 dark:bg-red-900/20 px-4 py-2 rounded-lg">{msg}</div>}
         <div className="flex gap-3 items-center justify-between">
           <SearchBar value={search} onChange={setSearch} placeholder={`${t('common.search', lang)}…`} />
-          <button onClick={() => { setEditing({ payment_terms_days: 30, default_lead_days: 14, currency: 'USD' }); setDrawerOpen(true); }}
+          <button onClick={() => { setEditing({ payment_terms: 30, currency: 'USD', is_active: true }); setDrawerOpen(true); }}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-erp-primary hover:bg-erp-primary-hover text-white text-sm font-medium">
             <Plus size={15} /> {t('suppliers.add', lang)}
           </button>
@@ -101,10 +100,8 @@ export function SupplierList() {
             <option value="GBP">GBP</option>
             <option value="QAR">QAR</option>
           </FormField>
-          <FormField label={t('suppliers.paymentTerms', lang)} type="number" min="0" value={editing.payment_terms_days ?? 30}
-            onChange={e => setEditing(p => ({ ...p, payment_terms_days: parseInt(e.target.value) || 30 }))} />
-          <FormField label={t('suppliers.leadDays', lang)} type="number" min="0" value={editing.default_lead_days ?? 14}
-            onChange={e => setEditing(p => ({ ...p, default_lead_days: parseInt(e.target.value) || 14 }))} />
+          <FormField label={t('suppliers.paymentTerms', lang)} type="number" min="0" value={editing.payment_terms ?? 30}
+            onChange={e => setEditing(p => ({ ...p, payment_terms: parseInt(e.target.value) || 30 }))} />
         </div>
       </Drawer>
     </Shell>

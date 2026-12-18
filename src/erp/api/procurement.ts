@@ -13,7 +13,7 @@ export async function fetchPurchaseOrders(): Promise<PurchaseOrder[]> {
 export async function fetchPurchaseOrder(id: string) {
   const { data, error } = await supabase
     .from('purchase_orders')
-    .select('*, suppliers(*), purchase_order_items(*, product_variants(size_ml,sku_suffix,products(name,name_ar)))')
+    .select('*, suppliers(*), purchase_order_items(*, product_variants(size,sku,products(name,name_ar)))')
     .eq('id', id)
     .single();
   if (error) throw error;

@@ -31,9 +31,9 @@ export function PriceList() {
     setSaving(true);
     try {
       await Promise.all(
-        Object.entries(editing).map(([id, price_qar]) => upsertPrice({ id, price_qar }))
+        Object.entries(editing).map(([id, unit_price]) => upsertPrice({ id, unit_price }))
       );
-      setRows(prev => prev.map(r => editing[r.id] != null ? { ...r, price_qar: editing[r.id] } : r));
+      setRows(prev => prev.map(r => editing[r.id] != null ? { ...r, unit_price: editing[r.id] } : r));
       setEditing({});
       setMsg(lang === 'ar' ? 'تم حفظ الأسعار' : 'Prices saved');
     } catch (e: any) {
@@ -85,16 +85,16 @@ export function PriceList() {
                     <td className="px-4 py-3 text-gray-800 dark:text-gray-200">
                       {isAr ? v?.products?.name_ar || v?.products?.name : v?.products?.name}
                     </td>
-                    <td className="px-4 py-3 text-gray-500">{v?.size_ml} mL</td>
+                    <td className="px-4 py-3 text-gray-500">{v?.size}</td>
                     {tiers.map(tier => {
-                      const pr = priceRows.find((r: any) => r.tier_id === tier.id);
+                      const pr = priceRows.find((r: any) => r.price_tier_id === tier.id);
                       if (!pr) return <td key={tier.id} className="px-4 py-3 text-right text-gray-300">—</td>;
                       return (
                         <td key={tier.id} className="px-4 py-3 text-right">
                           <input
                             type="number"
                             step="0.01"
-                            defaultValue={pr.price_qar}
+                            defaultValue={pr.unit_price}
                             onChange={e => handleEdit(pr.id, e.target.value)}
                             className="w-28 text-right rounded border border-erp-border dark:border-gray-700 px-2 py-1 text-sm bg-transparent focus:outline-none focus:ring-1 focus:ring-erp-primary"
                           />

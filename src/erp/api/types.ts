@@ -19,8 +19,7 @@ export interface Product {
 }
 
 export interface ProductVariant {
-  id: string; product_id: string; size_ml: number;
-  sku_suffix: string; barcode: string | null;
+  id: string; product_id: string; size: string; sku: string;
   products?: Product;
 }
 
@@ -31,8 +30,8 @@ export interface ProductImage {
 export interface PriceTier { id: string; name: string; is_default: boolean; }
 
 export interface VariantPrice {
-  id: string; variant_id: string; tier_id: string;
-  price_qar: number; is_approved: boolean;
+  id: string; variant_id: string; price_tier_id: string;
+  unit_price: number; currency: CurrencyCode; is_approved: boolean;
   price_tiers?: PriceTier;
 }
 
@@ -46,17 +45,23 @@ export interface Inventory {
 
 export interface Customer {
   id: string; customer_number: string; name: string; name_ar: string | null;
+  type: string;
+  cr_number: string | null; vat_number: string | null;
   phone: string | null; email: string | null;
-  address: string | null; city: string | null;
-  credit_limit_qar: number; balance_qar: number;
-  last_purchase_date: string | null;
+  address_line1: string | null; address_line2: string | null;
+  city: string | null; country: string | null;
+  credit_limit: number; payment_terms: number;
+  price_tier_id: string | null;
+  is_active: boolean; notes: string | null;
   created_at: string;
 }
 
 export interface Supplier {
-  id: string; code: string; name: string; name_ar: string | null;
+  id: string; supplier_number: string; name: string; name_ar: string | null;
+  country: string | null; contact_name: string | null;
   phone: string | null; email: string | null;
-  payment_terms_days: number; currency: CurrencyCode; default_lead_days: number;
+  payment_terms: number; currency: CurrencyCode;
+  is_active: boolean; notes: string | null;
   created_at: string;
 }
 
@@ -135,7 +140,7 @@ export interface SupplierInvoice {
   grn_id: string | null; po_id: string | null; status: string;
   invoice_date: string; due_date: string | null;
   amount_usd: number; amount_qar: number; exchange_rate: number;
-  amount_paid_qar: number; amount_due_qar: number;
+  amount_paid: number; amount_due: number;
   notes: string | null; created_at: string;
   suppliers?: Supplier;
 }

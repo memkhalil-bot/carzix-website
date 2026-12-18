@@ -10,7 +10,7 @@ export async function fetchCategories(): Promise<Category[]> {
 export async function fetchProducts(): Promise<Product[]> {
   const { data, error } = await supabase
     .from('products')
-    .select('*, product_categories(id,name,name_ar), product_variants(id,product_id,size_ml,sku_suffix,barcode)')
+    .select('*, product_categories(id,name,name_ar), product_variants(id,product_id,size,sku)')
     .order('name');
   if (error) throw error;
   return data ?? [];
@@ -21,7 +21,7 @@ export async function fetchVariantsByProduct(productId: string): Promise<Product
     .from('product_variants')
     .select('*')
     .eq('product_id', productId)
-    .order('size_ml');
+    .order('size');
   if (error) throw error;
   return data ?? [];
 }
@@ -52,7 +52,7 @@ export async function fetchVariantPrices(variantId?: string): Promise<VariantPri
 export async function fetchAllPrices(): Promise<(VariantPrice & { product_variants: ProductVariant & { products: { name: string; name_ar: string | null } } })[]> {
   const { data, error } = await supabase
     .from('variant_prices')
-    .select('*, price_tiers(id,name,is_default), product_variants(id,size_ml,sku_suffix,product_id,products(name,name_ar))')
+    .select('*, price_tiers(id,name,is_default), product_variants(id,size,sku,product_id,products(name,name_ar))')
     .order('product_variants(products(name))');
   if (error) throw error;
   return (data ?? []) as any;

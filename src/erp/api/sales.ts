@@ -49,7 +49,7 @@ export async function fetchSalesOrders(): Promise<SalesOrder[]> {
 export async function fetchSalesOrder(id: string) {
   const { data, error } = await supabase
     .from('sales_orders')
-    .select('*, customers(*), sales_order_items(*, product_variants(size_ml,sku_suffix,products(name,name_ar)))')
+    .select('*, customers(*), sales_order_items(*, product_variants(size,sku,products(name,name_ar)))')
     .eq('id', id)
     .single();
   if (error) throw error;
@@ -100,7 +100,7 @@ export async function fetchSalesInvoices(): Promise<SalesInvoice[]> {
 export async function fetchSalesInvoice(id: string) {
   const { data, error } = await supabase
     .from('sales_invoices')
-    .select('*, customers(*), sales_invoice_items(*, product_variants(size_ml,sku_suffix,products(name,name_ar))), payment_submissions(*)')
+    .select('*, customers(*), sales_invoice_items(*, product_variants(size,sku,products(name,name_ar))), payment_submissions(*)')
     .eq('id', id)
     .single();
   if (error) throw error;

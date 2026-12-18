@@ -32,7 +32,7 @@ export function CustomerList() {
     return !q || r.name.toLowerCase().includes(q) || r.name_ar?.toLowerCase().includes(q) || r.customer_number.toLowerCase().includes(q);
   });
 
-  const openNew = () => { setEditing({ credit_limit_qar: 0, balance_qar: 0 }); setDrawerOpen(true); };
+  const openNew = () => { setEditing({ credit_limit: 0, payment_terms: 30, type: 'business', is_active: true }); setDrawerOpen(true); };
   const openEdit = (r: Customer) => { setEditing(r); setDrawerOpen(true); };
 
   const handleSave = async () => {
@@ -58,12 +58,12 @@ export function CustomerList() {
     { key: 'phone', header: t('customers.phone', lang), render: r => r.phone ?? '—' },
     { key: 'city', header: t('customers.city', lang), render: r => r.city ?? '—' },
     {
-      key: 'credit_limit_qar', header: t('customers.creditLimit', lang), align: 'right', sortable: true,
-      render: r => fmtQAR(r.credit_limit_qar),
+      key: 'credit_limit', header: t('customers.creditLimit', lang), align: 'right', sortable: true,
+      render: r => fmtQAR(r.credit_limit),
     },
     {
-      key: 'balance_qar', header: t('customers.balance', lang), align: 'right', sortable: true,
-      render: r => <span className={r.balance_qar > 0 ? 'text-orange-600 dark:text-orange-400 font-semibold' : ''}>{fmtQAR(r.balance_qar)}</span>,
+      key: 'payment_terms', header: lang === 'ar' ? 'شروط الدفع' : 'Payment Terms', align: 'right', sortable: true,
+      render: r => `${r.payment_terms ?? 30}d`,
     },
   ];
 
@@ -105,8 +105,10 @@ export function CustomerList() {
             onChange={e => setEditing(p => ({ ...p, email: e.target.value }))} />
           <FormField label={t('customers.city', lang)} value={editing.city ?? ''}
             onChange={e => setEditing(p => ({ ...p, city: e.target.value }))} />
-          <FormField label={t('customers.creditLimit', lang)} type="number" min="0" step="100" value={editing.credit_limit_qar ?? 0}
-            onChange={e => setEditing(p => ({ ...p, credit_limit_qar: parseFloat(e.target.value) || 0 }))} />
+          <FormField label={t('customers.creditLimit', lang)} type="number" min="0" step="100" value={editing.credit_limit ?? 0}
+            onChange={e => setEditing(p => ({ ...p, credit_limit: parseFloat(e.target.value) || 0 }))} />
+          <FormField label={lang === 'ar' ? 'شروط الدفع (أيام)' : 'Payment Terms (days)'} type="number" min="0" value={editing.payment_terms ?? 30}
+            onChange={e => setEditing(p => ({ ...p, payment_terms: parseInt(e.target.value) || 30 }))} />
         </div>
       </Drawer>
     </Shell>

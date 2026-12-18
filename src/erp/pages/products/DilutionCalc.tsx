@@ -23,7 +23,8 @@ export function DilutionCalc() {
   const selected = inventory.find(i => i.variant_id === variantId);
   const ratio = parseFloat(dilutionRatio) || 1;
   const rate = parseFloat(usdRate) || 3.64;
-  const sizeMl = (selected?.product_variants as any)?.size_ml ?? 0;
+  const sizeStr: string = (selected?.product_variants as any)?.size ?? '0';
+  const sizeMl = parseFloat(sizeStr) || 0;
   const costUsd = selected?.average_cost_usd ?? 0;
   const dilutedLitersMade = (sizeMl / 1000) * ratio;
   const costPerDilutedLiterUsd = dilutedLitersMade > 0 ? costUsd / dilutedLitersMade : 0;
@@ -47,7 +48,7 @@ export function DilutionCalc() {
               {inventory.map(i => {
                 const v = i.product_variants as any;
                 const name = isAr ? v?.products?.name_ar || v?.products?.name : v?.products?.name;
-                return <option key={i.variant_id} value={i.variant_id}>{name} — {v?.size_ml}mL</option>;
+                return <option key={i.variant_id} value={i.variant_id}>{name} — {v?.size}</option>;
               })}
             </FormField>
           )}
