@@ -65,7 +65,13 @@ export function RepMobileInvoice() {
     try {
       setPostingReady(false);
       const [catalog, capability] = await Promise.all([supabase.rpc('erp_field_invoice_catalog'),supabase.rpc('erp_field_sales_capabilities')]);
-      if (catalog.error) { setMsg(ar ? 'كتالوج المندوب غير متاح حتى اكتمال الربط.' : 'Field catalog unavailable until integration is installed.'); return; }
+      if (catalog.error) {
+        console.error('Field invoice catalog request failed',catalog.error);
+        setMsg(catalog.error.code==='42501'
+          ? (ar?'هذه الشاشة مخصصة لمندوب مبيعات نشط. ادخل بحساب المندوب لإصدار فاتورة ميدانية.':'This screen requires an active sales representative account.')
+          : (ar?'تعذر تحميل أصناف عهدة المندوب. يرجى التحديث والتواصل مع مسؤول النظام إذا استمر الخطأ.':'Unable to load rep custody items. Refresh or contact your administrator.'));
+        return;
+      }
       const d=catalog.data;
       setEmployeeId(d.employee_id);setSessionId(d.session_id??null);setCustomers(d.customers??[]);
       setCustody((d.custody??[]).map((r:any)=>({variant_id:r.variant_id,quantity_held:Number(r.quantity_held),product_name:ar?(r.name_ar||r.name||r.sku):(r.name||r.sku),sku:r.sku})));
@@ -84,13 +90,13 @@ export function RepMobileInvoice() {
     if(!form.customer_id)return;
     supabase.rpc('erp_field_invoice_catalog',{p_customer_id:form.customer_id}).then(({data,error})=>{
       if(!active)return;
-      if(error){setPricingError(error.message);return;}
+      if(error){console.error('Field price catalog request failed',error);setPricingError(ar?'تعذر الحصول على قائمة أسعار معتمدة للعميل. راجع فئة العميل والأسعار المعتمدة.':'Unable to obtain an approved customer price list. Check the customer tier and approved prices.');return;}
       const next:Record<string,number>={};
       for(const r of data?.prices??[])next[r.variant_id]=Number(r.unit_price);
       setPrices(next);
     });
     return()=>{active=false;};
-  },[form.customer_id,form.issue_date]);
+  },[form.customer_id,form.issue_date,ar]);
   useEffect(() => {
     setItems(current => current.map(item => {
       const unit_price = prices[item.variant_id] ?? 0;
