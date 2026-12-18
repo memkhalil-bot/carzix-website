@@ -23,14 +23,14 @@ export function PaymentSubmissionList() {
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [form, setForm] = useState({ invoice_id: '', amount: '', method: 'bank_transfer', payment_date: todayISO(), bank_reference: '', notes: '' });
+  const [form, setForm] = useState({ invoice_id: '', amount: '', method: 'bank_transfer', payment_date: todayISO(), bank_reference: '', bank_name: '', cheque_date: '', notes: '' });
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState('');
 
   const load = () => {
     setLoading(true);
     Promise.all([fetchPaymentSubmissions(), fetchSalesInvoices()])
-      .then(([ps, inv]) => { setRows(ps); setInvoices(inv.filter(i => i.amount_due > 0)); })
+      .then(([ps, inv]) => { setRows(ps); setInvoices(inv.filter(i => i.status === 'confirmed' && i.currency === 'QAR' && Number(i.amount_due) > 0)); })
       .catch(e => setMsg(e.message))
       .finally(() => setLoading(false));
   };
@@ -46,10 +46,17 @@ export function PaymentSubmissionList() {
   });
 
   const handleSubmit = async () => {
-    if (!form.invoice_id || !form.amount) return;
+    if (saving) return;
+    const inv=invoices.find(i=>i.id===form.invoice_id);
+    const amount=Number(form.amount);
+    if(!inv||!Number.isFinite(amount)||amount<=0||amount>Number(inv.amount_due)||!form.payment_date){setMsg(lang==='ar'?'اختر فاتورة وأدخل مبلغًا صحيحًا لا يتجاوز الرصيد.':'Select an invoice and enter a valid amount within its balance.');return;}
+    if(form.method!=='cash'&&!form.bank_reference.trim()){setMsg(lang==='ar'?'رقم المعاملة مطلوب.':'Transaction reference is required.');return;}
+    if(['bank_transfer','cheque'].includes(form.method)&&!form.bank_name.trim()){setMsg(lang==='ar'?'اسم البنك مطلوب.':'Bank name is required.');return;}
+    if(form.method==='cheque'&&!form.cheque_date){setMsg(lang==='ar'?'تاريخ استحقاق الشيك مطلوب.':'Cheque due date is required.');return;}
+    const details=[form.method==='fawran'?'Rail: Fawran':null,form.bank_name.trim()?'Bank: '+form.bank_name.trim():null,form.method==='cheque'?'Cheque due: '+form.cheque_date:null,form.notes.trim()].filter(Boolean).join('\n');
     setSaving(true);
     try {
-      await submitPayment({ invoice_id: form.invoice_id, amount: parseFloat(form.amount), method: form.method as any, payment_date: form.payment_date, bank_reference: form.bank_reference || undefined, notes: form.notes || undefined, idempotency_key: uuid() });
+      await submitPayment({ invoice_id: form.invoice_id, amount, method: (form.method==='fawran'?'bank_transfer':form.method) as any, payment_date: form.payment_date, bank_reference: form.bank_reference.trim() || undefined, notes: details || undefined, idempotency_key: uuid() });
       setDrawerOpen(false);
       load();
     } catch (e: any) { setMsg(e.message); }
@@ -70,8 +77,8 @@ export function PaymentSubmissionList() {
     { key: 'payment_date', header: lang === 'ar' ? 'تاريخ الدفع' : 'Date', render: r => fmtDate(r.payment_date) },
     { key: 'invoice_id', header: lang === 'ar' ? 'الفاتورة' : 'Invoice', render: r => { const inv = invoices.find(i => i.id === r.invoice_id); return inv?.invoice_number || r.invoice_id?.slice(0, 8) || '—'; } },
     { key: 'amount', header: lang === 'ar' ? 'المبلغ' : 'Amount', align: 'right', render: r => fmtQAR(r.amount) },
-    { key: 'method', header: t('common.method', lang), render: r => r.method },
-    { key: 'bank_reference', header: t('common.reference', lang), render: r => r.bank_reference || '—' },
+    { key: 'method', header: t('common.method', lang), render: r => r.method==='bank_transfer'&&r.notes?.includes('Rail: Fawran')?'Fawran':r.method },
+    { key: 'bank_reference', header: t('common.reference', lang), render: r => <div>{r.bank_reference || '—'}{r.notes&&<div className="text-xs text-erp-muted whitespace-pre-line">{r.notes}</div>}</div> },
     { key: 'status', header: t('common.status', lang), render: r => <StatusPill status={r.status} label={r.status} /> },
     { key: 'id', header: t('common.actions', lang), render: r => (
       <div className="flex gap-2">
@@ -110,7 +117,7 @@ export function PaymentSubmissionList() {
               title={lang === 'ar' ? 'إلى تاريخ' : 'To date'}
               className="rounded-lg border border-erp-border dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-erp-text dark:text-white focus:outline-none focus:ring-2 focus:ring-erp-primary" />
           </div>
-          <button onClick={() => { setForm({ invoice_id: '', amount: '', method: 'bank_transfer', payment_date: todayISO(), bank_reference: '', notes: '' }); setDrawerOpen(true); }}
+          <button onClick={() => { setForm({ invoice_id: '', amount: '', method: 'bank_transfer', payment_date: todayISO(), bank_reference: '', bank_name: '', cheque_date: '', notes: '' }); setDrawerOpen(true); }}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-erp-primary hover:bg-erp-primary-hover text-white text-sm font-medium">
             <Plus size={15} /> {lang === 'ar' ? 'تقديم دفعة' : 'Submit Payment'}
           </button>
@@ -124,19 +131,23 @@ export function PaymentSubmissionList() {
           <button onClick={handleSubmit} disabled={saving} className="px-4 py-2 text-sm bg-erp-primary hover:bg-erp-primary-hover text-white rounded-lg font-medium disabled:opacity-50">{saving ? t('common.loading', lang) : lang === 'ar' ? 'تقديم' : 'Submit'}</button>
         </>}>
         <div className="space-y-4">
-          <FormField as="select" label={lang === 'ar' ? 'الفاتورة' : 'Invoice'} required value={form.invoice_id} onChange={e => setForm(p => ({ ...p, invoice_id: e.target.value }))}>
+          <FormField as="select" label={lang === 'ar' ? 'الفاتورة' : 'Invoice'} required value={form.invoice_id} onChange={e => setForm(p => ({ ...p, invoice_id: e.target.value, amount: String(invoices.find(i=>i.id===e.target.value)?.amount_due??'') }))}>
             <option value="">—</option>
             {invoices.map(i => <option key={i.id} value={i.id}>{i.invoice_number} — {fmtQAR(i.amount_due)}</option>)}
           </FormField>
           <FormField label={lang === 'ar' ? 'المبلغ (ريال)' : 'Amount (QAR)'} type="number" min="0" step="0.01" required value={form.amount} onChange={e => setForm(p => ({ ...p, amount: e.target.value }))} />
-          <FormField as="select" label={t('common.method', lang)} value={form.method} onChange={e => setForm(p => ({ ...p, method: e.target.value }))}>
+          <FormField as="select" label={t('common.method', lang)} value={form.method} onChange={e => setForm(p => ({ ...p, method: e.target.value, bank_reference:'', bank_name:'', cheque_date:'' }))}>
             <option value="bank_transfer">{t('common.bank_transfer', lang)}</option>
             <option value="cheque">{t('common.cheque', lang)}</option>
             <option value="cash">{t('common.cash', lang)}</option>
-            <option value="card">{t('common.card', lang)}</option>
+            <option value="pos">{lang==='ar'?'بطاقة / POS':'Card / POS'}</option>
+            <option value="fawran">{lang==='ar'?'فورًا (Fawran)':'Fawran'}</option>
           </FormField>
           <FormField label={lang === 'ar' ? 'تاريخ الدفع' : 'Payment Date'} type="date" value={form.payment_date} onChange={e => setForm(p => ({ ...p, payment_date: e.target.value }))} />
-          <FormField label={t('common.reference', lang)} value={form.bank_reference} onChange={e => setForm(p => ({ ...p, bank_reference: e.target.value }))} />
+          {form.method!=='cash'&&<FormField required label={form.method==='cheque'?(lang==='ar'?'رقم الشيك':'Cheque number'):(lang==='ar'?'رقم المعاملة / الحوالة':'Transaction reference')} value={form.bank_reference} onChange={e=>setForm(p=>({...p,bank_reference:e.target.value}))}/>}
+          {['bank_transfer','cheque'].includes(form.method)&&<FormField required label={lang==='ar'?'اسم البنك':'Bank name'} value={form.bank_name} onChange={e=>setForm(p=>({...p,bank_name:e.target.value}))}/>}
+          {form.method==='cheque'&&<FormField required type="date" label={lang==='ar'?'تاريخ استحقاق الشيك':'Cheque due date'} value={form.cheque_date} onChange={e=>setForm(p=>({...p,cheque_date:e.target.value}))}/>}
+          <p className="text-xs text-erp-muted">{lang==='ar'?'التحصيل لا يعتبر مؤكدًا إلا بعد التحقق والاعتماد. لا تدخل بيانات البطاقة السرية.':'Collection is not confirmed until verified and approved. Do not enter sensitive card details.'}</p>
           <FormField as="textarea" label={t('common.notes', lang)} value={form.notes} onChange={e => setForm(p => ({ ...p, notes: e.target.value }))} rows={2} />
         </div>
       </Drawer>
