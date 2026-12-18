@@ -100,6 +100,12 @@ jspm_packages/
 tmp/
 temp/
 
+# Supabase CLI temp files
+supabase/.temp/
+
+# Session scratch files
+business_tests.sql
+
 # Playwright test output
 playwright-report/
 test-results/
