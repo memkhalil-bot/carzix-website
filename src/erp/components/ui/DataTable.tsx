@@ -193,12 +193,12 @@ export function DataTable<T extends object>({
   }, [sorted, effectivePage, pageSize, isServerPaged, isClientPaged]);
 
   const handlePage = (p: number) => {
-    if (isServerPaged) serverPagination!.onPageChange(p);
+    if (isServerPaged) { setSelectedKeys(new Set()); serverPagination!.onPageChange(p); }
     else setPage(p);
   };
 
   const handlePageSizeChange = (size: number) => {
-    if (isServerPaged) serverPagination!.onPageSizeChange?.(size);
+    if (isServerPaged) { setSelectedKeys(new Set()); serverPagination!.onPageSizeChange?.(size); }
     else { setPageSize(size); setPage(1); }
   };
 
@@ -236,6 +236,11 @@ export function DataTable<T extends object>({
   const clearSelection = () => setSelectedKeys(new Set());
   const uniqueKeys = new Set(data.map(getRowKey));
   const canSelect = selectable && uniqueKeys.size === data.length && !uniqueKeys.has('undefined') && !uniqueKeys.has('null');
+  // Do not retain selections that are no longer loaded (e.g. after a page-level filter).
+  useEffect(() => {
+    const next = new Set([...selectedKeys].filter(k => uniqueKeys.has(k)));
+    if (next.size !== selectedKeys.size) setSelectedKeys(next);
+  }, [data, selectedKeys, setSelectedKeys]);
   const changeFilter = (value: string, key: string) => { setQuery(value); setFilterKey(key); setPage(1); clearSelection(); };
 
   const selectAllRef = useRef<HTMLInputElement>(null);
@@ -361,7 +366,7 @@ export function DataTable<T extends object>({
       {/* Bulk actions bar */}
       {showBulkBar && (
         <div className={clsx(
-          'flex items-center gap-3 px-4 py-2.5 text-sm',
+          'flex flex-wrap items-center gap-3 px-4 py-2.5 text-sm',
           'bg-erp-primary/10 border border-erp-primary/20',
           hasToolbar ? 'border-t-0' : 'rounded-t-xl'
         )}>
