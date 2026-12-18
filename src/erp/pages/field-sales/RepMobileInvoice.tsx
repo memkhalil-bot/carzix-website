@@ -23,7 +23,7 @@ interface LineItem {
   line_total: number;
 }
 
-interface Customer { id: string; name: string; name_ar: string | null; customer_number: string; price_tier_id: string | null }
+interface Customer { id: string; name: string; name_ar: string | null; customer_number: string; price_tier_id?: string | null }
 
 type Step = 'form' | 'confirm' | 'done';
 const qatarDate = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Qatar', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
@@ -39,11 +39,10 @@ export function RepMobileInvoice() {
   const [employeeId, setEmployeeId] = useState<string | null>(null);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [companyName, setCompanyName] = useState('CARZIX');
-  const [defaultTier, setDefaultTier] = useState<string | null>(null);
   const [prices, setPrices] = useState<Record<string, number>>({});
   const [pricingError, setPricingError] = useState('');
   // Financial posting stays locked until the atomic backend is migrated and verified.
-  const postingReady = false;
+  const [postingReady,setPostingReady] = useState(false);
   const [requestId, setRequestId] = useState(() => crypto.randomUUID());
   const isRepresentative = employee?.roles.includes('sales_rep') ?? false;
   const [loading, setLoading] = useState(true);
@@ -64,53 +63,15 @@ export function RepMobileInvoice() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const { data: empRow } = await supabase
-        .from('employees')
-        .select('id')
-        .eq('auth_user_id', user?.id ?? '')
-        .single();
-      if (!empRow) return;
-      setEmployeeId(empRow.id);
-
-      const [custRes, custodyRes, sessRes] = await Promise.all([
-        supabase.from('customers').select('id,name,name_ar,customer_number,price_tier_id').eq('is_active', true).order('name').limit(500),
-        supabase.from('rep_stock_custody')
-          .select('variant_id,quantity_held,product_variants(sku,size,products(name,name_ar))')
-          .eq('employee_id', empRow.id)
-          .gt('quantity_held', 0),
-        supabase.from('rep_work_sessions')
-          .select('id')
-          .eq('employee_id', empRow.id)
-          .eq('status', 'active')
-          .maybeSingle(),
-      ]);
-
-      setCustomers((custRes.data ?? []) as Customer[]);
-      setCustody((custodyRes.data ?? []).map((r: any) => ({
-        variant_id: r.variant_id,
-        quantity_held: r.quantity_held,
-        product_name: ar ? (r.product_variants?.products?.name_ar || r.product_variants?.products?.name || '') : (r.product_variants?.products?.name || ''),
-        sku: r.product_variants?.sku ?? '',
-      })));
-      const loadError = custRes.error ?? custodyRes.error ?? sessRes.error;
-      if (loadError) setMsg(loadError.message);
-      setSessionId(sessRes.data?.id ?? null);
-      const { data: defaultPriceTier, error: tierError } = await supabase.from('price_tiers').select('id').eq('is_default',true).eq('is_active',true).maybeSingle();
-      if (tierError) setMsg(tierError.message);
-      setDefaultTier(defaultPriceTier?.id ?? null);
-
-      // Company name — fetch from settings with graceful fallback
-      supabase
-        .from('company_settings')
-        .select('company_name, company_name_ar')
-        .limit(1)
-        .maybeSingle()
-        .then(({ data: cs }) => {
-          if (cs) {
-            const name = ar ? ((cs as any).company_name_ar || (cs as any).company_name) : (cs as any).company_name;
-            if (name) setCompanyName(name as string);
-          }
-        }, () => { /* silently keep 'CARZIX' */ });
+      setPostingReady(false);
+      const [catalog, capability] = await Promise.all([supabase.rpc('erp_field_invoice_catalog'),supabase.rpc('erp_field_sales_capabilities')]);
+      if (catalog.error) { setMsg(ar ? 'كتالوج المندوب غير متاح حتى اكتمال الربط.' : 'Field catalog unavailable until integration is installed.'); return; }
+      const d=catalog.data;
+      setEmployeeId(d.employee_id);setSessionId(d.session_id??null);setCustomers(d.customers??[]);
+      setCustody((d.custody??[]).map((r:any)=>({variant_id:r.variant_id,quantity_held:Number(r.quantity_held),product_name:ar?(r.name_ar||r.name||r.sku):(r.name||r.sku),sku:r.sku})));
+      setCompanyName(ar?(d.company?.name_ar||d.company?.name||'CARZIX'):(d.company?.name||'CARZIX'));
+      setForm(p=>({...p,issue_date:d.issue_date||qatarDate()}));
+      setPostingReady(!capability.error&&capability.data?.invoices===true);
     } finally {
       setLoading(false);
     }
@@ -118,25 +79,18 @@ export function RepMobileInvoice() {
 
   useEffect(() => { load(); }, [load]);
 
-  const tierId = customers.find(c => c.id === form.customer_id)?.price_tier_id ?? defaultTier;
   useEffect(() => {
-    let active = true;
-    setPrices({});
-    setPricingError('');
-    if (!form.customer_id || !tierId) return;
-    supabase.from('variant_prices').select('variant_id,unit_price,effective_from')
-      .eq('price_tier_id',tierId).eq('is_approved',true).eq('currency','QAR')
-      .lte('effective_from',form.issue_date).or('effective_to.is.null,effective_to.gte.'+form.issue_date)
-      .order('effective_from',{ascending:false})
-      .then(({data,error}) => {
-        if (!active) return;
-        if (error) { setPricingError(error.message); return; }
-        const next: Record<string,number> = {};
-        for (const row of data ?? []) if (!(row.variant_id in next)) next[row.variant_id] = Number(row.unit_price);
-        setPrices(next);
-      });
-    return () => { active = false; };
-  }, [form.customer_id, form.issue_date, tierId]);
+    let active=true;setPrices({});setPricingError('');
+    if(!form.customer_id)return;
+    supabase.rpc('erp_field_invoice_catalog',{p_customer_id:form.customer_id}).then(({data,error})=>{
+      if(!active)return;
+      if(error){setPricingError(error.message);return;}
+      const next:Record<string,number>={};
+      for(const r of data?.prices??[])next[r.variant_id]=Number(r.unit_price);
+      setPrices(next);
+    });
+    return()=>{active=false;};
+  },[form.customer_id,form.issue_date]);
   useEffect(() => {
     setItems(current => current.map(item => {
       const unit_price = prices[item.variant_id] ?? 0;

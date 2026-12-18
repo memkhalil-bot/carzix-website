@@ -62,3 +62,19 @@ jobs:
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d field_sales_fixture -v ON_ERROR_STOP=1 < supabase/tests/field_sales/phase5_candidate.sql
       - name: Test reversals and daily reconciliation
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d field_sales_fixture -v ON_ERROR_STOP=1 < supabase/tests/field_sales/phase5_assertions.sql
+      - name: Prepare API and storage metadata fixtures
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d field_sales_fixture -v ON_ERROR_STOP=1 < supabase/tests/field_sales/phase6_fixture.sql
+      - name: Apply release switch and field catalog candidate
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d field_sales_fixture -v ON_ERROR_STOP=1 < supabase/tests/field_sales/phase6_candidate.sql
+      - name: Test release switch, catalog, visits and photo policies
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d field_sales_fixture -v ON_ERROR_STOP=1 < supabase/tests/field_sales/phase6_assertions.sql
+      - name: Start local PostgREST and test signed JWT API calls
+        run: |
+          network=$(docker inspect --format '{{range $k,$v := .NetworkSettings.Networks}}{{$k}}{{end}}' ${{ job.services.postgres.id }})
+          docker run -d --rm --name field-postgrest --network "$network" -p 127.0.0.1:3000:3000 -e PGRST_DB_URI=postgres://authenticator:fixture-postgrest-only@postgres:5432/field_sales_fixture -e PGRST_DB_SCHEMAS=public -e PGRST_DB_ANON_ROLE=anon -e PGRST_JWT_SECRET=fixture-only-postgrest-jwt-secret-12345678901234567890 postgrest/postgrest:v12.2.3
+          for i in $(seq 1 30); do if curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/ | grep -qE '^(200|401|403)$'; then break; fi; sleep 2; done
+          python3 supabase/tests/field_sales/phase6_http.py
+        timeout-minutes: 3
+      - name: Clean up local API
+        if: always()
+        run: docker rm -f field-postgrest || true
