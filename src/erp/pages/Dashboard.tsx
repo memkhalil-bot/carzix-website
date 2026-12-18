@@ -137,7 +137,7 @@ export function ErpDashboard() {
             </button>
             <button type="button" className="text-start w-full rounded-xl focus-visible:outline-2 focus-visible:outline-erp-primary" onClick={() => navigate('/erp/inventory')} title={lang === 'ar' ? 'عرض المخزون المنخفض' : 'View low stock'}>
               <StatCard title={t('dashboard.lowStock', lang)} value={valueOf(data?.low_stock_count)} subtitle={data?.total_skus == null || loading ? '' : (lang === 'ar' ? `من ${fmt(data.total_skus)} صنف` : `of ${fmt(data.total_skus)} SKUs`)} icon={AlertTriangle} color={(data?.low_stock_count ?? 0) > 0 ? 'orange' : 'green'} />
-            </div>
+            </button>
             <button type="button" className="text-start w-full rounded-xl focus-visible:outline-2 focus-visible:outline-erp-primary" onClick={() => navigate('/erp/requests/products')} title={lang === 'ar' ? 'عرض الطلبات' : 'View requests'}>
               <StatCard title={t('dashboard.pendingRequests', lang)} value={valueOf(data?.pending_requests)} icon={MessageSquare} color="purple" />
             </button>
@@ -171,7 +171,7 @@ export function ErpDashboard() {
                 </button>
                 <button type="button" className="text-start w-full rounded-xl focus-visible:outline-2 focus-visible:outline-erp-primary" onClick={() => navigate('/erp/reports/profit-loss')} title={lang === 'ar' ? 'عرض التقارير' : 'View report'}>
                   <StatCard icon={DollarSign} color={margin == null ? 'gray' : margin >= 40 ? 'green' : margin >= 20 ? 'blue' : 'red'} title={t('dashboard.grossMargin', lang)} value={showSensitive ? valueOf(margin, n => `${n.toFixed(1)}%`) : '•••'} subtitle={mask(valueOf(data?.gross_profit_ytd, fmtQAR))} />
-                </div>
+                </button>
               </div>
             </section>
 
@@ -188,7 +188,7 @@ export function ErpDashboard() {
                 </button>
                 <button type="button" className="text-start w-full rounded-xl focus-visible:outline-2 focus-visible:outline-erp-primary" onClick={() => navigate('/erp/sales/invoices')} title={lang === 'ar' ? 'عرض الفواتير المتأخرة' : 'View overdue invoices'}>
                   <StatCard icon={AlertCircle} color={(data?.overdue_invoices ?? 0) > 0 ? 'red' : 'green'} title={t('dashboard.overdueInvoices', lang)} value={valueOf(data?.overdue_invoices)} subtitle={data?.unpaid_invoices == null || loading ? '' : (lang === 'ar' ? `${fmt(data.unpaid_invoices)} غير مدفوعة` : `${fmt(data.unpaid_invoices)} unpaid`)} />
-                </div>
+                </button>
                 <button type="button" className="text-start w-full rounded-xl focus-visible:outline-2 focus-visible:outline-erp-primary" onClick={() => navigate('/erp/finance/expenses')} title={lang === 'ar' ? 'عرض المصروفات' : 'View expenses'}>
                   <StatCard icon={TrendingDown} color="gray" title={t('dashboard.expensesYTD', lang)} value={mask(valueOf(data?.expenses_ytd, fmtQAR))} subtitle={new Date().getFullYear().toString()} />
                 </button>
