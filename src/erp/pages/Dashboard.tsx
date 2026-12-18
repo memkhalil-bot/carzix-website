@@ -45,6 +45,71 @@ interface Overview {
   field_custody_value_qar?: number;
 }
 
+
+type SalesPeriod = 1 | 7 | 30;
+type InvoiceMetric = {id:string; issue_date:string; total_amount:number; amount_paid:number};
+type ProductMetric = {quantity:number; product_variants: {id:string; sku:string; size:string; products: {id:string; name:string; name_ar:string|null; image_url:string|null}|null}|null};
+const qatarDay = (d:Date) => new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Qatar',year:'numeric',month:'2-digit',day:'2-digit'}).format(d);
+function PeriodSales({ar, showSensitive, refresh}:{ar:boolean;showSensitive:boolean;refresh:number}) {
+  const [,navigate]=useLocation();
+  const [period,setPeriod]=useState<SalesPeriod>(1);
+  const [result,setResult]=useState<{invoices:InvoiceMetric[];items:ProductMetric[];days:string[]}|null>(null);
+  const [error,setError]=useState(false);
+  const label=(a:string,e:string)=>ar?a:e;
+  useEffect(()=>{
+    let active=true;
+    setResult(null);setError(false);
+    const days=Array.from({length:period},(_,i)=>qatarDay(new Date(Date.now()-(period-1-i)*86400000)));
+    const read=async()=>{
+      const invoices:InvoiceMetric[]=[],items:ProductMetric[]=[];
+      for(let offset=0;;offset+=500){
+        const {data,error}=await supabase.from('sales_invoices').select('id,issue_date,total_amount,amount_paid').eq('status','confirmed').eq('currency','QAR').eq('is_test',false).gte('issue_date',days[0]).lte('issue_date',days[days.length-1]).order('id').range(offset,offset+499);
+        if(error)throw error;
+        invoices.push(...((data??[]) as InvoiceMetric[]));if(!data||data.length<500)break;
+      }
+      for(let offset=0;;offset+=500){
+        const {data,error}=await supabase.from('sales_invoice_items').select('id,quantity,product_variants!sales_invoice_items_variant_id_fkey(id,sku,size,products!product_variants_product_id_fkey(id,name,name_ar,image_url)),sales_invoices!sales_invoice_items_invoice_id_fkey!inner(issue_date,status,currency,is_test)').eq('sales_invoices.status','confirmed').eq('sales_invoices.currency','QAR').eq('sales_invoices.is_test',false).gte('sales_invoices.issue_date',days[0]).lte('sales_invoices.issue_date',days[days.length-1]).order('id').range(offset,offset+499);
+        if(error)throw error;
+        items.push(...((data??[]) as unknown as ProductMetric[]));if(!data||data.length<500)break;
+      }
+      if(active)setResult({invoices,items,days});
+    };
+    void read().catch(e=>{console.error('Period sales query failed',e);if(active)setError(true);});return()=>{active=false;};
+  },[period,refresh]);
+  const gross=result?.invoices.reduce((sum,r)=>sum+Number(r.total_amount),0);
+  const paid=result?.invoices.reduce((sum,r)=>sum+Number(r.amount_paid),0);
+  const chart=result?.days.map(d=>({day:d,value:result.invoices.filter(i=>i.issue_date===d).reduce((sum,i)=>sum+Number(i.total_amount),0)}))??[];
+  const max=Math.max(1,...chart.map(d=>d.value));
+  const top=new Map<string,{id:string;name:string;size:string;image:string|null;qty:number}>();
+  for(const item of result?.items??[]){
+    const v=item.product_variants,p=v?.products;if(!v||!p)continue;
+    const entry=top.get(v.id)??{id:v.id,name:ar?(p.name_ar||p.name):p.name,size:v.size,image:p.image_url,qty:0};entry.qty+=Number(item.quantity);top.set(v.id,entry);
+  }
+  const ranked=[...top.values()].sort((a,b)=>b.qty-a.qty).slice(0,5);
+  const money=(n:number|undefined)=>!showSensitive?'•••••':n==null?'—':fmtQAR(n);
+  return <section className="space-y-4">
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <h2 className="text-lg font-semibold">{label('المبيعات بالفترة','Sales by period')}</h2>
+      <div className="flex rounded-lg border border-erp-border p-1 print-hide" aria-label={label('فترة المبيعات','Sales period')}>
+      {([1,7,30] as const).map(p=><button key={p} type="button" aria-pressed={period===p} onClick={()=>setPeriod(p)} className={`px-3 py-1.5 text-sm rounded-md ${period===p?'bg-erp-primary text-white':'text-erp-text'}`}>{p===1?label('اليوم','Today'):p===7?label('آخر 7 أيام','Last 7 days'):label('آخر 30 يومًا','Last 30 days')}</button>)}</div>
+    </div>
+    <p className="text-xs text-erp-muted">{label('الفواتير المؤكدة بالريال القطري، قبل المرتجعات. المبالغ المحصلة تخص هذه الفواتير.','Confirmed QAR invoices before returns. Paid amounts relate to these invoices.')}</p>
+    {error?<p role="alert" className="rounded-lg bg-red-50 p-3 text-red-800">{label('تعذر تحميل مؤشرات المبيعات. يرجى التحديث.','Unable to load sales metrics. Please refresh.')}</p>:<div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
+      {[[label('إجمالي المبيعات','Gross sales'),money(gross),TrendingUp],[label('المبالغ المحصلة','Amount paid'),money(paid),DollarSign],[label('الفواتير المؤكدة','Confirmed invoices'),result?String(result.invoices.length):'—',FileText]].map(([title,value,Icon])=><button key={String(title)} type="button" onClick={()=>navigate('/erp/sales/invoices')} className="text-start rounded-xl"><StatCard title={String(title)} value={String(value)} icon={Icon as typeof TrendingUp} color="green"/></button>)}
+    </div>}
+    <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+      <div className="rounded-xl border border-erp-border bg-white dark:bg-gray-900 p-4">
+        <h3 className="font-semibold mb-3">{label('اتجاه المبيعات','Sales trend')}</h3>
+        {!result?<p className="text-sm text-erp-muted">{error?'—':label('جاري التحميل…','Loading…')}</p>:!showSensitive?<p className="text-sm text-erp-muted">{label('الأرقام مخفية','Figures hidden')}</p>:<><div className="flex gap-1 items-end h-40 border-b border-erp-border" dir="ltr">{chart.map(d=><div key={d.day} className="flex-1 h-full flex flex-col justify-end min-w-0" title={`${d.day}: ${fmtQAR(d.value)}`}><div className="bg-erp-primary rounded-t-sm" style={{height:`${d.value/max*100}%`}}/></div>)}</div><div dir="ltr" className="flex justify-between text-xs text-erp-muted mt-2"><span>{chart[0]?.day}</span><span>{chart[chart.length-1]?.day}</span></div></>}
+      </div>
+      <div className="rounded-xl border border-erp-border bg-white dark:bg-gray-900 p-4">
+        <h3 className="font-semibold mb-3">{label('أكثر المنتجات مبيعًا (بالوحدات)','Top products by units sold')}</h3>
+        {!result?<p className="text-sm text-erp-muted">{error?'—':label('جاري التحميل…','Loading…')}</p>:ranked.length===0?<p className="text-sm text-erp-muted">{label('لا توجد مبيعات في الفترة','No sales in this period')}</p>:<ul className="space-y-2">{ranked.map((p,i)=><li key={p.id}><button type="button" onClick={()=>navigate('/erp/products')} className="flex items-center gap-3 w-full text-start rounded-lg p-2 bg-gray-50 dark:bg-gray-800"><span className="text-xs text-erp-muted">{i+1}</span>{p.image?<img className="w-12 h-12 rounded-md object-contain bg-white" src={p.image} alt={p.name}/>:<Package size={28}/>}<span className="flex-1 min-w-0 text-sm font-medium truncate">{p.name} · {p.size}</span><strong className="text-sm">{showSensitive?p.qty:'•••'}</strong></button></li>)}</ul>}
+      </div>
+    </div>
+  </section>;
+}
+
 export function ErpDashboard() {
   const { lang } = useLang();
   const { hasPermission, employee } = useAuth();
@@ -53,6 +118,7 @@ export function ErpDashboard() {
   const [data, setData] = useState<Overview | null>(null);
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState('');
+  const [salesRefresh,setSalesRefresh]=useState(0);
   const [showSensitive, setShowSensitive] = useState(() => {
     try { return localStorage.getItem('erp-dashboard-sensitive') !== 'hidden'; } catch { return true; }
   });
@@ -68,6 +134,7 @@ export function ErpDashboard() {
   const mask = (val: string) => showSensitive ? val : '•••••';
 
   const load = async () => {
+    setSalesRefresh(n=>n+1);
     setLoading(true);
     setMsg('');
     try {
@@ -114,14 +181,6 @@ export function ErpDashboard() {
   const margin = data?.gross_margin_pct;
   const valueOf = (n: number | undefined, format: (n: number) => string = fmt) => loading || n == null ? '—' : format(Number(n));
 
-  const operational = [
-    { label: lang === 'ar' ? 'الأصناف' : 'SKUs', value: data?.total_skus, color: '#0F4C75' },
-    { label: t('dashboard.lowStock', lang), value: data?.low_stock_count, color: '#D97706' },
-    { label: t('dashboard.pendingRequests', lang), value: data?.pending_requests, color: '#7C3AED' },
-    { label: t('dashboard.draftInvoices', lang), value: data?.draft_invoices, color: '#129B82' },
-    { label: lang === 'ar' ? 'العملاء' : 'Customers', value: data?.total_customers, color: '#0284C7' },
-  ];
-  const maxCount = Math.max(1, ...operational.map(x => x.value ?? 0));
   return (
     <Shell title={t('dashboard.title', lang)}>
       <div className="erp-dashboard-print space-y-6">
@@ -149,6 +208,8 @@ export function ErpDashboard() {
           </button>
         </div>
 
+        {hasPermission('sales','view') && <PeriodSales ar={lang==='ar'} showSensitive={showSensitive} refresh={salesRefresh}/>}
+
         {/* Operations overview — visible to all roles */}
         <section>
           <h2 className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-3">
@@ -173,17 +234,6 @@ export function ErpDashboard() {
               </button>
             )}
           </div>
-        </section>
-
-        <section className="rounded-xl border border-erp-border bg-white dark:bg-gray-900 p-5 space-y-3">
-          <h2 className="font-semibold text-sm">{lang === 'ar' ? 'مؤشرات التشغيل' : 'Operational indicators'}</h2>
-          {operational.map((item) => <div key={item.label} className="grid grid-cols-[minmax(7rem,1fr)_2fr_3rem] gap-3 items-center text-sm">
-            <span>{item.label}</span>
-            <div className="h-3 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-              {!loading && item.value != null && <div className="h-full rounded-full" style={{ width: Math.max(0, item.value / maxCount * 100) + '%', backgroundColor: item.color }} />}
-            </div>
-            <span className="text-end tabular-nums">{valueOf(item.value)}</span>
-          </div>)}
         </section>
 
         {/* Financial KPIs — only for finance/reports/owner/admin */}
@@ -235,9 +285,9 @@ export function ErpDashboard() {
         {showFieldSales && (
           <section>
             <h2 className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-3">
-              {lang === 'ar' ? 'المبيعات الميدانية — اليوم' : 'Field Sales — Today'}
+              {lang === 'ar' ? 'متابعة تشغيل المناديب' : 'Representative operations'}
             </h2>
-            <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
+            <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-3 gap-4">
               <StatCard
                 icon={Users}
                 color="blue"
