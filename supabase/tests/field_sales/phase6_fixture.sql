@@ -1,4 +1,5 @@
 -- Fixture extensions matching actual schema, plus simulated storage metadata.
+ALTER TABLE public.customers ALTER COLUMN id SET DEFAULT gen_random_uuid();
 ALTER TABLE public.customers ADD COLUMN customer_number text UNIQUE DEFAULT 'FIXTURE-CUST',ADD COLUMN name_ar text,ADD COLUMN phone text,ADD COLUMN city text,ADD COLUMN address_line1 text,ADD COLUMN notes text;
 ALTER TABLE public.company_settings ADD COLUMN company_name text DEFAULT 'Fixture CARZIX',ADD COLUMN company_name_ar text DEFAULT 'Fixture';
 CREATE TABLE public.products(id uuid PRIMARY KEY,name text,name_ar text);
