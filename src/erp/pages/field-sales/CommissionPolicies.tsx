@@ -7,7 +7,7 @@ import { supabase } from '../../lib/supabase';
 import { fmtQAR } from '../../lib/format';
 
 type Rate = { variant_id: string; sku: string; rate_pct: number };
-type Collection = { invoice_id: string; invoice_number: string; customer_name: string; rep_name: string; total_amount: number; method: string; payment_reference: string | null; paid: boolean; created_at: string; verified_at: string | null };
+type Collection = { invoice_id: string; invoice_number: string; customer_name: string; rep_name: string; total_amount: number; method: string; payment_reference: string | null; paid: boolean; created_at: string; verified_at: string | null; returned?: boolean; refund_reference?: string | null };
 type Management = { can_set_rates: boolean; reps: { id: string; name: string }[]; rates: Rate[]; count: number; collections: Collection[] };
 type Product = { id: string; sku: string };
 const inputClass = 'w-full rounded-lg border border-erp-border bg-white text-gray-900 px-3 py-2 text-sm';
@@ -35,6 +35,10 @@ export function CommissionPolicies() {
   const [collection, setCollection] = useState<Collection | null>(null);
   const [reference, setReference] = useState('');
   const [checked, setChecked] = useState(false);
+  const [returning,setReturning] = useState<Collection|null>(null);
+  const [returnReason,setReturnReason] = useState('');
+  const [refundRef,setRefundRef] = useState('');
+  const [returnChecked,setReturnChecked] = useState(false);
 
   useEffect(() => {
     if (!manager) { setLoading(false); return; }
@@ -89,6 +93,16 @@ export function CommissionPolicies() {
     } catch (e: any) { setError(e.message ?? String(e)); } finally { setBusy(false); }
   };
 
+  const postReturn = async () => {
+    if (!returning || !returnChecked || !returnReason.trim() || (returning.paid && !refundRef.trim()) || busy) return;
+    setBusy(true); setError(''); setNotice('');
+    try {
+      const {error:err} = await supabase.rpc('return_field_invoice',{p_invoice_id:returning.invoice_id,p_reason:returnReason.trim(),p_refund_reference:returning.paid?refundRef.trim():null});
+      if(err) throw err;
+      setReturning(null);setCollection(null);setNotice(tr('تم تسجيل المرتجع وعكس القيد والعمولة.','Full return and reversal recorded.'));setPage(0);setRevision(n=>n+1);
+    } catch(e:any){setError(e.message??String(e));} finally{setBusy(false);}
+  };
+
   const pickVariant = (id: string) => {
     setVariant(id); const found = snapshot?.rates.find(r => r.variant_id === id);
     setRate(found ? String(found.rate_pct) : '');
@@ -133,9 +147,17 @@ export function CommissionPolicies() {
             <h3 className="flex items-center gap-2 font-semibold"><Receipt size={18}/>{tr('التحصيلات', 'Collections')}</h3>
             <label className="flex gap-2 items-center text-sm"><input type="checkbox" checked={pending} disabled={busy || loading} onChange={e => {setPending(e.target.checked);setPage(0);setCollection(null);}}/>{tr('بانتظار التحقق فقط', 'Pending verification only')}</label>
           </div>
-          {snapshot && <><div className="overflow-x-auto"><table className="w-full text-sm"><thead className="bg-gray-50"><tr>{[tr('الفاتورة','Invoice'),tr('العميل','Customer'),tr('المندوب','Rep'),tr('القيمة','Amount'),tr('طريقة الدفع','Method'),tr('المرجع','Reference'),tr('الحالة','Status')].map(h => <th key={h} className="text-start p-3 whitespace-nowrap">{h}</th>)}</tr></thead><tbody>{snapshot.collections.map(c => <tr className="border-b border-gray-200" key={c.invoice_id}><td className="p-3 break-all min-w-32">{c.invoice_number}</td><td className="p-3">{c.customer_name}</td><td className="p-3">{c.rep_name}</td><td className="p-3 whitespace-nowrap tabular-nums">{fmtQAR(Number(c.total_amount))}</td><td className="p-3">{c.method==='cash'?tr('نقدي','Cash'):c.method==='pos'?tr('بطاقة','Card'):tr('تحويل','Transfer')}</td><td className="p-3">{c.payment_reference || '—'}</td><td className="p-3">{c.paid?<span className="text-green-700">{tr('معتمد','Verified')}</span>:<button className="text-erp-primary font-medium underline" disabled={busy} onClick={()=>{setCollection(c);setReference('');setChecked(false);}}>{tr('مراجعة','Review')}</button>}</td></tr>)}</tbody></table></div>
+          {snapshot && <><div className="overflow-x-auto"><table className="w-full text-sm"><thead className="bg-gray-50"><tr>{[tr('الفاتورة','Invoice'),tr('العميل','Customer'),tr('المندوب','Rep'),tr('القيمة','Amount'),tr('طريقة الدفع','Method'),tr('المرجع','Reference'),tr('الحالة','Status')].map(h => <th key={h} className="text-start p-3 whitespace-nowrap">{h}</th>)}</tr></thead><tbody>{snapshot.collections.map(c => <tr className="border-b border-gray-200" key={c.invoice_id}><td className="p-3 break-all min-w-32">{c.invoice_number}</td><td className="p-3">{c.customer_name}</td><td className="p-3">{c.rep_name}</td><td className="p-3 whitespace-nowrap tabular-nums">{fmtQAR(Number(c.total_amount))}</td><td className="p-3">{c.method==='cash'?tr('نقدي','Cash'):c.method==='pos'?tr('بطاقة','Card'):tr('تحويل','Transfer')}</td><td className="p-3">{c.payment_reference || '—'}</td><td className="p-3">{c.returned?<span className="text-gray-600">{tr('مرتجع بالكامل','Fully returned')}</span>:<>{c.paid?<span className="text-green-700">{tr('معتمد','Verified')}</span>:<button className="text-erp-primary font-medium underline" disabled={busy} onClick={()=>{setReturning(null);setCollection(c);setReference('');setChecked(false);}}>{tr('مراجعة','Review')}</button>}<button className="block text-red-700 underline mt-1" disabled={busy} onClick={()=>{setCollection(null);setReturning(c);setReturnReason('');setRefundRef('');setReturnChecked(false);}}>{tr('مرتجع كامل','Full return')}</button></>}</td></tr>)}</tbody></table></div>
           {snapshot.collections.length===0 && <p className="text-sm text-gray-600">{tr('لا توجد تحصيلات مطابقة.', 'No matching collections.')}</p>}
           <div className="flex items-center justify-between text-sm"><span>{snapshot.count} {tr('سجلًا','records')}</span><div className="flex gap-2"><button className="border rounded px-3 py-1 disabled:opacity-50" disabled={!page || busy} onClick={()=>setPage(p=>p-1)}>{tr('السابق','Previous')}</button><button className="border rounded px-3 py-1 disabled:opacity-50" disabled={(page+1)*50>=snapshot.count || busy} onClick={()=>setPage(p=>p+1)}>{tr('التالي','Next')}</button></div></div></>}
+          {returning && <div className="border border-red-200 rounded-xl p-4 bg-red-50 space-y-3">
+            <h4 className="font-medium">{tr('مرتجع كامل للفاتورة','Full invoice return')} — {fmtQAR(Number(returning.total_amount))}</h4>
+            <p className="text-sm">{tr('هذه العملية تعيد جميع الأصناف السليمة إلى عهدة نفس المندوب وتعكس المبيعات والتكلفة والعمولة. للفاتورة المدفوعة يجب رد كامل المبلغ فعليًا قبل الاعتماد.','This returns all sellable goods to the originating representative and reverses revenue, cost and commission. For paid invoices, actually refund the full amount before approval.')}</p>
+            <label className="block text-sm">{tr('سبب المرتجع','Reason')}<textarea className={inputClass} value={returnReason} onChange={e=>setReturnReason(e.target.value)}/></label>
+            {returning.paid&&<label className="block text-sm">{tr('رقم إيصال رد المبلغ','Refund receipt reference')}<input className={inputClass} value={refundRef} onChange={e=>setRefundRef(e.target.value)}/></label>}
+            <label className="flex gap-2 items-center text-sm"><input type="checkbox" checked={returnChecked} onChange={e=>setReturnChecked(e.target.checked)}/>{tr('تحققت من استلام كل البضاعة بحالة صالحة للبيع ورد المبلغ إن كانت مدفوعة','I inspected all returned goods and verified any required full refund')}</label>
+            <div className="flex gap-2"><button className={buttonClass} disabled={busy||!returnChecked||!returnReason.trim()||(returning.paid&&!refundRef.trim())} onClick={postReturn}>{tr('اعتماد المرتجع الكامل','Approve full return')}</button><button className="border rounded-lg px-3 py-2" disabled={busy} onClick={()=>setReturning(null)}>{tr('إلغاء','Cancel')}</button></div>
+          </div>}
           {collection && <div className="border border-amber-200 rounded-xl p-4 bg-amber-50 space-y-3">
             <h4 className="font-medium">{tr('مراجعة التحصيل','Verify collection')} — {fmtQAR(Number(collection.total_amount))}</h4>
             <p className="text-sm">{tr('طابق المبلغ مع إيصال POS أو كشف البنك أو إيصال النقدية قبل الاعتماد. لا يكفي إدخال المرجع وحده.', 'Match the amount with the POS receipt, bank statement or cash receipt before verification. A reference alone is not proof.')}</p>
