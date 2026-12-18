@@ -83,7 +83,7 @@ export function CompanySettings() {
               {lang === 'ar' ? 'بيانات الشركة' : 'Company Identity'}
             </h3>
             {field('company_name',           t('settings.companyName', lang))}
-            {field('legal_name_ar',           t('settings.companyNameAr', lang))}
+            {field('company_name_ar',           t('settings.companyNameAr', lang))}
             {field('cr_number', t('settings.crNumber', lang))}
             {field('vat_number',              t('settings.vatNumber', lang))}
           </section>

@@ -99,6 +99,14 @@ export function ErpDashboard() {
   const margin = data?.gross_margin_pct;
   const valueOf = (n: number | undefined, format: (n: number) => string = fmt) => loading || n == null ? '—' : format(Number(n));
 
+  const operational = [
+    { label: lang === 'ar' ? 'الأصناف' : 'SKUs', value: data?.total_skus, color: '#0F4C75' },
+    { label: t('dashboard.lowStock', lang), value: data?.low_stock_count, color: '#D97706' },
+    { label: t('dashboard.pendingRequests', lang), value: data?.pending_requests, color: '#7C3AED' },
+    { label: t('dashboard.draftInvoices', lang), value: data?.draft_invoices, color: '#129B82' },
+    { label: lang === 'ar' ? 'العملاء' : 'Customers', value: data?.total_customers, color: '#0284C7' },
+  ];
+  const maxCount = Math.max(1, ...operational.map(x => x.value ?? 0));
   return (
     <Shell title={t('dashboard.title', lang)}>
       <div className="erp-dashboard-print space-y-6">
@@ -150,6 +158,17 @@ export function ErpDashboard() {
               </button>
             )}
           </div>
+        </section>
+
+        <section className="rounded-xl border border-erp-border bg-white dark:bg-gray-900 p-5 space-y-3">
+          <h2 className="font-semibold text-sm">{lang === 'ar' ? 'مؤشرات التشغيل' : 'Operational indicators'}</h2>
+          {operational.map((item) => <div key={item.label} className="grid grid-cols-[minmax(7rem,1fr)_2fr_3rem] gap-3 items-center text-sm">
+            <span>{item.label}</span>
+            <div className="h-3 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+              {!loading && item.value != null && <div className="h-full rounded-full" style={{ width: Math.max(0, item.value / maxCount * 100) + '%', backgroundColor: item.color }} />}
+            </div>
+            <span className="text-end tabular-nums">{valueOf(item.value)}</span>
+          </div>)}
         </section>
 
         {/* Financial KPIs — only for finance/reports/owner/admin */}
