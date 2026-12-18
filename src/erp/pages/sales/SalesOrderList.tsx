@@ -93,7 +93,7 @@ export function SalesOrderList() {
     { key: 'id', header: lang === 'ar' ? 'رقم الطلب' : 'Order #', sortable: false, render: r => (r as any).so_number || '—' },
     { key: 'customer_id', header: t('sales.customer', lang), render: r => { const c = r.customers as any; return isAr ? c?.name_ar || c?.name || '—' : c?.name || '—'; } },
     { key: 'order_date', header: lang === 'ar' ? 'تاريخ الطلب' : 'Order Date', render: r => fmtDate(r.order_date) },
-    { key: 'order_date', header: lang === 'ar' ? 'تاريخ التسليم' : 'Required', render: r => { const rr = r as any; return rr.requested_date ? fmtDate(rr.requested_date) : '—'; } },
+    { key: 'expected_delivery', header: lang === 'ar' ? 'تاريخ التسليم' : 'Required', render: r => r.expected_delivery ? fmtDate(r.expected_delivery) : '—' },
     { key: 'status', header: t('common.status', lang), render: r => <StatusPill status={r.status} label={r.status} /> },
     { key: 'total_amount', header: t('common.total', lang), align: 'right', render: r => fmtQAR(r.total_amount || 0) },
     { key: 'id', header: t('common.actions', lang), render: r => r.status === 'confirmed' ? (

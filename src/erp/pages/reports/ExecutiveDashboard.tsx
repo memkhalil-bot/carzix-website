@@ -59,8 +59,8 @@ export function ExecutiveDashboard() {
         { data: lowStock },
         { data: expData },
       ] = await Promise.all([
-        supabase.from('inventory').select('quantity_on_hand, avg_cost_usd').eq('is_active', true),
-        supabase.from('customers').select('id, last_purchase_date'),
+        supabase.from('inventory').select('quantity_on_hand, average_cost_usd'),
+        supabase.from('customers').select('id').eq('is_active', true),
         supabase.from('sales_invoices').select('status, total_qar, amount_due_qar, due_date').eq('status', 'confirmed'),
         (async () => { try { return await supabase.rpc('erp_top_products', { p_limit: 5 }); } catch { return { data: null }; } })(),
         supabase.from('inventory').select('product_variants(size_ml, products(name)), quantity_available').lt('quantity_available', 10).limit(5),
@@ -79,11 +79,9 @@ export function ExecutiveDashboard() {
       const expYtd = expenses.filter(e => e.expense_date >= yearStart).reduce((s: number, e: any) => s + e.amount_qar, 0);
 
       const inv = invData || [];
-      const invValueUSD = inv.reduce((s: number, i: any) => s + i.quantity_on_hand * i.avg_cost_usd, 0);
+      const invValueUSD = inv.reduce((s: number, i: any) => s + i.quantity_on_hand * (i.average_cost_usd || 0), 0);
 
-      const customers = custData || [];
-      const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
-      const activeCust = customers.filter((c: any) => c.last_purchase_date && c.last_purchase_date >= thirtyDaysAgo).length;
+      const activeCust = (custData || []).length;
 
       setData({
         revenue_mtd: overview?.revenue_mtd || 0,
@@ -95,7 +93,7 @@ export function ExecutiveDashboard() {
         outstanding_payables: overview?.outstanding_payables || 0,
         inventory_value_usd: invValueUSD,
         inventory_value_qar: invValueUSD * 3.64,
-        total_customers: customers.length,
+        total_customers: activeCust,
         active_customers_30d: activeCust,
         pending_invoices: confirmedInvoices.filter((i: any) => i.amount_due_qar > 0).length,
         overdue_invoices: overdueInvoices.length,
