@@ -1,5 +1,7 @@
 -- REVIEW CANDIDATE ONLY: atomic field invoice and verified collection.
 BEGIN;
+-- Live invoice, collection and customer audit triggers resolve the audit table by name.
+ALTER FUNCTION public.audit_trigger() SET search_path = pg_catalog, public, pg_temp;
 CREATE TABLE IF NOT EXISTS public.rep_product_commission_rates(
  employee_id uuid NOT NULL REFERENCES public.employees(id),
  variant_id uuid NOT NULL REFERENCES public.product_variants(id),

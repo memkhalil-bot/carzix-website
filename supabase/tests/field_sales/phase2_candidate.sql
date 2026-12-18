@@ -1,5 +1,8 @@
 -- REVIEW CANDIDATE ONLY. Apply only after phase1, isolated test, and approval.
 BEGIN;
+-- Legacy live helpers use unqualified table references; pin a trusted search path.
+ALTER FUNCTION public.erp_has_permission(text,public.permission_action) SET search_path = pg_catalog, public, pg_temp;
+ALTER FUNCTION public.erp_my_employee() SET search_path = pg_catalog, public, pg_temp;
 ALTER TABLE public.rep_stock_custody ADD COLUMN IF NOT EXISTS average_cost_usd numeric(12,4);
 -- Do not guess historical custody cost.
 DO $$ BEGIN

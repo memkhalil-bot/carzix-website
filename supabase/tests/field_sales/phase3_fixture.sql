@@ -25,3 +25,10 @@ INSERT INTO price_tiers VALUES('50000000-0000-0000-0000-000000000001',true,true)
 INSERT INTO customers VALUES('60000000-0000-0000-0000-000000000001','Synthetic Customer',true,NULL);
 INSERT INTO variant_prices(variant_id,price_tier_id,unit_price,is_approved,currency,effective_from) VALUES('20000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001',25,true,'QAR','2020-01-01');
 GRANT SELECT,INSERT,UPDATE,DELETE ON sales_invoices,sales_invoice_items,sales_payments TO authenticated;
+
+-- Reproduce the deployed audit trigger's unqualified table reference.
+CREATE TABLE public.audit_log(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),table_name text,record_id text,operation text,old_data jsonb,new_data jsonb,changed_by uuid,changed_at timestamptz DEFAULT now());
+CREATE FUNCTION public.audit_trigger() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER AS $$ BEGIN INSERT INTO audit_log(table_name,record_id,operation,old_data,new_data,changed_by) VALUES(TG_TABLE_NAME,coalesce(NEW.id::text,OLD.id::text),TG_OP,CASE WHEN TG_OP='INSERT' THEN NULL ELSE to_jsonb(OLD) END,CASE WHEN TG_OP='DELETE' THEN NULL ELSE to_jsonb(NEW) END,auth.uid()); RETURN coalesce(NEW,OLD); END $$;
+CREATE TRIGGER sales_invoices_audit AFTER INSERT OR UPDATE OR DELETE ON sales_invoices FOR EACH ROW EXECUTE FUNCTION audit_trigger();
+CREATE TRIGGER sales_payments_audit AFTER INSERT ON sales_payments FOR EACH ROW EXECUTE FUNCTION audit_trigger();
+CREATE TRIGGER customers_audit AFTER INSERT OR UPDATE OR DELETE ON customers FOR EACH ROW EXECUTE FUNCTION audit_trigger();
