@@ -48,8 +48,7 @@ export function SalesOrderList() {
 
   const filtered = rows.filter(r => {
     const q = search.toLowerCase();
-    const rr = r as any;
-    if (q && !rr.so_number?.toLowerCase().includes(q) && !(r.customers as any)?.name?.toLowerCase().includes(q)) return false;
+    if (q && !r.order_number?.toLowerCase().includes(q) && !(r.customers as any)?.name?.toLowerCase().includes(q)) return false;
     if (statusFilter && r.status !== statusFilter) return false;
     if (dateFrom && r.order_date < dateFrom) return false;
     if (dateTo && r.order_date > dateTo) return false;
@@ -90,7 +89,7 @@ export function SalesOrderList() {
   };
 
   const columns: Column<SalesOrder>[] = [
-    { key: 'id', header: lang === 'ar' ? 'رقم الطلب' : 'Order #', sortable: false, render: r => (r as any).so_number || '—' },
+    { key: 'order_number', header: lang === 'ar' ? 'رقم الطلب' : 'Order #', sortable: true, render: r => r.order_number || '—' },
     { key: 'customer_id', header: t('sales.customer', lang), render: r => { const c = r.customers as any; return isAr ? c?.name_ar || c?.name || '—' : c?.name || '—'; } },
     { key: 'order_date', header: lang === 'ar' ? 'تاريخ الطلب' : 'Order Date', render: r => fmtDate(r.order_date) },
     { key: 'expected_delivery', header: lang === 'ar' ? 'تاريخ التسليم' : 'Required', render: r => r.expected_delivery ? fmtDate(r.expected_delivery) : '—' },

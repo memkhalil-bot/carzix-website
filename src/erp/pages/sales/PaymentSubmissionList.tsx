@@ -126,7 +126,7 @@ export function PaymentSubmissionList() {
         <div className="space-y-4">
           <FormField as="select" label={lang === 'ar' ? 'الفاتورة' : 'Invoice'} required value={form.invoice_id} onChange={e => setForm(p => ({ ...p, invoice_id: e.target.value }))}>
             <option value="">—</option>
-            {invoices.map(i => <option key={i.id} value={i.id}>{i.invoice_number} — {fmtQAR(i.amount_due_qar)}</option>)}
+            {invoices.map(i => <option key={i.id} value={i.id}>{i.invoice_number} — {fmtQAR(i.amount_due)}</option>)}
           </FormField>
           <FormField label={lang === 'ar' ? 'المبلغ (ريال)' : 'Amount (QAR)'} type="number" min="0" step="0.01" required value={form.amount} onChange={e => setForm(p => ({ ...p, amount: e.target.value }))} />
           <FormField as="select" label={t('common.method', lang)} value={form.method} onChange={e => setForm(p => ({ ...p, method: e.target.value }))}>
