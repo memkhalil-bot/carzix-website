@@ -29,7 +29,8 @@ export async function fetchVariantsByProduct(productId: string): Promise<Product
 export async function fetchAllVariants(): Promise<(ProductVariant & { products: { name: string; name_ar: string | null; sku: string } })[]> {
   const { data, error } = await supabase
     .from('product_variants')
-    .select('*, products(name,name_ar,sku)')
+    .select('*, products!inner(name,name_ar,sku,status)')
+    .eq('is_active', true).neq('products.status', 'discontinued')
     .order('products(name)');
   if (error) throw error;
   return (data ?? []) as any;
@@ -92,4 +93,26 @@ export async function upsertPrice(price: Partial<VariantPrice>): Promise<Variant
     .single();
   if (error) throw error;
   return data;
+}
+
+/** Preserve transaction history; remove discontinued products from the public catalogue. */
+export async function archiveProducts(ids: string[]): Promise<void> {
+  if (!ids.length) return;
+  const { data, error } = await supabase.from('products').update({ status: 'discontinued', is_published: false }).in('id', ids).select('id');
+  if (error) throw error;
+  if (data?.length !== ids.length) throw new Error('Not all products could be archived.');
+}
+
+export async function savePriceDrafts(rows: { variant_id: string; price_tier_id: string; unit_price: number; effective_from: string }[]): Promise<void> {
+  if (!rows.length || rows.some(r => !Number.isFinite(r.unit_price) || r.unit_price < 0)) throw new Error('Invalid price rows');
+  const { error } = await supabase.from('variant_prices').upsert(rows.map(r => ({ ...r, currency: 'QAR', is_approved: false, approved_by: null, approved_at: null })), { onConflict: 'variant_id,price_tier_id,effective_from' });
+  if (error) throw error;
+}
+export async function approvePrice(id: string, employeeId: string): Promise<void> {
+  const { error } = await supabase.from('variant_prices').update({ is_approved: true, approved_by: employeeId, approved_at: new Date().toISOString() }).eq('id', id).eq('currency','QAR').select('id').single();
+  if (error) throw error;
+}
+export async function createPriceTier(name: string, name_ar: string): Promise<void> {
+  const { error } = await supabase.from('price_tiers').insert({ name: name.trim(), name_ar: name_ar.trim() || null, is_default: false, is_active: true }).select('id').single();
+  if (error) throw error;
 }

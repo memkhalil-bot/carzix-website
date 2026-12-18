@@ -29,7 +29,7 @@ export interface ProductImage {
   id: string; product_id: string; url: string; is_primary: boolean; sort_order: number;
 }
 
-export interface PriceTier { id: string; name: string; is_default: boolean; }
+export interface PriceTier { id: string; name: string; name_ar?: string | null; is_default: boolean; is_active?: boolean; }
 
 export interface VariantPrice {
   id: string; variant_id: string; price_tier_id: string;
@@ -46,6 +46,7 @@ export interface Inventory {
 }
 
 export interface Customer {
+  customer_contacts?: { id: string; full_name: string; phone: string | null; email: string | null; is_primary: boolean }[];
   id: string; customer_number: string; name: string; name_ar: string | null;
   type: string;
   cr_number: string | null; vat_number: string | null;

@@ -7,9 +7,10 @@ import { Check } from 'lucide-react';
 
 /** Column names match the production company_settings schema. */
 interface Settings {
-  legal_name_en: string;
-  legal_name_ar: string;
-  commercial_registration: string;
+  id: string;
+  company_name: string;
+  company_name_ar: string;
+  cr_number: string;
   vat_number: string | null;
   phone: string;
   email: string;
@@ -32,7 +33,8 @@ export function CompanySettings() {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    supabase.from('company_settings').select('*').single().then(({ data }) => {
+    supabase.from('company_settings').select('id,company_name,company_name_ar,cr_number,vat_number,phone,email,website,usd_to_qar_rate,default_vat_rate,default_payment_terms,next_invoice_number,next_quotation_number,invoice_prefix,quotation_prefix').single().then(({ data, error }) => {
+      if (error) setError(error.message);
       if (data) setForm(data as Settings);
       setLoading(false);
     });
@@ -42,7 +44,9 @@ export function CompanySettings() {
     e.preventDefault();
     setSaving(true);
     setError('');
-    const { error: err } = await supabase.from('company_settings').update(form).eq('id', true);
+    const { id, next_invoice_number: _invoice, next_quotation_number: _quote, ...payload } = form;
+    if (!id) { setError('Company settings not loaded'); setSaving(false); return; }
+    const { error: err } = await supabase.from('company_settings').update(payload).eq('id', id).select('id').single();
     setSaving(false);
     if (err) setError(err.message);
     else { setSaved(true); setTimeout(() => setSaved(false), 3000); }
@@ -53,6 +57,8 @@ export function CompanySettings() {
       <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{label}</label>
       <input
         type={type}
+        step={type === 'number' ? 'any' : undefined}
+        readOnly={key === 'next_invoice_number' || key === 'next_quotation_number'}
         value={String(form[key] ?? '')}
         onChange={e => setForm(f => ({ ...f, [key]: type === 'number' ? Number(e.target.value) : e.target.value }))}
         className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2.5 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-erp-primary"
@@ -76,9 +82,9 @@ export function CompanySettings() {
             <h3 className="text-sm font-semibold text-gray-900 dark:text-white">
               {lang === 'ar' ? 'بيانات الشركة' : 'Company Identity'}
             </h3>
-            {field('legal_name_en',           t('settings.companyName', lang))}
+            {field('company_name',           t('settings.companyName', lang))}
             {field('legal_name_ar',           t('settings.companyNameAr', lang))}
-            {field('commercial_registration', t('settings.crNumber', lang))}
+            {field('cr_number', t('settings.crNumber', lang))}
             {field('vat_number',              t('settings.vatNumber', lang))}
           </section>
 

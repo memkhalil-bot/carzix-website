@@ -8,11 +8,13 @@ export async function fetchSuppliers(): Promise<Supplier[]> {
 }
 
 export async function upsertSupplier(supplier: Partial<Supplier>): Promise<Supplier> {
-  const { data, error } = await supabase
-    .from('suppliers')
-    .upsert(supplier, { onConflict: 'id' })
-    .select()
-    .single();
+  if (!supplier.name?.trim()) throw new Error('Name is required');
+  const { id, name, name_ar, country, contact_name, phone, email, payment_terms, currency, is_active, notes } = supplier;
+  const payload = { name, name_ar, country, contact_name, phone, email, payment_terms, currency, is_active, notes };
+  const query = id
+    ? supabase.from('suppliers').update(payload).eq('id', id)
+    : supabase.from('suppliers').insert({ ...payload, supplier_number: 'SUP-' + crypto.randomUUID().replace(/-/g, '').slice(0, 16).toUpperCase() });
+  const { data, error } = await query.select().single();
   if (error) throw error;
   return data;
 }

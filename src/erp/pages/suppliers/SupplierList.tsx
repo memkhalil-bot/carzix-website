@@ -85,10 +85,13 @@ export function SupplierList() {
           </>
         }>
         <div className="space-y-4">
+          {msg && <p role="alert" className="text-sm text-red-700">{msg}</p>}
           <FormField label={t('suppliers.nameEn', lang)} required value={editing.name ?? ''}
             onChange={e => setEditing(p => ({ ...p, name: e.target.value }))} />
           <FormField label={lang === 'ar' ? 'الاسم (عربي)' : 'Name (AR)'} value={editing.name_ar ?? ''}
             onChange={e => setEditing(p => ({ ...p, name_ar: e.target.value }))} />
+          <FormField label={isAr ? 'الشخص المسؤول' : 'Contact person'} value={editing.contact_name ?? ''} onChange={e => setEditing(p => ({ ...p, contact_name: e.target.value }))} />
+          <FormField label={isAr ? 'الدولة' : 'Country'} value={editing.country ?? ''} onChange={e => setEditing(p => ({ ...p, country: e.target.value }))} />
           <FormField label={t('customers.phone', lang)} value={editing.phone ?? ''}
             onChange={e => setEditing(p => ({ ...p, phone: e.target.value }))} />
           <FormField label={lang === 'ar' ? 'البريد الإلكتروني' : 'Email'} type="email" value={editing.email ?? ''}
@@ -101,7 +104,7 @@ export function SupplierList() {
             <option value="QAR">QAR</option>
           </FormField>
           <FormField label={t('suppliers.paymentTerms', lang)} type="number" min="0" value={editing.payment_terms ?? 30}
-            onChange={e => setEditing(p => ({ ...p, payment_terms: parseInt(e.target.value) || 30 }))} />
+            onChange={e => setEditing(p => ({ ...p, payment_terms: e.target.value === '' ? 30 : Math.max(0, parseInt(e.target.value, 10)) }))} />
         </div>
       </Drawer>
     </Shell>

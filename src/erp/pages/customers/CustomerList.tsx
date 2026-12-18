@@ -7,12 +7,16 @@ import { Drawer } from '../../components/ui/Drawer';
 import { FormField } from '../../components/ui/FormField';
 import { useLang } from '../../contexts/LangContext';
 import { t } from '../../i18n';
-import { fetchCustomers, upsertCustomer } from '../../api/customers';
-import type { Customer } from '../../api/types';
+import { fetchCustomers, upsertCustomer, savePrimaryContact } from '../../api/customers';
+import { fetchPriceTiers } from '../../api/products';
+import type { Customer, PriceTier } from '../../api/types';
 import { fmtQAR } from '../../lib/format';
 
 export function CustomerList() {
   const { lang, isAr } = useLang();
+  const [tiers, setTiers] = useState<PriceTier[]>([]);
+  const [contactName, setContactName] = useState('');
+  const [contactId, setContactId] = useState<string>();
   const [rows, setRows] = useState<Customer[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -23,7 +27,7 @@ export function CustomerList() {
 
   const load = () => {
     setLoading(true);
-    fetchCustomers().then(setRows).catch(e => setMsg(e.message)).finally(() => setLoading(false));
+    Promise.all([fetchCustomers(), fetchPriceTiers()]).then(([customers, prices]) => { setRows(customers); setTiers(prices); }).catch(e => setMsg(e.message)).finally(() => setLoading(false));
   };
   useEffect(load, []);
 
@@ -32,14 +36,16 @@ export function CustomerList() {
     return !q || r.name.toLowerCase().includes(q) || r.name_ar?.toLowerCase().includes(q) || r.customer_number.toLowerCase().includes(q);
   });
 
-  const openNew = () => { setEditing({ credit_limit: 0, payment_terms: 30, type: 'business', is_active: true }); setDrawerOpen(true); };
-  const openEdit = (r: Customer) => { setEditing(r); setDrawerOpen(true); };
+  const openNew = () => { setMsg(''); setContactName(''); setContactId(undefined); setEditing({ credit_limit: 0, payment_terms: 30, type: 'business', is_active: true }); setDrawerOpen(true); };
+  const openEdit = (r: Customer) => { const primary = r.customer_contacts?.find(x => x.is_primary); setContactName(primary?.full_name ?? ''); setContactId(primary?.id); setMsg(''); setEditing(r); setDrawerOpen(true); };
 
   const handleSave = async () => {
     if (!editing.name) return;
     setSaving(true);
     try {
-      await upsertCustomer(editing);
+      const saved = await upsertCustomer(editing);
+      setEditing(saved);
+      if (contactName.trim()) await savePrimaryContact(saved.id, contactName, saved.phone, contactId);
       setDrawerOpen(false);
       load();
     } catch (e: any) {
@@ -56,7 +62,8 @@ export function CustomerList() {
       render: r => isAr ? (r.name_ar || r.name) : r.name,
     },
     { key: 'phone', header: t('customers.phone', lang), render: r => r.phone ?? '—' },
-    { key: 'city', header: t('customers.city', lang), render: r => r.city ?? '—' },
+    { key: 'customer_contacts', header: isAr ? 'المسؤول' : 'Contact person', render: r => r.customer_contacts?.find(x => x.is_primary)?.full_name ?? '—' },
+    { key: 'address_line1', header: isAr ? 'العنوان' : 'Address', render: r => r.address_line1 ?? '—' },
     {
       key: 'credit_limit', header: t('customers.creditLimit', lang), align: 'right', sortable: true,
       render: r => fmtQAR(r.credit_limit),
@@ -95,6 +102,7 @@ export function CustomerList() {
           </>
         }>
         <div className="space-y-4">
+          {msg && <p role="alert" className="text-sm text-red-700">{msg}</p>}
           <FormField label={t('customers.nameEn', lang)} required value={editing.name ?? ''}
             onChange={e => setEditing(p => ({ ...p, name: e.target.value }))} />
           <FormField label={t('customers.nameAr', lang)} value={editing.name_ar ?? ''}
@@ -103,8 +111,12 @@ export function CustomerList() {
             onChange={e => setEditing(p => ({ ...p, phone: e.target.value }))} />
           <FormField label={lang === 'ar' ? 'البريد الإلكتروني' : 'Email'} type="email" value={editing.email ?? ''}
             onChange={e => setEditing(p => ({ ...p, email: e.target.value }))} />
-          <FormField label={t('customers.city', lang)} value={editing.city ?? ''}
-            onChange={e => setEditing(p => ({ ...p, city: e.target.value }))} />
+          <FormField label={isAr ? 'اسم الشخص المسؤول' : 'Contact person'} value={contactName} onChange={e => setContactName(e.target.value)} />
+          <FormField label={isAr ? 'العنوان / الموقع' : 'Address / location'} value={editing.address_line1 ?? ''} onChange={e => setEditing(p => ({ ...p, address_line1: e.target.value }))} />
+          <FormField as="select" label={isAr ? 'قائمة الأسعار' : 'Price list'} value={editing.price_tier_id ?? ''} onChange={e => setEditing(p => ({ ...p, price_tier_id: e.target.value || null }))}>
+            <option value="">{isAr ? 'الافتراضية' : 'Default'}</option>
+            {tiers.filter(tier => tier.is_active !== false).map(tier => <option key={tier.id} value={tier.id}>{isAr ? tier.name_ar || tier.name : tier.name}</option>)}
+          </FormField>
           <FormField label={t('customers.creditLimit', lang)} type="number" min="0" step="100" value={editing.credit_limit ?? 0}
             onChange={e => setEditing(p => ({ ...p, credit_limit: parseFloat(e.target.value) || 0 }))} />
         </div>
