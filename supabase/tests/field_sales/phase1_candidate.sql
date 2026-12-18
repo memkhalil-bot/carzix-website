@@ -115,12 +115,12 @@ END
 $$;
 
 -- Preserve column-level cost confidentiality if phase 1 is rerun after phase 2.
-DO $ BEGIN
+DO $$ BEGIN
  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='rep_stock_custody' AND column_name='average_cost_usd') THEN
   REVOKE SELECT ON public.rep_stock_custody FROM PUBLIC,anon,authenticated;
   GRANT SELECT(id,employee_id,variant_id,quantity_held,created_at,updated_at) ON public.rep_stock_custody TO authenticated;
  END IF;
-END $;
+END $$;
 
 CREATE OR REPLACE FUNCTION erp_field_private.validate_gps(p_lat numeric,p_lng numeric)
 RETURNS void LANGUAGE plpgsql IMMUTABLE SET search_path = ''
