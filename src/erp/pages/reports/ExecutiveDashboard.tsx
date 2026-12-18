@@ -63,7 +63,7 @@ export function ExecutiveDashboard() {
         supabase.from('customers').select('id').eq('is_active', true),
         supabase.from('sales_invoices').select('status, total_amount, amount_due, due_date').in('status', ['confirmed', 'draft']),
         (async () => { try { return await supabase.rpc('erp_top_products', { p_limit: 5 }); } catch { return { data: null }; } })(),
-        supabase.from('inventory').select('product_variants(size_ml, products(name)), quantity_on_hand, quantity_reserved').lt('quantity_on_hand', 10).limit(5),
+        supabase.from('inventory').select('product_variants(size, products(name)), quantity_on_hand, quantity_reserved').lt('quantity_on_hand', 10).limit(5),
         supabase.from('expenses').select('amount_qar, expense_date'),
       ]);
 

@@ -146,7 +146,7 @@ export interface SupplierInvoice {
   grn_id: string | null; po_id: string | null; status: string;
   invoice_date: string; due_date: string | null;
   amount_usd: number; amount_qar: number; exchange_rate: number;
-  amount_paid_qar: number; amount_due_qar: number;
+  amount_paid: number; amount_due: number;
   notes: string | null; created_at: string;
   suppliers?: Supplier;
 }
