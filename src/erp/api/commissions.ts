@@ -35,7 +35,7 @@ export interface Commission {
 export async function fetchTargets(): Promise<SalesTarget[]> {
   const { data, error } = await supabase
     .from('sales_targets')
-    .select('*, employees(full_name, full_name_ar)')
+    .select('*, employees!sales_targets_employee_id_fkey(full_name, full_name_ar)')
     .order('period_start', { ascending: false });
   if (error) throw error;
   return data ?? [];

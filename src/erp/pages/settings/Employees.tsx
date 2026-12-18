@@ -50,9 +50,10 @@ export function EmployeeList() {
     setLoading(true);
     supabase
       .from('employees')
-      .select('id, employee_number, full_name, full_name_ar, email, job_title, status, hire_date, employee_roles(roles(name))')
+      .select('id, employee_number, full_name, full_name_ar, email, job_title, status, hire_date, employee_roles!employee_roles_employee_id_fkey(roles(name))')
       .order('full_name')
-      .then(({ data }) => {
+      .then(({ data, error }) => {
+        if (error) setMsg(error.message);
         if (data) {
           setEmployees(data.map((e: any) => ({
             ...e,
