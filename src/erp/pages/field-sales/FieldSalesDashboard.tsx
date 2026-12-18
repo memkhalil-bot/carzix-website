@@ -42,12 +42,12 @@ export function FieldSalesDashboard() {
         const [empRes, visitRes, closingRes] = await Promise.all([
           supabase
             .from('employees')
-            .select('id, full_name_en, full_name_ar, status')
+            .select('id, full_name, full_name_ar, status')
             .eq('status', 'active')
             .limit(50),
           supabase
             .from('customer_visits')
-            .select('id, visit_number, employee_id, customer_name, visit_date, outcome, purpose, employees(full_name_en, full_name_ar)')
+            .select('id, visit_number, employee_id, customer_name, visit_date, outcome, purpose, employees(full_name, full_name_ar)')
             .eq('visit_date', today)
             .order('visit_time', { ascending: false })
             .limit(20),
@@ -65,7 +65,7 @@ export function FieldSalesDashboard() {
         for (const emp of employees) {
           repMap[emp.id] = {
             id: emp.id,
-            name: ar ? (emp.full_name_ar || emp.full_name_en) : emp.full_name_en,
+            name: ar ? (emp.full_name_ar || emp.full_name) : emp.full_name,
             status: emp.status,
             today_visits: 0,
           };
@@ -77,7 +77,7 @@ export function FieldSalesDashboard() {
         const visitRows: RecentVisit[] = todayVisits.map((v: any) => ({
           id: v.id,
           visit_number: v.visit_number,
-          rep_name: ar ? (v.employees?.full_name_ar || v.employees?.full_name_en) : v.employees?.full_name_en ?? '—',
+          rep_name: ar ? (v.employees?.full_name_ar || v.employees?.full_name) : v.employees?.full_name ?? '—',
           customer_name: v.customer_name,
           visit_date: v.visit_date,
           outcome: v.outcome,

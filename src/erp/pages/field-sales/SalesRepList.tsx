@@ -12,13 +12,13 @@ import { supabase } from '../../lib/supabase';
 
 interface SalesRep {
   id: string;
-  full_name_en: string;
+  full_name: string;
   full_name_ar: string | null;
   email: string | null;
   phone: string | null;
   status: string;
   job_title: string | null;
-  hired_on: string | null;
+  hire_date: string | null;
   territory_names: string;
   today_visits: number;
 }
@@ -51,11 +51,11 @@ export function SalesRepList() {
       supabase
         .from('employees')
         .select(`
-          id, full_name_en, full_name_ar, email, phone,
-          status, job_title, hired_on,
+          id, full_name, full_name_ar, email, phone,
+          status, job_title, hire_date,
           rep_territories(territory_id, territories(name, name_ar, code))
         `)
-        .order('full_name_en'),
+        .order('full_name'),
       supabase
         .from('customer_visits')
         .select('employee_id')
@@ -75,13 +75,13 @@ export function SalesRepList() {
             .join(', ');
           return {
             id: e.id,
-            full_name_en: e.full_name_en,
+            full_name: e.full_name,
             full_name_ar: e.full_name_ar,
             email: e.email,
             phone: e.phone,
             status: e.status,
             job_title: e.job_title,
-            hired_on: e.hired_on,
+            hire_date: e.hire_date,
             territory_names: terrNames || (ar ? 'غير محدد' : 'Unassigned'),
             today_visits: visitCount[e.id] ?? 0,
           };
@@ -97,7 +97,7 @@ export function SalesRepList() {
   useEffect(() => { load(); }, [ar]);
 
   const filtered = rows.filter(r => {
-    const name = ar ? (r.full_name_ar || r.full_name_en) : r.full_name_en;
+    const name = ar ? (r.full_name_ar || r.full_name) : r.full_name;
     return name.toLowerCase().includes(search.toLowerCase()) ||
            (r.email ?? '').toLowerCase().includes(search.toLowerCase());
   });
@@ -121,11 +121,11 @@ export function SalesRepList() {
 
   const columns: Column<SalesRep>[] = [
     {
-      key: 'full_name_en',
+      key: 'full_name',
       header: ar ? 'المندوب' : 'Representative',
       render: r => (
         <div>
-          <div className="font-medium text-erp-text">{ar ? (r.full_name_ar || r.full_name_en) : r.full_name_en}</div>
+          <div className="font-medium text-erp-text">{ar ? (r.full_name_ar || r.full_name) : r.full_name}</div>
           <div className="text-xs text-erp-muted">{r.job_title || (ar ? 'مندوب مبيعات' : 'Sales Rep')}</div>
         </div>
       ),
@@ -188,7 +188,7 @@ export function SalesRepList() {
         {detailRep && (
           <div className="p-6 space-y-6">
             <div className="bg-erp-workspace rounded-lg p-4 space-y-2">
-              <p className="font-semibold text-erp-text">{ar ? (detailRep.full_name_ar || detailRep.full_name_en) : detailRep.full_name_en}</p>
+              <p className="font-semibold text-erp-text">{ar ? (detailRep.full_name_ar || detailRep.full_name) : detailRep.full_name}</p>
               <p className="text-sm text-erp-muted">{detailRep.email}</p>
               <p className="text-sm text-erp-muted">{detailRep.phone}</p>
               <div className="flex items-center gap-2 pt-1">
