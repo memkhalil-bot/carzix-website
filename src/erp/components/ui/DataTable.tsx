@@ -2,6 +2,7 @@ import { clsx } from 'clsx';
 import { ChevronUp, ChevronDown, SlidersHorizontal, Download, FileSpreadsheet } from 'lucide-react';
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import * as XLSX from 'xlsx';
+import { useLang } from '../../contexts/LangContext';
 import { Pagination } from './Pagination';
 import { exportCsv } from '../../lib/export';
 
@@ -83,15 +84,18 @@ export function DataTable<T extends object>({
   defaultPageSize,
   pageSizeOptions = PAGE_SIZE_OPTIONS,
   pagination: serverPagination,
-  selectable,
+  selectable = true,
   selectedKeys: controlledKeys,
   onSelectionChange,
   renderBulkActions,
   exportFilename,
   columnVisibility: showColVisibility,
-  lang = 'en',
+  lang,
 }: Props<T>) {
-  const ar = lang === 'ar';
+  const { isAr } = useLang();
+  const ar = lang ? lang === 'ar' : isAr;
+  const [query, setQuery] = useState('');
+  const [filterKey, setFilterKey] = useState('');
 
   // Sorting
   const [sortKey, setSortKey] = useState<string | null>(null);
@@ -115,8 +119,8 @@ export function DataTable<T extends object>({
   const [internalKeys, setInternalKeys] = useState<Set<string>>(new Set());
 
   const isServerPaged = !!serverPagination;
-  const isClientPaged = !isServerPaged && !!defaultPageSize && defaultPageSize > 0;
-  const hasToolbar = !!(exportFilename || showColVisibility);
+  const isClientPaged = !isServerPaged && defaultPageSize !== 0;
+  const hasToolbar = true;
 
   // Reset page when filtered data length changes
   const prevLenRef = useRef(data.length);
@@ -156,35 +160,45 @@ export function DataTable<T extends object>({
     else { setSortKey(key); setSortDir('asc'); }
   };
 
+  // Search only columns shown by the table, not hidden database metadata.
+  const filterColumns = columns.filter(c => c.header && c.key !== 'actions' && c.key !== 'id' && !hiddenCols.has(String(c.key)));
+  const filteredData = !query.trim() ? data : data.filter(row => {
+    const needle = query.trim().toLocaleLowerCase();
+    return filterColumns.some(c => {
+      if (filterKey && filterKey !== String(c.key)) return false;
+      const value = c.exportValue ? c.exportValue(row) : getVal(row, String(c.key));
+      return (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') && String(value).toLocaleLowerCase().includes(needle);
+    });
+  });
   const sorted = useMemo(() => {
-    if (!sortKey) return data;
-    return [...data].sort((a, b) => {
+    if (!sortKey) return filteredData;
+    return [...filteredData].sort((a, b) => {
       const av = getVal(a, sortKey) ?? '';
       const bv = getVal(b, sortKey) ?? '';
       const cmp = String(av).localeCompare(String(bv), undefined, { numeric: true });
       return sortDir === 'asc' ? cmp : -cmp;
     });
-  }, [data, sortKey, sortDir]);
+  }, [filteredData, sortKey, sortDir]);
 
-  const effectivePage = isServerPaged ? serverPagination!.page : page;
+  const effectivePage = isServerPaged ? serverPagination!.page : Math.min(page, Math.max(1, Math.ceil(filteredData.length / pageSize)));
   const effectivePageSize = isServerPaged ? serverPagination!.pageSize : pageSize;
-  const totalRows = isServerPaged ? serverPagination!.total : data.length;
+  const totalRows = isServerPaged ? serverPagination!.total : filteredData.length;
   const totalPages = Math.max(1, Math.ceil(totalRows / effectivePageSize));
 
   const displayRows = useMemo(() => {
     if (isServerPaged) return sorted;
     if (!isClientPaged) return sorted;
-    const start = (page - 1) * pageSize;
+    const start = (effectivePage - 1) * pageSize;
     return sorted.slice(start, start + pageSize);
-  }, [sorted, page, pageSize, isServerPaged, isClientPaged]);
+  }, [sorted, effectivePage, pageSize, isServerPaged, isClientPaged]);
 
   const handlePage = (p: number) => {
-    if (isServerPaged) serverPagination!.onPageChange(p);
+    if (isServerPaged) { setSelectedKeys(new Set()); serverPagination!.onPageChange(p); }
     else setPage(p);
   };
 
   const handlePageSizeChange = (size: number) => {
-    if (isServerPaged) serverPagination!.onPageSizeChange?.(size);
+    if (isServerPaged) { setSelectedKeys(new Set()); serverPagination!.onPageSizeChange?.(size); }
     else { setPageSize(size); setPage(1); }
   };
 
@@ -195,8 +209,7 @@ export function DataTable<T extends object>({
   );
 
   // Row selection
-  const toggleRow = (key: string, e: React.MouseEvent) => {
-    e.stopPropagation();
+  const toggleRow = (key: string) => {
     const next = new Set(selectedKeys);
     if (next.has(key)) next.delete(key);
     else next.add(key);
@@ -221,6 +234,14 @@ export function DataTable<T extends object>({
   };
 
   const clearSelection = () => setSelectedKeys(new Set());
+  const uniqueKeys = new Set(data.map(getRowKey));
+  const canSelect = selectable && uniqueKeys.size === data.length && !uniqueKeys.has('undefined') && !uniqueKeys.has('null');
+  // Do not retain selections that are no longer loaded (e.g. after a page-level filter).
+  useEffect(() => {
+    const next = new Set([...selectedKeys].filter(k => uniqueKeys.has(k)));
+    if (next.size !== selectedKeys.size) setSelectedKeys(next);
+  }, [data, selectedKeys, setSelectedKeys]);
+  const changeFilter = (value: string, key: string) => { setQuery(value); setFilterKey(key); setPage(1); clearSelection(); };
 
   const selectAllRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -267,21 +288,22 @@ export function DataTable<T extends object>({
 
   const hideableColumns = columns.filter(c => c.hideable !== false && c.key !== 'actions');
 
-  const showBulkBar = selectable && selectedKeys.size > 0 && !!renderBulkActions;
+  const showBulkBar = canSelect && selectedKeys.size > 0;
   const showPagination = (isClientPaged || isServerPaged) && !loading;
-  const colCount = visibleColumns.length + (selectable ? 1 : 0);
+  const colCount = visibleColumns.length + (canSelect ? 1 : 0);
 
   return (
-    <div className="space-y-0">
+    <div className="space-y-0" dir={ar ? 'rtl' : 'ltr'}>
       {/* Toolbar: column visibility + export */}
       {hasToolbar && (
         <div className={clsx(
-          'flex items-center justify-between gap-3 px-3 py-2',
+          'flex flex-wrap items-center justify-between gap-3 px-3 py-2 bg-white dark:bg-gray-900 text-gray-800 dark:text-gray-200',
           'border border-b-0 border-erp-border dark:border-gray-700',
           showBulkBar ? '' : 'rounded-t-xl'
         )}>
-          <div className="flex items-center gap-1.5">
-            {(showColVisibility || exportFilename) && hideableColumns.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
+            {!isServerPaged && <><select aria-label={ar ? 'عمود البحث' : 'Search column'} value={filterKey} onChange={e => changeFilter(query, e.target.value)} className="max-w-40 rounded-lg border border-erp-border bg-white dark:bg-gray-900 text-sm px-2 py-2"><option value="">{ar ? 'كل الأعمدة' : 'All columns'}</option>{filterColumns.map(c => <option key={String(c.key)} value={String(c.key)}>{c.header}</option>)}</select><input type="search" aria-label={ar ? 'بحث في الجدول' : 'Search table'} placeholder={ar ? 'بحث في الجدول…' : 'Search table…'} value={query} onChange={e => changeFilter(e.target.value, filterKey)} className="min-w-0 w-40 rounded-lg border border-erp-border bg-white dark:bg-gray-900 text-sm px-3 py-2"/></>}
+            {(showColVisibility !== false || exportFilename) && hideableColumns.length > 0 && (
               <div className="relative" ref={colMenuRef}>
                 <button
                   onClick={() => setColMenuOpen(v => !v)}
@@ -344,7 +366,7 @@ export function DataTable<T extends object>({
       {/* Bulk actions bar */}
       {showBulkBar && (
         <div className={clsx(
-          'flex items-center gap-3 px-4 py-2.5 text-sm',
+          'flex flex-wrap items-center gap-3 px-4 py-2.5 text-sm',
           'bg-erp-primary/10 border border-erp-primary/20',
           hasToolbar ? 'border-t-0' : 'rounded-t-xl'
         )}>
@@ -352,7 +374,9 @@ export function DataTable<T extends object>({
             {ar ? `${selectedKeys.size} محدد` : `${selectedKeys.size} selected`}
           </span>
           <div className="h-4 w-px bg-erp-primary/30" />
-          {renderBulkActions!(selectedKeys, clearSelection)}
+          {!isServerPaged && <button type="button" onClick={() => setSelectedKeys(new Set(sorted.map(getRowKey)))} className="text-erp-primary underline">{ar ? 'تحديد كل النتائج' : 'Select all results'} ({sorted.length})</button>}
+          <button type="button" onClick={clearSelection} className="text-gray-700 dark:text-gray-200 underline">{ar ? 'إلغاء التحديد' : 'Clear selection'}</button>
+          {renderBulkActions?.(selectedKeys, clearSelection)}
         </div>
       )}
 
@@ -376,12 +400,14 @@ export function DataTable<T extends object>({
             )}
           >
             <tr>
-              {selectable && (
+              {canSelect && (
                 <th className="w-10 px-4 py-3">
                   <input
                     ref={selectAllRef}
                     type="checkbox"
                     checked={pageAllSelected}
+                    aria-label={ar ? 'تحديد جميع صفوف الصفحة' : 'Select all rows on this page'}
+                    disabled={loading || displayRows.length === 0}
                     onChange={toggleAll}
                     className="rounded border-gray-300 dark:border-gray-600 text-erp-primary focus:ring-erp-primary focus:ring-offset-0"
                   />
@@ -423,13 +449,13 @@ export function DataTable<T extends object>({
             ) : displayRows.length === 0 ? (
               <tr>
                 <td colSpan={colCount} className="px-4 py-10 text-center text-gray-600 dark:text-gray-300">
-                  {emptyMessage}
+                  {query ? (ar ? 'لا توجد نتائج مطابقة' : 'No matching results') : emptyMessage === 'No data yet' && ar ? 'لا توجد بيانات' : emptyMessage}
                 </td>
               </tr>
             ) : (
               displayRows.map(row => {
                 const rowKey = getRowKey(row);
-                const isSelected = selectable && selectedKeys.has(rowKey);
+                const isSelected = canSelect && selectedKeys.has(rowKey);
                 return (
                   <tr
                     key={rowKey}
@@ -442,12 +468,13 @@ export function DataTable<T extends object>({
                       onRowClick && 'cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800/60'
                     )}
                   >
-                    {selectable && (
-                      <td className="w-10 px-4 py-3" onClick={e => toggleRow(rowKey, e)}>
+                    {canSelect && (
+                      <td className="w-10 px-4 py-3" onClick={e => e.stopPropagation()}>
                         <input
                           type="checkbox"
                           checked={!!isSelected}
-                          onChange={() => {}}
+                          aria-label={ar ? 'تحديد الصف' : 'Select row'}
+                          onChange={() => toggleRow(rowKey)}
                           className="rounded border-gray-300 dark:border-gray-600 text-erp-primary focus:ring-erp-primary focus:ring-offset-0"
                         />
                       </td>
@@ -484,7 +511,7 @@ export function DataTable<T extends object>({
             pageSize={effectivePageSize}
             total={totalRows}
             pageSizeOptions={pageSizeOptions}
-            onPageSizeChange={handlePageSizeChange}
+            onPageSizeChange={isServerPaged && !serverPagination?.onPageSizeChange ? undefined : handlePageSizeChange}
           />
         </div>
       )}

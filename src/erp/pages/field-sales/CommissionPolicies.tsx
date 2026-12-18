@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { RefreshCw, CheckCircle2, Percent, Receipt } from 'lucide-react';
+import { DataTable } from '../../components/ui/DataTable';
 import { Shell } from '../../components/layout/Shell';
 import { useLang } from '../../contexts/LangContext';
 import { useAuth } from '../../contexts/AuthContext';
@@ -139,7 +140,7 @@ export function CommissionPolicies() {
               <div><label className="block text-sm mb-1">{tr('النسبة %', 'Rate %')}</label><input className={inputClass} type="number" min="0" max="100" step="0.01" value={rate} onChange={e => setRate(e.target.value)} disabled={busy || !snapshot.can_set_rates}/></div>
             </div>
             <button className={buttonClass} onClick={saveRate} disabled={busy || loading || !snapshot.can_set_rates || !variant || !rate.trim()}>{tr('اعتماد النسبة', 'Approve rate')}</button>
-            <div className="overflow-x-auto"><table className="w-full text-sm text-start"><thead className="bg-gray-50"><tr><th className="text-start p-3">{tr('كود الصنف', 'SKU')}</th><th className="text-end p-3">{tr('النسبة', 'Rate')}</th></tr></thead><tbody>{snapshot.rates.map(r => <tr key={r.variant_id} className="border-b border-gray-200"><td className="p-3">{r.sku}</td><td className="p-3 text-end tabular-nums">{Number(r.rate_pct).toFixed(2)}%</td></tr>)}</tbody></table>{snapshot.rates.length===0 && <p className="p-3 text-gray-600 text-sm">{tr('لا توجد نسب معتمدة لهذا المندوب.', 'No approved rates for this representative.')}</p>}</div>
+            <div className="overflow-x-auto"><DataTable data={snapshot.rates} keyField="variant_id" columns={[{key:'sku',header:tr('كود الصنف','SKU'),sortable:true},{key:'rate_pct',header:tr('النسبة','Rate'),align:'end',sortable:true,render:r=>Number(r.rate_pct).toFixed(2)+'%'}]} />{snapshot.rates.length===0 && <p className="p-3 text-gray-600 text-sm">{tr('لا توجد نسب معتمدة لهذا المندوب.', 'No approved rates for this representative.')}</p>}</div>
           </> : <p className="text-sm text-gray-600">{tr('اختر مندوبًا لعرض نسبه.', 'Select a representative to view rates.')}</p>}
         </section>
         <section className="rounded-xl border border-erp-border bg-white text-gray-900 p-4 space-y-4">
@@ -147,7 +148,15 @@ export function CommissionPolicies() {
             <h3 className="flex items-center gap-2 font-semibold"><Receipt size={18}/>{tr('التحصيلات', 'Collections')}</h3>
             <label className="flex gap-2 items-center text-sm"><input type="checkbox" checked={pending} disabled={busy || loading} onChange={e => {setPending(e.target.checked);setPage(0);setCollection(null);}}/>{tr('بانتظار التحقق فقط', 'Pending verification only')}</label>
           </div>
-          {snapshot && <><div className="overflow-x-auto"><table className="w-full text-sm"><thead className="bg-gray-50"><tr>{[tr('الفاتورة','Invoice'),tr('العميل','Customer'),tr('المندوب','Rep'),tr('القيمة','Amount'),tr('طريقة الدفع','Method'),tr('المرجع','Reference'),tr('الحالة','Status')].map(h => <th key={h} className="text-start p-3 whitespace-nowrap">{h}</th>)}</tr></thead><tbody>{snapshot.collections.map(c => <tr className="border-b border-gray-200" key={c.invoice_id}><td className="p-3 break-all min-w-32">{c.invoice_number}</td><td className="p-3">{c.customer_name}</td><td className="p-3">{c.rep_name}</td><td className="p-3 whitespace-nowrap tabular-nums">{fmtQAR(Number(c.total_amount))}</td><td className="p-3">{c.method==='cash'?tr('نقدي','Cash'):c.method==='pos'?tr('بطاقة','Card'):tr('تحويل','Transfer')}</td><td className="p-3">{c.payment_reference || '—'}</td><td className="p-3">{c.returned?<span className="text-gray-600">{tr('مرتجع بالكامل','Fully returned')}</span>:<>{c.paid?<span className="text-green-700">{tr('معتمد','Verified')}</span>:<button className="text-erp-primary font-medium underline" disabled={busy} onClick={()=>{setReturning(null);setCollection(c);setReference('');setChecked(false);}}>{tr('مراجعة','Review')}</button>}<button className="block text-red-700 underline mt-1" disabled={busy} onClick={()=>{setCollection(null);setReturning(c);setReturnReason('');setRefundRef('');setReturnChecked(false);}}>{tr('مرتجع كامل','Full return')}</button></>}</td></tr>)}</tbody></table></div>
+          {snapshot && <><div className="overflow-x-auto"><DataTable data={snapshot.collections} keyField="invoice_id" defaultPageSize={0} columns={[
+{key:'invoice_number',header:tr('الفاتورة','Invoice'),sortable:true},
+{key:'customer_name',header:tr('العميل','Customer'),sortable:true},
+{key:'rep_name',header:tr('المندوب','Rep'),sortable:true},
+{key:'total_amount',header:tr('القيمة','Amount'),align:'end',sortable:true,render:c=>fmtQAR(Number(c.total_amount))},
+{key:'method',header:tr('طريقة الدفع','Method'),render:c=>c.method==='cash'?tr('نقدي','Cash'):c.method==='pos'?tr('بطاقة','Card'):tr('تحويل','Transfer')},
+{key:'payment_reference',header:tr('المرجع','Reference')},
+{key:'paid',header:tr('الحالة','Status'),render:c=><>{c.returned?<span className="text-gray-600">{tr('مرتجع بالكامل','Fully returned')}</span>:<>{c.paid?<span className="text-green-700">{tr('معتمد','Verified')}</span>:<button className="text-erp-primary font-medium underline" disabled={busy} onClick={()=>{setReturning(null);setCollection(c);setReference('');setChecked(false);}}>{tr('مراجعة','Review')}</button>}<button className="block text-red-700 underline mt-1" disabled={busy} onClick={()=>{setCollection(null);setReturning(c);setReturnReason('');setRefundRef('');setReturnChecked(false);}}>{tr('مرتجع كامل','Full return')}</button></>}</>}
+]} /></div>
           {snapshot.collections.length===0 && <p className="text-sm text-gray-600">{tr('لا توجد تحصيلات مطابقة.', 'No matching collections.')}</p>}
           <div className="flex items-center justify-between text-sm"><span>{snapshot.count} {tr('سجلًا','records')}</span><div className="flex gap-2"><button className="border rounded px-3 py-1 disabled:opacity-50" disabled={!page || busy} onClick={()=>setPage(p=>p-1)}>{tr('السابق','Previous')}</button><button className="border rounded px-3 py-1 disabled:opacity-50" disabled={(page+1)*50>=snapshot.count || busy} onClick={()=>setPage(p=>p+1)}>{tr('التالي','Next')}</button></div></div></>}
           {returning && <div className="border border-red-200 rounded-xl p-4 bg-red-50 space-y-3">

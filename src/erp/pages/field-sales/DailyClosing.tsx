@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { DataTable } from '../../components/ui/DataTable';
 import { Shell } from '../../components/layout/Shell';
 import { useLang } from '../../contexts/LangContext';
 import { useAuth } from '../../contexts/AuthContext';
@@ -62,7 +63,14 @@ export function DailyClosing() {
   </section>}
   <section className="rounded-xl bg-white border border-erp-border text-gray-900 p-4 space-y-3"><h2 className="font-semibold">{tr('سجل الإغلاقات','Closing records')}</h2>
    <input className={input+' max-w-sm'} type="search" placeholder={tr('بحث بالمندوب أو التاريخ','Search rep or date')} value={search} onChange={e=>setSearch(e.target.value)}/>
-   {loading?<p>{tr('جاري التحميل…','Loading…')}</p>:<div className="overflow-x-auto"><table className="w-full text-sm"><thead className="bg-gray-50"><tr>{[tr('المندوب','Rep'),tr('التاريخ','Date'),tr('صافي المبيعات','Net sales'),tr('صافي التحصيل','Net collections'),tr('فرق النقد','Cash difference'),tr('الحالة','Status')].map(x=><th key={x} className="text-start p-3 whitespace-nowrap">{x}</th>)}</tr></thead><tbody>{visible.map(r=><tr key={r.id} className="border-b border-gray-200"><td className="p-3">{r.rep_name}</td><td className="p-3">{fmtDate(r.closing_date)}</td><td className="p-3">{fmtQAR(Number(r.total_sales))}</td><td className="p-3">{fmtQAR(Number(r.total_collections))}</td><td className="p-3">{diff(r)===null?'—':fmtQAR(diff(r)!)}</td><td className="p-3">{r.status==='approved'?tr('معتمد','Approved'):r.status==='submitted'?tr('قيد المراجعة','Submitted'):tr('مسودة','Draft')}{manager&&r.field_reconciled&&r.status==='submitted'&&<button className="text-erp-primary underline block mt-1" onClick={()=>{setReview(r);setChecked(false);}}>{tr('مراجعة','Review')}</button>}</td></tr>)}</tbody></table>{visible.length===0&&<p className="p-3 text-gray-600">{tr('لا توجد سجلات','No records')}</p>}</div>}
+   <DataTable data={visible} keyField="id" loading={loading} stickyHeader columns={[
+      {key:'rep_name',header:tr('المندوب','Rep'),sortable:true},
+      {key:'closing_date',header:tr('التاريخ','Date'),sortable:true,render:r=>fmtDate(r.closing_date)},
+      {key:'total_sales',header:tr('صافي المبيعات','Net sales'),align:'end',sortable:true,render:r=>fmtQAR(Number(r.total_sales))},
+      {key:'total_collections',header:tr('صافي التحصيل','Net collections'),align:'end',sortable:true,render:r=>fmtQAR(Number(r.total_collections))},
+      {key:'difference',header:tr('فرق النقد','Cash difference'),align:'end',exportValue:r=>diff(r)??'',render:r=>diff(r)===null?'—':fmtQAR(diff(r)!)},
+      {key:'status',header:tr('الحالة','Status'),sortable:true,render:r=><>{r.status==='approved'?tr('معتمد','Approved'):r.status==='submitted'?tr('قيد المراجعة','Submitted'):tr('مسودة','Draft')}{manager&&r.field_reconciled&&r.status==='submitted'&&<button className="text-erp-primary underline block mt-1" onClick={()=>{setReview(r);setChecked(false);}}>{tr('مراجعة','Review')}</button>}</>}
+   ]} />
    {review&&<div className="rounded-lg p-4 bg-amber-50 space-y-3"><strong>{review.rep_name} — {fmtDate(review.closing_date)}</strong><p>{tr('فرق النقدية','Cash difference')}: {diff(review)===null?'—':fmtQAR(diff(review)!)}</p><label className="flex items-center gap-2"><input type="checkbox" checked={checked} onChange={e=>setChecked(e.target.checked)}/>{tr('تمت مراجعة المستندات وصافي النقدية','Supporting receipts and net cash reviewed')}</label><div className="flex gap-2"><button className={btn} disabled={busy||!checked||diff(review)!==0} onClick={approve}>{tr('اعتماد الإغلاق','Approve close')}</button><button className="border rounded-lg px-3 py-2" onClick={()=>setReview(null)}>{tr('إلغاء','Cancel')}</button></div></div>}
   </section>
  </div></Shell>;
