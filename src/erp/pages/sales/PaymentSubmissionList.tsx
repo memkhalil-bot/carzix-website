@@ -30,7 +30,7 @@ export function PaymentSubmissionList() {
   const load = () => {
     setLoading(true);
     Promise.all([fetchPaymentSubmissions(), fetchSalesInvoices()])
-      .then(([ps, inv]) => { setRows(ps); setInvoices(inv.filter(i => i.status === 'confirmed' && i.currency === 'QAR' && Number(i.amount_due) > 0)); })
+      .then(([ps, inv]) => { setRows(ps); setInvoices(inv.filter(i => i.status === 'confirmed' && (i as {currency?:string}).currency === 'QAR' && Number(i.amount_due) > 0)); })
       .catch(e => setMsg(e.message))
       .finally(() => setLoading(false));
   };
