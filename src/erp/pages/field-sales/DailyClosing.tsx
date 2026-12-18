@@ -20,11 +20,11 @@ export function DailyClosing() {
   let active=true; if(!employee?.id){setLoading(false);return;}
   setLoading(true);setError('');setRows([]);setSnap(null);
   const run=async()=>{
-   let q=supabase.from('daily_closings').select('id,employee_id,closing_date,total_sales,total_collections,status,notes,field_reconciled,cash_collected,cash_refunded,declared_cash,employees(full_name,full_name_ar)').order('closing_date',{ascending:false}).limit(100);
+   let q=supabase.from('daily_closings').select('id,employee_id,closing_date,total_sales,total_collections,status,notes,field_reconciled,cash_collected,cash_refunded,declared_cash,employees!daily_closings_employee_id_fkey(full_name,full_name_ar)').order('closing_date',{ascending:false}).limit(100);
    if(!manager)q=q.eq('employee_id',employee.id);
    const {data,error:err}=await q;
    if(!active)return;
-   if(err)setError(err.message);
+   if(err){console.error('Daily closing list query failed',err);setError(tr('تعذر تحميل سجل الإغلاقات. يرجى التحديث أو التواصل مع مسؤول النظام.','Unable to load closing records. Refresh or contact your administrator.'));}
    else setRows((data??[]).map((r:any)=>({...r,rep_name:ar?(r.employees?.full_name_ar||r.employees?.full_name||'—'):(r.employees?.full_name||'—')})));
    if(rep){const {data:summary,error:summaryError}=await supabase.rpc('erp_field_close_preview',{p_day:day});if(active&&!summaryError)setSnap(summary);}
    if(active)setLoading(false);
