@@ -118,7 +118,7 @@ RETURNS void LANGUAGE sql SECURITY INVOKER SET search_path='' AS $$ SELECT erp_f
 CREATE OR REPLACE FUNCTION public.erp_field_management(p_employee_id uuid DEFAULT NULL,p_offset integer DEFAULT 0,p_pending_only boolean DEFAULT true)
 RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $$ SELECT erp_field_private.field_management(p_employee_id,p_offset,p_pending_only) $$;
 CREATE OR REPLACE FUNCTION public.erp_field_sales_summary(p_own_only boolean DEFAULT false)
-RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $$ SELECT erp_field_private.field_sales_summary(p_own_only) $;
+RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $$ SELECT erp_field_private.field_sales_summary(p_own_only) $$;
 REVOKE ALL ON FUNCTION public.set_rep_product_commission(uuid,uuid,numeric,numeric),public.erp_field_management(uuid,integer,boolean),public.erp_field_sales_summary(boolean) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.set_rep_product_commission(uuid,uuid,numeric,numeric),public.erp_field_management(uuid,integer,boolean),public.erp_field_sales_summary(boolean) TO authenticated;
 -- Existing posting capability remains false; no live writes are enabled by this candidate.
