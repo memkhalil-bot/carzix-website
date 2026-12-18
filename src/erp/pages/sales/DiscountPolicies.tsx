@@ -1,4 +1,5 @@
 import {useState} from 'react';
+import {DataTable} from '../../components/ui/DataTable';
 import {Shell} from '../../components/layout/Shell';
 import {useLang} from '../../contexts/LangContext';
 import {fmtQAR} from '../../lib/format';
@@ -11,7 +12,7 @@ export function DiscountPolicies(){
  const discounted=tier&&Number.isFinite(unit)&&unit>0?unit*(1-tier.discount/100):null;
  return <Shell title={isAr?'سياسات الخصومات':'Discount policies'}><div className="space-y-4">
  <p className="p-3 rounded-lg bg-amber-50 text-amber-900 text-sm">{isAr?'مسودة سياسة الكميات — للمعاينة فقط. لا تطبق الخصم على المستندات حتى اعتماد طريقة احتساب الكراتين وربط العبوات.':'Draft quantity policy — preview only. Not applied to documents until carton conversion and discount basis are approved.'}</p>
- <div className="overflow-x-auto border border-erp-border rounded-xl bg-white text-gray-900"><table className="w-full text-sm"><thead><tr>{[isAr?'الحد الأدنى':'Minimum',isAr?'الحد الأقصى':'Maximum',isAr?'الخصم':'Discount',isAr?'الشروط':'Terms'].map(x=><th key={x} className="p-3 text-start">{x}</th>)}</tr></thead><tbody>{tiers.map(t=><tr key={t.min} className="border-t"><td className="p-3">{t.min}</td><td>{Number.isFinite(t.max)?t.max:(isAr?'بلا حد':'Unlimited')}</td><td>{t.discount}%</td><td>{isAr?t.ar:t.en}</td></tr>)}</tbody></table></div>
+ <DataTable data={tiers} keyField="min" columns={[{key:'min',header:isAr?'الحد الأدنى':'Minimum',sortable:true},{key:'max',header:isAr?'الحد الأقصى':'Maximum',render:t=>Number.isFinite(t.max)?t.max:(isAr?'بلا حد':'Unlimited')},{key:'discount',header:isAr?'الخصم':'Discount',render:t=>t.discount+'%'},{key:isAr?'ar':'en',header:isAr?'الشروط':'Terms'}]} />
  <section className="rounded-xl border border-erp-border bg-white text-gray-900 p-4"><h2 className="font-semibold">{isAr?'محاكاة الخصم وهامش الربح':'Discount and margin simulation'}</h2><div className="grid md:grid-cols-3 gap-3 my-3">
  <label>{isAr?'عدد الكراتين':'Cartons'}<input className="mt-1 block w-full border rounded p-2" type="number" min="1" step="1" value={cartons} onChange={e=>setCartons(e.target.value)}/></label>
  <label>{isAr?'سعر الجملة للوحدة (ر.ق)':'Wholesale unit price QAR'}<input className="mt-1 block w-full border rounded p-2" type="number" min="0" value={price} onChange={e=>setPrice(e.target.value)}/></label>
