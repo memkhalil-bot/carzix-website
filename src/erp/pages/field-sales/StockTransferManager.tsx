@@ -8,7 +8,7 @@ import { FormField } from '../../components/ui/FormField';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { supabase } from '../../lib/supabase';
 import { useLang } from '../../contexts/LangContext';
-import { fmtDate } from '../../lib/format';
+import { fmtDate,fmtQAR } from '../../lib/format';
 
 interface Transfer {
   id: string;
@@ -36,6 +36,8 @@ export function StockTransferManager() {
   const [employees, setEmployees] = useState<{ id: string; full_name: string; full_name_ar: string | null }[]>([]);
   const [warehouses, setWarehouses] = useState<{ id: string; name: string }[]>([]);
   const [variants, setVariants] = useState<{ id: string; sku: string; name: string; name_ar: string | null }[]>([]);
+  const [custodySummary,setCustodySummary]=useState<{employee_id:string;qty:number;value:number|null}[]>([]);
+  const [custodyUnavailable,setCustodyUnavailable]=useState(false);
   const [loading, setLoading] = useState(true);
   const [transfersReady, setTransfersReady] = useState(false);
   const [requestId, setRequestId] = useState(() => crypto.randomUUID());
@@ -60,6 +62,14 @@ export function StockTransferManager() {
     try {
       const { data: capabilities, error: capabilityError } = await supabase.rpc('erp_field_sales_capabilities');
       setTransfersReady(!capabilityError && capabilities?.transfers === true);
+      const [custody,settings]=await Promise.all([supabase.from('rep_stock_custody').select('employee_id,quantity_held,average_cost_usd').gt('quantity_held',0),supabase.from('company_settings').select('usd_to_qar_rate').limit(1).maybeSingle()]);
+      setCustodyUnavailable(!!custody.error);
+      if(!custody.error){
+        const rate=Number(settings.data?.usd_to_qar_rate),valid=!settings.error&&Number.isFinite(rate)&&rate>0;
+        const grouped=new Map<string,{employee_id:string;qty:number;value:number|null}>();
+        for(const row of custody.data??[]){const qty=Number(row.quantity_held),cost=Number(row.average_cost_usd);const entry=grouped.get(row.employee_id)??{employee_id:row.employee_id,qty:0,value:valid?0:null};entry.qty+=qty;entry.value=entry.value===null||!Number.isFinite(cost)||cost<=0?null:entry.value+qty*cost*rate;grouped.set(row.employee_id,entry);}
+        setCustodySummary([...grouped.values()]);
+      }else setCustodySummary([]);
       const { data, error } = await supabase
         .from('rep_stock_transfers')
         .select(`
@@ -280,6 +290,11 @@ export function StockTransferManager() {
           </button>
         </div>
 
+        <section className="bg-white text-gray-900 rounded-xl border border-erp-border p-4">
+          <h2 className="font-semibold mb-3">{ar?'قيمة العهدة الحالية لكل مندوب':'Current custody value by rep'}</h2>
+          {custodyUnavailable?<p className="text-sm text-erp-muted">{ar?'تعذر تحميل العهد.':'Unable to load custody.'}</p>:<div className="overflow-x-auto"><table className="text-sm w-full"><thead><tr className="border-b"><th className="text-start p-2">{ar?'المندوب':'Representative'}</th><th className="text-end p-2">{ar?'الوحدات المتبقية':'Units held'}</th><th className="text-end p-2">{ar?'التكلفة بالريال':'Cost QAR'}</th></tr></thead><tbody>{employees.map(emp=>{const row=custodySummary.find(r=>r.employee_id===emp.id);return <tr key={emp.id} className="border-b"><td className="p-2">{ar?emp.full_name_ar||emp.full_name:emp.full_name}</td><td className="text-end p-2">{row?.qty??0}</td><td className="text-end p-2">{row?row.value===null?'—':fmtQAR(row.value):fmtQAR(0)}</td></tr>;})}</tbody></table>{employees.length===0&&<p className="text-sm text-erp-muted py-2">{ar?'لا يوجد مندوب نشط.':'No active representative.'}</p>}</div>}
+          <p className="text-xs text-erp-muted mt-2">{ar?'القيمة بالتكلفة الحالية وفق سعر الصرف المسجل، وليست سعر البيع.':'Current cost using configured exchange rate; not sale value.'}</p>
+        </section>
         {/* Table */}
         <div className="bg-white rounded-xl border border-erp-border overflow-hidden">
           <DataTable
