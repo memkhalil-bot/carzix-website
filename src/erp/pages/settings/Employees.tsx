@@ -44,6 +44,7 @@ export function EmployeeList() {
     full_name_ar: '',
     email: '',
     job_title: '',
+    role: 'sales_rep',
   });
 
   const load = () => {
@@ -79,6 +80,7 @@ export function EmployeeList() {
           full_name_ar: inviteForm.full_name_ar.trim() || null,
           email: inviteForm.email.trim().toLowerCase(),
           job_title: inviteForm.job_title.trim() || null,
+          role: inviteForm.role,
         },
       });
 
@@ -97,7 +99,7 @@ export function EmployeeList() {
       if (data?.error) throw new Error(data.error);
 
       setInviteOpen(false);
-      setInviteForm({ full_name: '', full_name_ar: '', email: '', job_title: '' });
+      setInviteForm({ full_name: '', full_name_ar: '', email: '', job_title: '', role: 'sales_rep' });
       setSuccessMsg(t('auth.inviteSent', lang));
       setTimeout(() => setSuccessMsg(''), 6000);
       load();
@@ -277,6 +279,14 @@ export function EmployeeList() {
               onChange={e => setInviteForm(f => ({ ...f, job_title: e.target.value }))}
               placeholder={ar ? 'اختياري' : 'Optional'}
             />
+
+          <FormField as="select" label={ar ? 'الدور والصلاحيات' : 'Employee role'} value={inviteForm.role} onChange={e => setInviteForm(f => ({ ...f, role: e.target.value }))}>
+            <option value="sales_rep">{ar ? 'مندوب مبيعات' : 'Sales representative'}</option>
+            <option value="viewer">{ar ? 'مشاهد فقط' : 'Viewer'}</option>
+            <option value="sales">{ar ? 'موظف مبيعات' : 'Sales staff'}</option>
+            <option value="finance">{ar ? 'محاسب' : 'Finance'}</option>
+            <option value="warehouse">{ar ? 'مسؤول مستودع' : 'Warehouse'}</option>
+          </FormField>
 
           {msg && <p className="text-sm text-red-600 dark:text-red-400">{msg}</p>}
 
