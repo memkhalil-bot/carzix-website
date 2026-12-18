@@ -22,7 +22,7 @@ interface DashboardData {
   pending_invoices: number;
   overdue_invoices: number;
   top_products: Array<{ name: string; total_sold: number; revenue_qar: number }>;
-  low_stock_items: Array<{ name: string; size_ml: number; quantity_available: number }>;
+  low_stock_items: Array<{ name: string; size: string; qty_available: number }>;
   expenses_mtd: number;
   expenses_ytd: number;
 }
@@ -98,7 +98,7 @@ export function ExecutiveDashboard() {
         pending_invoices: confirmedInvoices.filter((i: any) => i.amount_due > 0).length,
         overdue_invoices: overdueInvoices.length,
         top_products: topProds || [],
-        low_stock_items: (lowStock || []).map((i: any) => ({ name: i.product_variants?.products?.name || '—', size_ml: i.product_variants?.size_ml || 0, quantity_available: Math.max(0, (i.quantity_on_hand || 0) - (i.quantity_reserved || 0)) })),
+        low_stock_items: (lowStock || []).map((i: any) => ({ name: i.product_variants?.products?.name || '—', size: i.product_variants?.size || '', qty_available: Math.max(0, (i.quantity_on_hand || 0) - (i.quantity_reserved || 0)) })),
         expenses_mtd: expMtd,
         expenses_ytd: expYtd,
       });
@@ -162,8 +162,8 @@ export function ExecutiveDashboard() {
               <div className="space-y-2">
                 {data.low_stock_items.map((item, i) => (
                   <div key={i} className="flex justify-between text-sm">
-                    <span className="text-gray-700 dark:text-gray-300">{item.name} {item.size_ml}mL</span>
-                    <span className={`font-semibold tabular-nums ${item.quantity_available <= 0 ? 'text-red-600' : 'text-orange-600'}`}>{item.quantity_available}</span>
+                    <span className="text-gray-700 dark:text-gray-300">{item.name} {item.size}</span>
+                    <span className={`font-semibold tabular-nums ${item.qty_available <= 0 ? 'text-red-600' : 'text-orange-600'}`}>{item.qty_available}</span>
                   </div>
                 ))}
               </div>

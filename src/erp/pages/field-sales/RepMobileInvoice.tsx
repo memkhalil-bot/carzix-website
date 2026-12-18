@@ -69,7 +69,7 @@ export function RepMobileInvoice() {
       const [custRes, custodyRes, sessRes] = await Promise.all([
         supabase.from('customers').select('id,name,name_ar,customer_number').eq('is_active', true).order('name').limit(500),
         supabase.from('rep_stock_custody')
-          .select('variant_id,quantity_held,product_variants(sku_suffix,products(name,name_ar),sales_price_qar)')
+          .select('variant_id,quantity_held,product_variants(sku,size,products(name,name_ar))')
           .eq('employee_id', empRow.id)
           .gt('quantity_held', 0),
         supabase.from('rep_work_sessions')
@@ -85,8 +85,8 @@ export function RepMobileInvoice() {
         variant_id: r.variant_id,
         quantity_held: r.quantity_held,
         product_name: ar ? (r.product_variants?.products?.name_ar || r.product_variants?.products?.name || '') : (r.product_variants?.products?.name || ''),
-        sku: r.product_variants?.sku_suffix ?? '',
-        unit_price: r.product_variants?.sales_price_qar ?? 0,
+        sku: r.product_variants?.sku ?? '',
+        unit_price: 0,
       })));
       if (sessRes.data) setSessionId(sessRes.data.id);
 

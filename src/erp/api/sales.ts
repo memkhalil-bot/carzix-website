@@ -146,7 +146,7 @@ export async function confirmInvoice(invoiceId: string): Promise<void> {
 export async function fetchDeliveryNotes(): Promise<DeliveryNote[]> {
   const { data, error } = await supabase
     .from('delivery_notes')
-    .select('*, customers(id,name,name_ar,customer_number)')
+    .select('*, customers(id,name,name_ar,customer_number), sales_orders(order_number)')
     .order('created_at', { ascending: false });
   if (error) throw error;
   return (data ?? []) as any;

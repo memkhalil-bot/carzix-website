@@ -118,7 +118,7 @@ export function DeliveryNoteList() {
                   ? (r.customers as any)?.name_ar || (r.customers as any)?.name || '—'
                   : (r.customers as any)?.name || '—',
                 customerAddress: (r as any).shipping_address || null,
-                salesOrderNumber: (r as any).so_number || null,
+                salesOrderNumber: (r as any).sales_orders?.order_number || r.order_id || null,
                 driverName: (r as any).driver_name || null,
                 vehicleRef: (r as any).vehicle_ref || null,
                 items: ((r as any).delivery_note_items || []).map((i: any) => ({
