@@ -40,11 +40,15 @@ interface Overview {
   field_new_customers_today?: number;
   field_pending_closings?: number;
   field_pending_commission?: number;
+  field_collections_today?: number;
+  field_pending_collections?: number;
+  field_custody_value_qar?: number;
 }
 
 export function ErpDashboard() {
   const { lang } = useLang();
-  const { hasPermission } = useAuth();
+  const { hasPermission, employee } = useAuth();
+  const isManagement = employee?.roles.some(r => r === 'owner' || r === 'admin') ?? false;
   const [, navigate] = useLocation();
   const [data, setData] = useState<Overview | null>(null);
   const [loading, setLoading] = useState(true);
@@ -80,6 +84,17 @@ export function ErpDashboard() {
           const { count, error: customerError } = await supabase.from('customers').select('id', { count: 'exact', head: true });
           if (!customerError && count != null) overview = { ...overview, total_customers: count };
         }
+        if (isManagement) {
+          const { data: field, error: fieldError } = await supabase.rpc('erp_field_sales_summary');
+          // Never show legacy placeholder values as verified field totals.
+          overview = { ...overview, field_sales_today: undefined, field_pending_commission: undefined };
+          if (!fieldError && field) {
+            overview = { ...overview, field_sales_today: Number(field.today_sales), field_pending_commission: Number(field.month_commission),
+              field_collections_today: Number(field.today_collections), field_pending_collections: Number(field.pending_collections),
+              field_custody_value_qar: field.custody_value_qar == null ? undefined : Number(field.custody_value_qar),
+              inventory_value_qar: field.inventory_value_qar == null ? undefined : Number(field.inventory_value_qar) };
+          }
+        }
         setData(overview);
       }
     } catch (e: unknown) {
@@ -95,7 +110,7 @@ export function ErpDashboard() {
     new Intl.NumberFormat('en', { maximumFractionDigits: dec }).format(n ?? 0);
 
   const showFinance = hasPermission('finance', 'view') || hasPermission('reports', 'view');
-  const showFieldSales = hasPermission('field_sales', 'view');
+  const showFieldSales = isManagement && hasPermission('field_sales', 'view');
   const margin = data?.gross_margin_pct;
   const valueOf = (n: number | undefined, format: (n: number) => string = fmt) => loading || n == null ? '—' : format(Number(n));
 
@@ -141,7 +156,7 @@ export function ErpDashboard() {
           </h2>
           <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
             <button type="button" className="text-start w-full rounded-xl focus-visible:outline-2 focus-visible:outline-erp-primary" onClick={() => navigate('/erp/inventory')} title={lang === 'ar' ? 'عرض المخزون' : 'View inventory'}>
-              <StatCard title={t('dashboard.inventoryValue', lang)} value={mask(valueOf(data?.inventory_value_qar, fmtQAR))} subtitle={lang === 'ar' ? 'بالريال القطري وفق سعر الصرف المعتمد' : 'QAR at configured exchange rate'} icon={Package} color="blue" />
+              <StatCard title={t('dashboard.inventoryValue', lang)} value={mask(valueOf(data?.inventory_value_qar, fmtQAR))} subtitle={data?.field_custody_value_qar != null ? (lang === 'ar' ? 'المستودع + عهد المناديب' : 'Warehouse + rep custody') : (lang === 'ar' ? 'قيمة المستودع وفق سعر الصرف' : 'Warehouse at configured exchange rate')} icon={Package} color="blue" />
             </button>
             <button type="button" className="text-start w-full rounded-xl focus-visible:outline-2 focus-visible:outline-erp-primary" onClick={() => navigate('/erp/inventory')} title={lang === 'ar' ? 'عرض المخزون المنخفض' : 'View low stock'}>
               <StatCard title={t('dashboard.lowStock', lang)} value={valueOf(data?.low_stock_count)} subtitle={data?.total_skus == null || loading ? '' : (lang === 'ar' ? `من ${fmt(data.total_skus)} صنف` : `of ${fmt(data.total_skus)} SKUs`)} icon={AlertTriangle} color={(data?.low_stock_count ?? 0) > 0 ? 'orange' : 'green'} />
@@ -256,9 +271,12 @@ export function ErpDashboard() {
               <StatCard
                 icon={Briefcase}
                 color="blue"
-                title={lang === 'ar' ? 'عمولات معلقة' : 'Pending Commission'}
+                title={lang === 'ar' ? 'عمولات الشهر المحسوبة' : 'Calculated monthly commission'}
                 value={mask(valueOf(data?.field_pending_commission, fmtQAR))}
               />
+              <button type="button" onClick={() => navigate('/erp/field-sales/commissions')} className="text-start w-full rounded-xl"><StatCard icon={DollarSign} color="green" title={lang === 'ar' ? 'تحصيل مؤكد اليوم' : 'Verified collections today'} value={mask(valueOf(data?.field_collections_today, fmtQAR))} /></button>
+              <button type="button" onClick={() => navigate('/erp/field-sales/commissions')} className="text-start w-full rounded-xl"><StatCard icon={Clock} color="orange" title={lang === 'ar' ? 'تحصيلات بانتظار التحقق' : 'Collections pending verification'} value={mask(valueOf(data?.field_pending_collections, fmtQAR))} /></button>
+              <button type="button" onClick={() => navigate('/erp/field-sales/stock-transfers')} className="text-start w-full rounded-xl"><StatCard icon={Package} color="blue" title={lang === 'ar' ? 'قيمة عهد المناديب' : 'Rep custody value'} value={mask(valueOf(data?.field_custody_value_qar, fmtQAR))} /></button>
             </div>
           </section>
         )}

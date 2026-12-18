@@ -52,3 +52,7 @@ jobs:
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d field_sales_fixture -v ON_ERROR_STOP=1 < supabase/tests/field_sales/phase3_candidate.sql
       - name: Test invoice, journal, commission and verified collection
         run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d field_sales_fixture -v ON_ERROR_STOP=1 < supabase/tests/field_sales/phase3_assertions.sql
+      - name: Apply management and reporting candidate
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d field_sales_fixture -v ON_ERROR_STOP=1 < supabase/tests/field_sales/phase4_candidate.sql
+      - name: Test approvals, reporting and reference reuse
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d field_sales_fixture -v ON_ERROR_STOP=1 < supabase/tests/field_sales/phase4_assertions.sql

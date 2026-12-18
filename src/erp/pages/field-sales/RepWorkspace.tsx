@@ -21,11 +21,11 @@ interface WorkSession {
 
 interface DayStats {
   visits: number;
-  invoices: number;
-  sales: number;
-  commission: number;
+  invoices: number | null;
+  sales: number | null;
+  commission: number | null;
   new_customers: number;
-  collections: number;
+  collections: number | null;
 }
 
 interface StockItem {
@@ -59,7 +59,7 @@ export function RepWorkspace() {
   const ar = lang === 'ar';
 
   const [session, setSession] = useState<WorkSession | null>(null);
-  const [stats, setStats] = useState<DayStats>({ visits: 0, invoices: 0, sales: 0, commission: 0, new_customers: 0, collections: 0 });
+  const [stats, setStats] = useState<DayStats>({ visits: 0, invoices: null, sales: null, commission: null, new_customers: 0, collections: null });
   const [stock, setStock] = useState<StockItem[]>([]);
   const [target, setTarget] = useState<Target | null>(null);
   const [_employeeId, setEmployeeId] = useState<string | null>(null);
@@ -107,9 +107,9 @@ export function RepWorkspace() {
       if (!empRow) return;
       setEmployeeId(empRow.id);
 
-      const today = new Date().toISOString().slice(0, 10);
+      const today = new Intl.DateTimeFormat('sv-SE', {timeZone:'Asia/Qatar',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 
-      const [sessRes, visitRes, commRes, stockRes, targetRes] = await Promise.all([
+      const [sessRes, visitRes, summaryRes, stockRes, targetRes] = await Promise.all([
         // Active session today
         supabase
           .from('rep_work_sessions')
@@ -123,12 +123,7 @@ export function RepWorkspace() {
           .select('id', { count: 'exact', head: true })
           .eq('employee_id', empRow.id)
           .eq('visit_date', today),
-        // Commission this month
-        supabase
-          .from('commission_records')
-          .select('commission_amount')
-          .eq('employee_id', empRow.id)
-          .gte('period_month', today.slice(0, 7) + '-01'),
+        supabase.rpc('erp_field_sales_summary', { p_own_only: true }),
         // Rep stock custody
         supabase
           .from('rep_stock_custody')
@@ -150,17 +145,17 @@ export function RepWorkspace() {
       if (sessRes.data) setSession(sessRes.data as WorkSession);
       else setSession(null);
 
-      const error = sessRes.error ?? visitRes.error ?? commRes.error ?? stockRes.error ?? targetRes.error;
+      const error = sessRes.error ?? visitRes.error ?? stockRes.error ?? targetRes.error;
       if (error) { setMsg(error.message); return; }
-      const totalComm = (commRes.data ?? []).reduce((s: number, r: any) => s + (r.commission_amount ?? 0), 0);
+      const sum = summaryRes.error ? null : summaryRes.data;
 
       setStats({
         visits: visitRes.count ?? 0,
-        invoices: 0,
-        sales: 0,
-        commission: totalComm,
+        invoices: sum ? Number(sum.today_invoices) : null,
+        sales: sum ? Number(sum.today_sales) : null,
+        commission: sum ? Number(sum.month_commission) : null,
         new_customers: 0,
-        collections: 0,
+        collections: sum ? Number(sum.today_collections) : null,
       });
 
       const stockItems = (stockRes.data ?? []).map((r: any) => ({
@@ -326,8 +321,8 @@ export function RepWorkspace() {
         <div className="grid grid-cols-3 gap-3">
           {[
             { label: ar ? 'الزيارات' : 'Visits',     value: stats.visits,                 color: 'text-erp-primary'  },
-            { label: ar ? 'الفواتير'  : 'Invoices',   value: '—',               color: 'text-green-600' },
-            { label: ar ? 'المبيعات'  : 'Sales',      value: '—', color: 'text-erp-primary', small: true },
+            { label: ar ? 'الفواتير'  : 'Invoices',   value: stats.invoices ?? '—', color: 'text-green-600' },
+            { label: ar ? 'المبيعات'  : 'Sales',      value: stats.sales == null ? '—' : fmtQAR(stats.sales), color: 'text-erp-primary', small: true },
           ].map(s => (
             <div key={s.label} className="bg-white rounded-xl border border-erp-border p-3 text-center">
               <p className={`font-bold text-lg ${s.color} ${s.small ? 'text-base' : ''}`}>{s.value}</p>
@@ -336,6 +331,7 @@ export function RepWorkspace() {
           ))}
         </div>
 
+        <div className="bg-white border border-erp-border rounded-xl p-4 text-erp-text flex justify-between gap-3"><span>{ar ? 'تحصيلاتي المؤكدة اليوم' : 'Verified collections today'}</span><strong>{stats.collections == null ? '—' : fmtQAR(stats.collections)}</strong></div>
         {/* Commission and target row */}
         <div className="grid grid-cols-2 gap-3">
           <div className="bg-white rounded-xl border border-erp-border p-4">
@@ -343,7 +339,7 @@ export function RepWorkspace() {
               <TrendingUp className="w-4 h-4 text-erp-gold" />
               <span className="text-xs text-erp-muted">{ar ? 'عمولة الشهر' : "Month's Commission"}</span>
             </div>
-            <p className="font-bold text-erp-text">{fmtQAR(stats.commission)}</p>
+            <p className="font-bold text-erp-text">{stats.commission == null ? '—' : fmtQAR(stats.commission)}</p>
             <p className="text-xs text-orange-600 mt-1">
               {ar ? 'قيد الحساب' : 'Calculated (pending approval)'}
             </p>
