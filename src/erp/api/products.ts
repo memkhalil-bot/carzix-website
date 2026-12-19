@@ -142,3 +142,9 @@ export async function deletePriceRecords(ids: string[]): Promise<void> {
   if(error)throw error;
   if(data?.length!==ids.length)throw new Error('Not all prices could be deleted. Refresh and try again.');
 }
+
+export async function updateCartonSize(id: string, units: number | null): Promise<void> {
+  if (units!==null&&(!Number.isInteger(units)||units<1||units>10000)) throw new Error('Invalid carton size');
+  const {error}=await supabase.from('product_variants').update({units_per_carton:units}).eq('id',id).select('id').single();
+  if(error)throw error;
+}
