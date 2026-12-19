@@ -5,9 +5,11 @@ on:
     branches:
       - 'claude/epic-cori-p372j6'
       - 'main'
+      - 'fix/erp-sales-workflow-2026-12-19'
   pull_request:
     branches:
       - main
+      - 'claude/integration-2026-12-13'
 
 jobs:
   quality-gates:
