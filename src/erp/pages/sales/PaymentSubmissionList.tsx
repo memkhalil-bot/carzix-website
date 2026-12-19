@@ -10,7 +10,7 @@ import { useLang } from '../../contexts/LangContext';
 import { t } from '../../i18n';
 import { fetchPaymentSubmissions, submitPayment, verifyPaymentSubmission, approvePaymentSubmission } from '../../api/payments';
 import { fetchSalesInvoices } from '../../api/sales';
-import type { PaymentSubmission, SalesInvoice } from '../../api/types';
+import type { PaymentSubmission, SalesInvoice, PaymentMethod } from '../../api/types';
 import { fmtQAR, fmtDate, todayISO, uuid } from '../../lib/format';
 
 export function PaymentSubmissionList() {
@@ -42,7 +42,9 @@ export function PaymentSubmissionList() {
   const payableInvoices=invoices.filter(i=>i.status==='confirmed'&&(i as {currency?:string}).currency==='QAR'&&Number(i.amount_due)>0);
   const filtered = rows.filter(r => {
     const q = search.toLowerCase();
-    if (q && !r.id.toLowerCase().includes(q)) return false;
+    if(!r.invoice_id)return false;
+    const inv=invoices.find(i=>i.id===r.invoice_id);
+    if(q&&![r.reference_number,r.bank_reference,r.id,inv?.invoice_number,inv?.customer_name].some(v=>v?.toLowerCase().includes(q)))return false;
     if (statusFilter && r.status !== statusFilter) return false;
     if (dateFrom && r.payment_date < dateFrom) return false;
     if (dateTo && r.payment_date > dateTo) return false;
@@ -60,7 +62,7 @@ export function PaymentSubmissionList() {
     const details=[form.method==='fawran'?'Rail: Fawran':null,form.bank_name.trim()?'Bank: '+form.bank_name.trim():null,form.method==='cheque'?'Cheque due: '+form.cheque_date:null,form.notes.trim()].filter(Boolean).join('\n');
     setSaving(true);
     try {
-      await submitPayment({ invoice_id: form.invoice_id, amount, method: (form.method==='fawran'?'bank_transfer':form.method) as any, payment_date: form.payment_date, bank_reference: form.bank_reference.trim() || undefined, notes: details || undefined, idempotency_key: requestId.current });
+      await submitPayment({ invoice_id: form.invoice_id, amount, method: (form.method==='fawran'?'bank_transfer':form.method) as PaymentMethod, payment_date: form.payment_date, bank_reference: form.bank_reference.trim() || undefined, notes: details || undefined, idempotency_key: requestId.current });
       setDrawerOpen(false);
       load();
     } catch (e: any) { setMsg(e.message); }
@@ -78,10 +80,11 @@ export function PaymentSubmissionList() {
   };
 
   const columns: Column<PaymentSubmission>[] = [
+    {key:'reference_number',header:lang==='ar'?'رقم سند الدفع':'Payment reference',render:r=>r.reference_number||r.id.slice(0,8)},
     { key: 'payment_date', header: lang === 'ar' ? 'تاريخ الدفع' : 'Date', render: r => fmtDate(r.payment_date) },
     { key: 'invoice_id', header: lang === 'ar' ? 'الفاتورة' : 'Invoice', render: r => { const inv = invoices.find(i => i.id === r.invoice_id); return inv?.invoice_number || r.invoice_id?.slice(0, 8) || '—'; } },
     { key: 'amount', header: lang === 'ar' ? 'المبلغ' : 'Amount', align: 'right', render: r => fmtQAR(r.amount) },
-    { key: 'method', header: t('common.method', lang), render: r => r.method==='bank_transfer'&&r.notes?.includes('Rail: Fawran')?'Fawran':r.method },
+    { key: 'method', header: t('common.method', lang), render: r => r.method==='bank_transfer'&&r.notes?.includes('Rail: Fawran')?(lang==='ar'?'فورًا':'Fawran'):r.method==='pos'?(lang==='ar'?'بطاقة / POS':'Card / POS'):t('common.'+r.method,lang) },
     { key: 'bank_reference', header: t('common.reference', lang), render: r => <div>{r.bank_reference || '—'}{r.notes&&<div className="text-xs text-erp-muted whitespace-pre-line">{r.notes}</div>}</div> },
     { key: 'status', header: t('common.status', lang), render: r => <StatusPill status={r.status} label={r.status} /> },
     { key: 'id', header: t('common.actions', lang), render: r => (
@@ -132,7 +135,7 @@ export function PaymentSubmissionList() {
       <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)} title={lang === 'ar' ? 'تقديم دفعة جديدة' : 'Submit Payment'} width="w-[440px]"
         footer={<>
           <button onClick={() => setDrawerOpen(false)} className="px-4 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg text-gray-700 dark:text-gray-300">{t('common.cancel', lang)}</button>
-          <button onClick={handleSubmit} disabled={saving} className="px-4 py-2 text-sm bg-erp-primary hover:bg-erp-primary-hover text-white rounded-lg font-medium disabled:opacity-50">{saving ? t('common.loading', lang) : lang === 'ar' ? 'تقديم' : 'Submit'}</button>
+          <button onClick={handleSubmit} disabled={saving||!form.invoice_id||!payableInvoices.length} className="px-4 py-2 text-sm bg-erp-primary hover:bg-erp-primary-hover text-white rounded-lg font-medium disabled:opacity-50">{saving ? t('common.loading', lang) : lang === 'ar' ? 'تقديم' : 'Submit'}</button>
         </>}>
         <div className="space-y-4">
           {msg&&<p role="alert" className="text-sm text-red-700">{msg}</p>}
