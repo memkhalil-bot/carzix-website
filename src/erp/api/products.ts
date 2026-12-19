@@ -123,3 +123,22 @@ export async function deleteProducts(ids:string[]):Promise<void>{
   if(error)throw error;
   if(data?.length!==ids.length)throw new Error('Some products could not be deleted. Refresh the list.');
 }
+
+/** Save the matrix in one statement; an authorized manager can publish immediately. */
+export async function savePriceMatrix(rows: { variant_id: string; price_tier_id: string; unit_price: number; effective_from: string }[], approvedBy?: string): Promise<void> {
+  if (!rows.length || rows.some(r => !Number.isFinite(r.unit_price) || r.unit_price <= 0 || Math.abs(r.unit_price*1000-Math.round(r.unit_price*1000))>0.00001)) throw new Error('Invalid price rows');
+  const { data, error } = await supabase.from('variant_prices').upsert(
+    rows.map(r => ({ ...r, currency:'QAR', effective_to:null, is_approved:!!approvedBy, approved_by:approvedBy??null, approved_at:approvedBy?new Date().toISOString():null })),
+    { onConflict:'variant_id,price_tier_id,effective_from' }
+  ).select('id');
+  if (error) throw error;
+  if (data?.length !== rows.length) throw new Error('Not all prices were saved.');
+}
+
+/** Deletes only the listed price records; documents retain their stored unit prices. */
+export async function deletePriceRecords(ids: string[]): Promise<void> {
+  if(!ids.length)return;
+  const { data,error }=await supabase.from('variant_prices').delete().eq('currency','QAR').in('id',ids).select('id');
+  if(error)throw error;
+  if(data?.length!==ids.length)throw new Error('Not all prices could be deleted. Refresh and try again.');
+}
