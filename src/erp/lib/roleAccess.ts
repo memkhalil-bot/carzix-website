@@ -26,6 +26,8 @@ export function canAccessPath(path: string, roles: string[], allowed: Permission
 }
 export function homeForRoles(roles: string[], allowed: PermissionCheck): string {
   if (isFullAccess(roles)) return '/erp';
+  const preferred = roles.includes('sales_rep') ? '/erp/field-sales/my-workspace' : roles.includes('finance') ? '/erp/finance/journals' : roles.includes('warehouse') ? '/erp/inventory' : roles.includes('sales') ? '/erp/sales/invoices' : '';
+  if (preferred && canAccessPath(preferred,roles,allowed)) return preferred;
   const paths = ['/erp/field-sales/my-workspace','/erp/inventory','/erp/finance/journals','/erp/sales/invoices','/erp/products','/erp/customers','/erp/reports/trial-balance','/erp/procurement/purchase-orders'];
   return paths.find(p => canAccessPath(p,roles,allowed)) ?? '/erp/no-access';
 }
