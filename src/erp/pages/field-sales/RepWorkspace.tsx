@@ -1,9 +1,10 @@
 import { useEffect, useState, useRef, useCallback } from 'react';
 import { useLocation } from 'wouter';
 import {
-  Play, Square, MapPin, Clock, TrendingUp, Package, FileText,
+  Play, Square, MapPin, Clock, Package, FileText,
   Target, ChevronRight, AlertCircle, Loader2, BarChart2, RefreshCw,
 } from 'lucide-react';
+import { IncentivePlans } from '../../components/ui/IncentivePlans';
 import { Shell } from '../../components/layout/Shell';
 import { supabase } from '../../lib/supabase';
 import { useLang } from '../../contexts/LangContext';
@@ -64,6 +65,7 @@ export function RepWorkspace() {
   const [target, setTarget] = useState<Target | null>(null);
   const [_employeeId, setEmployeeId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [incentiveRevision,setIncentiveRevision]=useState(0);
   const [working, setWorking] = useState(false);
   const [msg, setMsg] = useState('');
   const [, setTick] = useState(0);
@@ -170,6 +172,7 @@ export function RepWorkspace() {
       else setTarget(null);
     } finally {
       setLoading(false);
+      setIncentiveRevision(n=>n+1);
     }
   }, [ar, user?.id]);
 
@@ -332,34 +335,9 @@ export function RepWorkspace() {
         </div>
 
         <div className="bg-white border border-erp-border rounded-xl p-4 text-erp-text flex justify-between gap-3"><span>{ar ? 'تحصيلاتي المؤكدة اليوم' : 'Verified collections today'}</span><strong>{stats.collections == null ? '—' : fmtQAR(stats.collections)}</strong></div>
-        {/* Commission and target row */}
-        <div className="grid grid-cols-2 gap-3">
-          <div className="bg-white rounded-xl border border-erp-border p-4">
-            <div className="flex items-center gap-2 mb-1">
-              <TrendingUp className="w-4 h-4 text-erp-gold" />
-              <span className="text-xs text-erp-muted">{ar ? 'عمولة الشهر' : "Month's Commission"}</span>
-            </div>
-            <p className="font-bold text-erp-text">{stats.commission == null ? '—' : fmtQAR(stats.commission)}</p>
-            <p className="text-xs text-orange-600 mt-1">
-              {ar ? 'قيد الحساب' : 'Calculated (pending approval)'}
-            </p>
-          </div>
-          <div className="bg-white rounded-xl border border-erp-border p-4">
-            <div className="flex items-center gap-2 mb-1">
-              <Target className="w-4 h-4 text-purple-600" />
-              <span className="text-xs text-erp-muted">{ar ? 'الهدف الشهري' : 'Monthly Target'}</span>
-            </div>
-            {target ? (
-              <>
-                <p className="font-bold text-erp-text">{fmtQAR(target.target_amount)}</p>
-                <p className="text-xs text-erp-muted mt-1">{ar ? 'نسبة الإنجاز غير متاحة حتى ربط الفواتير بالمندوب' : 'Progress unavailable pending representative invoice linkage'}</p>
-              </>
-            ) : (
-              <p className="text-sm text-erp-muted">{ar ? 'لا يوجد هدف نشط' : 'No active target'}</p>
-            )}
-          </div>
-        </div>
-
+        <IncentivePlans ownOnly revision={incentiveRevision}/>
+        {target && <div className="rounded-xl bg-white border border-erp-border p-4"><div className="flex items-center gap-2 text-sm text-erp-text"><Target size={16}/>{ar?'الهدف السابق حسب الفترة':'Legacy period target'}</div><strong>{fmtQAR(target.target_amount)}</strong><p className="text-xs text-erp-muted">{target.period_start} — {target.period_end}</p></div>}
+        
         {/* Stock summary */}
         {stock.length > 0 && (
           <div className="bg-white rounded-xl border border-erp-border overflow-hidden">
