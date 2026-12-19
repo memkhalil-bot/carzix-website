@@ -115,3 +115,7 @@ jobs:
           psql --host localhost --username postgres --dbname carzix_fixture --set ON_ERROR_STOP=1 --file supabase/erp-migrations/20261219130100_erp_standard_invoice_posting.sql
           psql --host localhost --username postgres --dbname carzix_fixture --set ON_ERROR_STOP=1 --file supabase/erp-migrations/20261219130200_erp_carton_discount_policy.sql
           psql --host localhost --username postgres --dbname carzix_fixture --set ON_ERROR_STOP=1 --file supabase/tests/standard_invoice_posting_test.sql
+
+          psql --host localhost --username postgres --dbname carzix_fixture --set ON_ERROR_STOP=1 --file supabase/tests/verified_incentive_fixture.sql
+          psql --host localhost --username postgres --dbname carzix_fixture --set ON_ERROR_STOP=1 --file supabase/erp-migrations/20261219140000_erp_verified_incentive_plans.sql
+          psql --host localhost --username postgres --dbname carzix_fixture --set ON_ERROR_STOP=1 --file supabase/tests/verified_incentive_test.sql

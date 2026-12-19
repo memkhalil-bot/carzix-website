@@ -37,13 +37,13 @@ export function FieldSalesDashboard() {
   const [visits, setVisits]       = useState<RecentVisit[]>([]);
   const [error, setError] = useState('');
   const [loading, setLoading]     = useState(true);
-  const [financial, setFinancial] = useState<{today_sales:number; today_collections:number; pending_collections:number; month_commission:number} | null>(null);
+  const [financial, setFinancial] = useState<{today_sales:number; today_collections:number; pending_collections:number; month_commission:number|null} | null>(null);
   const [stats, setStats]         = useState({ activeReps: 0, todayVisits: 0, todaySales: null as number | null, pendingClosings: 0 });
 
   useEffect(() => {
     if (!manager) { setLoading(false); return; }
     const today = new Intl.DateTimeFormat('sv-SE', {timeZone:'Asia/Qatar',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
-    supabase.rpc('erp_field_sales_summary').then(({data,error}) => { setFinancial(error ? null : data); });
+    Promise.all([supabase.rpc('erp_field_sales_summary'),supabase.rpc('erp_incentive_progress',{p_own_only:false,p_employee_id:null})]).then(([{data,error},{data:incentives,error:incentiveError}]) => { setFinancial(error || !data ? null : {...data,month_commission:!incentiveError&&incentives?.legacy_verified_commission_month!=null?Number(incentives.legacy_verified_commission_month):null}); });
 
     const fetchData = async () => {
       setLoading(true);
@@ -165,7 +165,7 @@ export function FieldSalesDashboard() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <button className="text-start" onClick={()=>navigate('/erp/field-sales/commissions')}><StatCard title={ar ? 'تحصيل مؤكد اليوم' : 'Verified collections today'} value={financial ? fmtQAR(Number(financial.today_collections)) : '—'} icon={FileText} color="green" /></button>
           <button className="text-start" onClick={()=>navigate('/erp/field-sales/commissions')}><StatCard title={ar ? 'تحصيلات معلقة' : 'Pending collections'} value={financial ? fmtQAR(Number(financial.pending_collections)) : '—'} icon={FileText} color="orange" /></button>
-          <button className="text-start" onClick={()=>navigate('/erp/field-sales/commissions')}><StatCard title={ar ? 'عمولات الشهر المحسوبة' : 'Calculated month commission'} value={financial ? fmtQAR(Number(financial.month_commission)) : '—'} icon={Award} color="blue" /></button>
+          <button className="text-start" onClick={()=>navigate('/erp/field-sales/commissions')}><StatCard title={ar ? 'عمولات التحصيل المؤكدة هذا الشهر' : 'Verified collection commission this month'} value={financial?.month_commission!=null ? fmtQAR(Number(financial.month_commission)) : '—'} icon={Award} color="blue" /></button>
         </div>
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
           <div className="bg-white rounded-xl border border-erp-border">

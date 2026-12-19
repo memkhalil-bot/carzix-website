@@ -152,11 +152,11 @@ export function ErpDashboard() {
           if (!customerError && count != null) overview = { ...overview, total_customers: count };
         }
         if (isManagement) {
-          const { data: field, error: fieldError } = await supabase.rpc('erp_field_sales_summary');
+          const [{ data: field, error: fieldError }, {data: incentives, error: incentiveError}] = await Promise.all([supabase.rpc('erp_field_sales_summary'),supabase.rpc('erp_incentive_progress',{p_own_only:false,p_employee_id:null})]);
           // Never show legacy placeholder values as verified field totals.
           overview = { ...overview, field_sales_today: undefined, field_pending_commission: undefined };
           if (!fieldError && field) {
-            overview = { ...overview, field_sales_today: Number(field.today_sales), field_pending_commission: Number(field.month_commission),
+            overview = { ...overview, field_sales_today: Number(field.today_sales), field_pending_commission: !incentiveError && incentives?.legacy_verified_commission_month!=null ? Number(incentives.legacy_verified_commission_month) : undefined,
               field_collections_today: Number(field.today_collections), field_pending_collections: Number(field.pending_collections),
               field_custody_value_qar: field.custody_value_qar == null ? undefined : Number(field.custody_value_qar),
               inventory_value_qar: field.inventory_value_qar == null ? undefined : Number(field.inventory_value_qar) };
@@ -318,12 +318,12 @@ export function ErpDashboard() {
                 title={lang === 'ar' ? 'إغلاق معلق' : 'Pending Closings'}
                 value={valueOf(data?.field_pending_closings)}
               />
-              <StatCard
+              <button type="button" onClick={() => navigate('/erp/field-sales/commissions')} className="text-start w-full rounded-xl"><StatCard
                 icon={Briefcase}
                 color="blue"
-                title={lang === 'ar' ? 'عمولات الشهر المحسوبة' : 'Calculated monthly commission'}
+                title={lang === 'ar' ? 'عمولات التحصيل المؤكدة هذا الشهر' : 'Verified collection commission this month'}
                 value={mask(valueOf(data?.field_pending_commission, fmtQAR))}
-              />
+              /></button>
               <button type="button" onClick={() => navigate('/erp/field-sales/commissions')} className="text-start w-full rounded-xl"><StatCard icon={DollarSign} color="green" title={lang === 'ar' ? 'تحصيل مؤكد اليوم' : 'Verified collections today'} value={mask(valueOf(data?.field_collections_today, fmtQAR))} /></button>
               <button type="button" onClick={() => navigate('/erp/field-sales/commissions')} className="text-start w-full rounded-xl"><StatCard icon={Clock} color="orange" title={lang === 'ar' ? 'تحصيلات بانتظار التحقق' : 'Collections pending verification'} value={mask(valueOf(data?.field_pending_collections, fmtQAR))} /></button>
               <button type="button" onClick={() => navigate('/erp/field-sales/stock-transfers')} className="text-start w-full rounded-xl"><StatCard icon={Package} color="blue" title={lang === 'ar' ? 'قيمة عهد المناديب' : 'Rep custody value'} value={mask(valueOf(data?.field_custody_value_qar, fmtQAR))} /></button>
