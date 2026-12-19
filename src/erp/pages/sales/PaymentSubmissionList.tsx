@@ -67,7 +67,7 @@ export function PaymentSubmissionList() {
     if(!inv||!Number.isFinite(amount)||amount<=0||amount>available(inv)||!/^\d+(\.\d{1,2})?$/.test(form.amount)||!form.payment_date){setMsg(lang==='ar'?'اختر فاتورة وأدخل مبلغًا صحيحًا لا يتجاوز الرصيد.':'Select an invoice and enter a valid amount within its balance.');return;}
     if(form.method!=='cash'&&!form.bank_reference.trim()){setMsg(lang==='ar'?'رقم المعاملة مطلوب.':'Transaction reference is required.');return;}
     if(['bank_transfer','cheque'].includes(form.method)&&!form.bank_name.trim()){setMsg(lang==='ar'?'اسم البنك مطلوب.':'Bank name is required.');return;}
-    if(form.method==='cheque'&&!form.cheque_date){setMsg(lang==='ar'?'تاريخ استحقاق الشيك مطلوب.':'Cheque due date is required.');return;}
+    if(form.method==='cheque'&&(!form.cheque_date||form.cheque_date>form.payment_date)){setMsg(lang==='ar'?'أدخل تاريخ استحقاق الشيك، ويجب ألا يكون بعد تاريخ التحصيل الفعلي.':'Cheque due date is required and must not be later than actual collection.');return;}
 
     setSaving(true);
     try {
@@ -169,10 +169,11 @@ export function PaymentSubmissionList() {
             <option value="pos">{lang==='ar'?'بطاقة / POS':'Card / POS'}</option>
             <option value="fawran">{lang==='ar'?'فورًا (Fawran)':'Fawran'}</option>
           </FormField>
-          <FormField label={lang === 'ar' ? 'تاريخ الدفع' : 'Payment Date'} type="date" value={form.payment_date} onChange={e => setForm(p => ({ ...p, payment_date: e.target.value }))} />
+          <FormField label={lang === 'ar' ? 'تاريخ التحصيل الفعلي' : 'Actual collection date'} type="date" value={form.payment_date} onChange={e => setForm(p => ({ ...p, payment_date: e.target.value }))} />
           {form.method!=='cash'&&<FormField required label={form.method==='cheque'?(lang==='ar'?'رقم الشيك':'Cheque number'):(lang==='ar'?'رقم المعاملة / الحوالة':'Transaction reference')} value={form.bank_reference} onChange={e=>setForm(p=>({...p,bank_reference:e.target.value}))}/>}
           {['bank_transfer','cheque'].includes(form.method)&&<FormField required label={lang==='ar'?'اسم البنك':'Bank name'} value={form.bank_name} onChange={e=>setForm(p=>({...p,bank_name:e.target.value}))}/>}
           {form.method==='cheque'&&<FormField required type="date" label={lang==='ar'?'تاريخ استحقاق الشيك':'Cheque due date'} value={form.cheque_date} onChange={e=>setForm(p=>({...p,cheque_date:e.target.value}))}/>}
+          {form.method==='cheque'&&<p className="text-xs text-erp-muted">{lang==='ar'?'لا تقدم الشيك قبل تحصيله فعليًا في البنك.':'Submit a cheque only after actual bank clearance.'}</p>}
           <p className="text-xs text-erp-muted">{lang==='ar'?'التحصيل لا يعتبر مؤكدًا إلا بعد التحقق والاعتماد. لا تدخل بيانات البطاقة السرية.':'Collection is not confirmed until verified and approved. Do not enter sensitive card details.'}</p>
           <FormField as="textarea" label={t('common.notes', lang)} value={form.notes} onChange={e => setForm(p => ({ ...p, notes: e.target.value }))} rows={2} />
         </div>
