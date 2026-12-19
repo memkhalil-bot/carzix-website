@@ -22,6 +22,7 @@ export interface Product {
 export interface ProductVariant {
   id: string; product_id: string; size: string;
   sku: string;
+  units_per_carton?: number | null;
   products?: Product;
 }
 

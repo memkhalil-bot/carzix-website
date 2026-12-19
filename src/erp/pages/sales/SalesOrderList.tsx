@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Plus, Package } from 'lucide-react';
+import { calculateCartonPolicy } from '../../lib/cartonDiscount';
+import { CartonDiscountControl } from '../../components/ui/CartonDiscountControl';
 import { Shell } from '../../components/layout/Shell';
 import { DataTable, type Column } from '../../components/ui/DataTable';
 import { StatusPill } from '../../components/ui/StatusPill';
@@ -40,6 +42,7 @@ export function SalesOrderList() {
   const [reserveTarget, setReserveTarget] = useState<SalesOrder | null>(null);
   const [form, setForm] = useState({ customer_id: '', order_date: todayISO(), required_date: '', notes: '' });
   const [items, setItems] = useState<LineItem[]>([{ variant_id: '', quantity_ordered: 1, unit_price: 0, discount_pct: 0 }]);
+  const [quantityPolicy,setQuantityPolicy]=useState(false);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState('');
 
@@ -63,9 +66,13 @@ export function SalesOrderList() {
 
   const customer=customers.find(c=>c.id===form.customer_id);
   const tier=customerPriceTier(customer,tiers);
-  const pricedItems=items.map(i=>({...i,unit_price:effectiveQarPrice(prices,i.variant_id,tier?.id)??0}));
+  const wholesale=tier?.name.toLowerCase()==='wholesale';
+  const cartonPolicy=calculateCartonPolicy(items.map(i=>({variant_id:i.variant_id,quantity:i.quantity_ordered})),variants);
+  const policyInvalid=quantityPolicy&&(!wholesale||!cartonPolicy.ready||cartonPolicy.cartons>50);
+  const effectiveDiscount=(discount:number)=>quantityPolicy?(cartonPolicy.tier?.discount??0):discount;
+  const pricedItems=items.map(i=>({...i,discount_pct:effectiveDiscount(i.discount_pct),unit_price:effectiveQarPrice(prices,i.variant_id,tier?.id)??0}));
   const missingPrice=pricedItems.some(i=>i.variant_id&&i.unit_price<=0);
-  const validDraft=(!form.required_date||form.required_date>=form.order_date)&&!!form.customer_id&&!!tier&&!pricingLoading&&!pricingError&&pricedItems.length>0&&pricedItems.length<=100&&pricedItems.every(i=>i.variant_id&&validSaleLine(i.quantity_ordered,i.unit_price,i.discount_pct));
+  const validDraft=!policyInvalid&&(!form.required_date||form.required_date>=form.order_date)&&!!form.customer_id&&!!tier&&!pricingLoading&&!pricingError&&pricedItems.length>0&&pricedItems.length<=100&&pricedItems.every(i=>i.variant_id&&validSaleLine(i.quantity_ordered,i.unit_price,i.discount_pct));
   const lineTotal = (i: LineItem) => i.quantity_ordered * i.unit_price * (1 - i.discount_pct / 100);
   const subtotal = pricedItems.reduce((s, i) => s + lineTotal(i), 0);
   const updateLine = (i: number, patch: Partial<LineItem>) => setItems(p => p.map((l, idx) => idx === i ? { ...l, ...patch } : l));
@@ -76,7 +83,7 @@ export function SalesOrderList() {
     if(!validDraft||saving){setMsg(isAr?'تحقق من العميل والأسعار المعتمدة والكميات والخصم والتواريخ.':'Check customer, approved prices, quantities, discounts and dates.');return;}
     setSaving(true);
     try {
-      await createSalesDocumentDraft({kind:'order',customerId:form.customer_id,dueDate:form.required_date,notes:form.notes,items:pricedItems.map(i=>({variant_id:i.variant_id,quantity:i.quantity_ordered,unit_price:i.unit_price,discount_pct:i.discount_pct}))});
+      await createSalesDocumentDraft({kind:'order',customerId:form.customer_id,quantityPolicy,dueDate:form.required_date,notes:form.notes,items:pricedItems.map(i=>({variant_id:i.variant_id,quantity:i.quantity_ordered,unit_price:i.unit_price,discount_pct:i.discount_pct}))});
       setDrawerOpen(false);
       load();
     } catch (e) { setMsg(e instanceof Error ? e.message : String((e as {message?:string})?.message ?? e)); }
@@ -136,7 +143,7 @@ export function SalesOrderList() {
               title={isAr ? 'إلى تاريخ' : 'To date'}
               className="rounded-lg border border-erp-border dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-erp-text dark:text-white focus:outline-none focus:ring-2 focus:ring-erp-primary" />
           </div>
-          <button onClick={() => { setForm({ customer_id: '', order_date: todayISO(), required_date: '', notes: '' }); setItems([{ variant_id: '', quantity_ordered: 1, unit_price: 0, discount_pct: 0 }]); setMsg(''); setDrawerOpen(true); void loadPricing(); }}
+          <button onClick={() => { setForm({ customer_id: '', order_date: todayISO(), required_date: '', notes: '' }); setItems([{ variant_id: '', quantity_ordered: 1, unit_price: 0, discount_pct: 0 }]); setMsg(''); setQuantityPolicy(false); setDrawerOpen(true); void loadPricing(); }}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-erp-primary hover:bg-erp-primary-hover text-white text-sm font-medium">
             <Plus size={15} /> {lang === 'ar' ? 'أمر بيع جديد' : 'New Order'}
           </button>
@@ -170,6 +177,7 @@ export function SalesOrderList() {
             <FormField label={lang === 'ar' ? 'تاريخ التسليم المطلوب' : 'Required Date'} type="date" value={form.required_date} onChange={e => setForm(p => ({ ...p, required_date: e.target.value }))} />
           </div>
           <FormField as="textarea" label={t('common.notes', lang)} value={form.notes} onChange={e => setForm(p => ({ ...p, notes: e.target.value }))} rows={2} />
+          <CartonDiscountControl isAr={isAr} wholesale={wholesale} enabled={quantityPolicy} onChange={setQuantityPolicy} policy={cartonPolicy}/>
           <div>
             <div className="flex items-center justify-between mb-2">
               <p className="text-sm font-medium text-gray-700 dark:text-gray-300">{lang === 'ar' ? 'الأصناف' : 'Line Items'}</p>
@@ -185,7 +193,7 @@ export function SalesOrderList() {
                 </select>
                 <input type="number" min="1" value={item.quantity_ordered} onChange={e => updateLine(i, { quantity_ordered: parseInt(e.target.value) || 1 })} className="rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-center" />
                 <input type="number" min="0" step="0.01" value={item.unit_price||''} readOnly placeholder={isAr?'غير مسعر':'No price'} aria-label={isAr?'السعر من القائمة':'Price from list'} className="rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-end" />
-                <input type="number" min="0" max="100" step="0.1" value={item.discount_pct} onChange={e => updateLine(i, { discount_pct: parseFloat(e.target.value) || 0 })} className="rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-center" />
+                <input type="number" min="0" max="100" step="0.1" value={item.discount_pct} readOnly={quantityPolicy} onChange={e => updateLine(i, { discount_pct: parseFloat(e.target.value) || 0 })} className="rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-center" />
                 <span className="text-end font-medium tabular-nums">{item.unit_price>0?fmtQAR(lineTotal(item)):'—'}</span>
                 <button onClick={() => removeLine(i)} className="text-gray-400 hover:text-red-500">×</button>
               </div>

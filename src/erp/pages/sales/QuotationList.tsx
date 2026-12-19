@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Plus } from 'lucide-react';
+import { calculateCartonPolicy } from '../../lib/cartonDiscount';
+import { CartonDiscountControl } from '../../components/ui/CartonDiscountControl';
 import { Shell } from '../../components/layout/Shell';
 import { DataTable, type Column } from '../../components/ui/DataTable';
 import { StatusPill } from '../../components/ui/StatusPill';
@@ -32,6 +34,7 @@ export function QuotationList() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [form, setForm] = useState({ customer_id: '', issue_date: todayISO(), expiry_date: '', notes: '' });
   const [items, setItems] = useState<LineItem[]>([{ variant_id: '', quantity: 1, unit_price: 0, discount_pct: 0 }]);
+  const [quantityPolicy,setQuantityPolicy]=useState(false);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState('');
 
@@ -59,8 +62,12 @@ export function QuotationList() {
 
   const customer=customers.find(c=>c.id===form.customer_id);
   const tier=customerPriceTier(customer,tiers);
+  const wholesale=tier?.name.toLowerCase()==='wholesale';
+  const cartonPolicy=calculateCartonPolicy(items.map(i=>({variant_id:i.variant_id,quantity:i.quantity})),variants);
+  const policyInvalid=quantityPolicy&&(!wholesale||!cartonPolicy.ready||cartonPolicy.cartons>50);
+  const effectiveDiscount=(discount:number)=>quantityPolicy?(cartonPolicy.tier?.discount??0):discount;
   const approvedPrice=(id:string)=>effectiveQarPrice(prices,id,tier?.id);
-  const pricedItems = items.map(i=>({...i,unit_price:Number(approvedPrice(i.variant_id)??0)}));
+  const pricedItems = items.map(i=>({...i,discount_pct:effectiveDiscount(i.discount_pct),unit_price:Number(approvedPrice(i.variant_id)??0)}));
   const lineTotal = (i: LineItem) => Math.round(i.quantity * i.unit_price * (1 - i.discount_pct / 100)*100)/100;
   const subtotal = pricedItems.reduce((s, i) => s + lineTotal(i), 0);
   const missingPrice=pricedItems.some(i=>i.variant_id&&i.unit_price<=0);
@@ -73,10 +80,10 @@ export function QuotationList() {
   const handleCreate = async () => {
     if (!form.customer_id) return;
     const validItems = pricedItems.filter(i => i.variant_id && i.quantity > 0);
-    if (!validItems.length||validItems.length!==items.length||!tier||missingPrice||invalidDiscount||pricingLoading||pricingError){setMsg(isAr?'أكمل الأصناف والأسعار من قائمة الأسعار وتحقق من نسبة الخصم (0–100%).':'Complete items using the price list and check discounts (0–100%).');return;}
+    if (!validItems.length||validItems.length!==items.length||!tier||policyInvalid||missingPrice||invalidDiscount||pricingLoading||pricingError){setMsg(isAr?'أكمل الأصناف والأسعار من قائمة الأسعار وتحقق من نسبة الخصم (0–100%).':'Complete items using the price list and check discounts (0–100%).');return;}
     setSaving(true);
     try {
-      await createQuotation({ ...form, items: validItems });
+      await createQuotation({ ...form, quantityPolicy, items: validItems });
       setDrawerOpen(false);
       load();
     } catch (e: any) { setMsg(e.message); }
@@ -115,7 +122,7 @@ export function QuotationList() {
               title={isAr ? 'إلى تاريخ' : 'To date'}
               className="rounded-lg border border-erp-border dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-erp-text dark:text-white focus:outline-none focus:ring-2 focus:ring-erp-primary" />
           </div>
-          <button onClick={() => { setForm({ customer_id: '', issue_date: todayISO(), expiry_date: '', notes: '' }); setItems([{ variant_id: '', quantity: 1, unit_price: 0, discount_pct: 0 }]); setMsg(''); setDrawerOpen(true); void loadPricing(); }}
+          <button onClick={() => { setForm({ customer_id: '', issue_date: todayISO(), expiry_date: '', notes: '' }); setItems([{ variant_id: '', quantity: 1, unit_price: 0, discount_pct: 0 }]); setMsg(''); setQuantityPolicy(false); setDrawerOpen(true); void loadPricing(); }}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-erp-primary hover:bg-erp-primary-hover text-white text-sm font-medium">
             <Plus size={15} /> {lang === 'ar' ? 'عرض سعر جديد' : 'New Quotation'}
           </button>
@@ -126,7 +133,7 @@ export function QuotationList() {
       <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)} title={lang === 'ar' ? 'عرض سعر جديد' : 'New Quotation'} width="w-[600px]"
         footer={<>
           <button onClick={() => setDrawerOpen(false)} className="px-4 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg text-gray-700 dark:text-gray-300">{t('common.cancel', lang)}</button>
-          <button onClick={handleCreate} disabled={saving||pricingLoading||pricingError||!form.customer_id||!tier||!items.length||missingPrice||invalidDiscount||items.some(i=>!i.variant_id||i.quantity<=0)} className="px-4 py-2 text-sm bg-erp-primary hover:bg-erp-primary-hover text-white rounded-lg font-medium disabled:opacity-50">{saving ? t('common.loading', lang) : t('common.save', lang)}</button>
+          <button onClick={handleCreate} disabled={saving||policyInvalid||pricingLoading||pricingError||!form.customer_id||!tier||!items.length||missingPrice||invalidDiscount||items.some(i=>!i.variant_id||i.quantity<=0)} className="px-4 py-2 text-sm bg-erp-primary hover:bg-erp-primary-hover text-white rounded-lg font-medium disabled:opacity-50">{saving ? t('common.loading', lang) : t('common.save', lang)}</button>
         </>}>
         <div className="space-y-4">
           {msg && <p role="alert" className="rounded-lg bg-red-50 text-red-800 p-3 text-sm">{msg}</p>}
@@ -147,6 +154,7 @@ export function QuotationList() {
           </div>
           <FormField as="textarea" label={t('common.notes', lang)} value={form.notes} onChange={e => setForm(p => ({ ...p, notes: e.target.value }))} rows={2} />
 
+          <CartonDiscountControl isAr={isAr} wholesale={wholesale} enabled={quantityPolicy} onChange={setQuantityPolicy} policy={cartonPolicy}/>
           <div>
             <div className="flex items-center justify-between mb-2">
               <p className="text-sm font-medium text-gray-700 dark:text-gray-300">{lang === 'ar' ? 'الأصناف' : 'Line Items'}</p>
@@ -169,7 +177,7 @@ export function QuotationList() {
                 </select>
                 <input type="number" min="1" value={item.quantity} onChange={e => updateLine(i, { quantity: parseInt(e.target.value) || 1 })} className="rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-erp-text dark:text-gray-100 px-2 py-1.5 text-center" />
                 <input type="number" min="0" step="0.01" value={item.unit_price || ""} readOnly placeholder={isAr?"غير مسعر":"No price"} aria-label={isAr?"السعر من القائمة":"Price from list"} className="rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-erp-text dark:text-gray-100 px-2 py-1.5 text-end" />
-                <input type="number" min="0" max="100" step="0.01" value={item.discount_pct} onChange={e => updateLine(i, { discount_pct: parseFloat(e.target.value) || 0 })} className="rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-erp-text dark:text-gray-100 px-2 py-1.5 text-center" />
+                <input type="number" min="0" max="100" step="0.01" value={item.discount_pct} readOnly={quantityPolicy} onChange={e => updateLine(i, { discount_pct: parseFloat(e.target.value) || 0 })} className="rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-erp-text dark:text-gray-100 px-2 py-1.5 text-center" />
                 <span className="text-end font-medium tabular-nums">{item.unit_price>0?fmtQAR(lineTotal(item)):'—'}</span>
                 <button onClick={() => removeLine(i)} className="text-gray-400 hover:text-red-500">×</button>
               </div>
