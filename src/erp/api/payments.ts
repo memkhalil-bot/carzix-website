@@ -42,10 +42,9 @@ export async function verifyPaymentSubmission(submissionId: string, note?: strin
   if (error) throw error;
 }
 
-export async function approvePaymentSubmission(submissionId: string, note?: string): Promise<void> {
+export async function approvePaymentSubmission(submissionId: string, _note?: string): Promise<void> {
   const { error } = await supabase.rpc('approve_payment_submission', {
     p_submission_id: submissionId,
-    p_note: note ?? null,
   });
   if (error) throw error;
 }
