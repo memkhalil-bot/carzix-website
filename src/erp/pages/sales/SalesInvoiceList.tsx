@@ -8,13 +8,13 @@ import { Drawer } from '../../components/ui/Drawer';
 import { FormField } from '../../components/ui/FormField';
 import { useLang } from '../../contexts/LangContext';
 import { t } from '../../i18n';
-import { fetchSalesInvoices, createSalesDocumentDraft, confirmInvoice } from '../../api/sales';
+import { fetchSalesInvoices, createSalesDocumentDraft, confirmInvoice, fetchInvoicePrintData } from '../../api/sales';
 import { fetchCustomers } from '../../api/customers';
 import { fetchAllVariants, fetchAllPrices, fetchPriceTiers } from '../../api/products';
 import type { SalesInvoice } from '../../api/types';
 import { customerPriceTier, effectiveQarPrice, validSaleLine, type DatedPrice } from '../../lib/salesPricing';
 import { fmtQAR, fmtDate, todayISO } from '../../lib/format';
-import { printReceiptVoucher } from '../../lib/vouchers';
+import { buildInvoicePrint } from '../../lib/invoicePrint';
 import { buildTableHTML } from '../../lib/export';
 import { printDocument } from '../../lib/print';
 import { fetchCompanySettings, getCompanyDisplayName, type CompanySettings } from '../../api/settings';
@@ -42,6 +42,9 @@ export function SalesInvoiceList() {
   const [items, setItems] = useState<LineItem[]>([{ variant_id: '', quantity: 1, unit_price: 0, discount_pct: 0, line_total: 0 }]);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState('');
+  const [printData,setPrintData]=useState<Awaited<ReturnType<typeof fetchInvoicePrintData>>|null>(null);
+  const [printLoading,setPrintLoading]=useState(false);
+  const openInvoicePrint=async(id:string)=>{setPrintLoading(true);setMsg('');try {const data=await fetchInvoicePrintData(id);if(!data.lines.length)throw new Error(isAr?'لا توجد أصناف محفوظة في الفاتورة.':'No saved invoice items.');setPrintData(data);} catch(e){setMsg(String((e as {message?:string})?.message??e));} finally{setPrintLoading(false);}};
 
   const load = () => {
     setLoading(true);
@@ -142,23 +145,7 @@ export function SalesInvoiceList() {
       <div className="flex gap-2 items-center">
         {r.status === 'draft' && <button onClick={e => { e.stopPropagation(); handleConfirm(r); }} className="inline-flex items-center gap-1 text-xs text-green-600 hover:underline"><CheckCircle size={12} />{t('sales.confirmInvoice', lang)}</button>}
         {r.status === 'confirmed' && r.amount_due > 0 && <a href={'/erp/sales/payments?invoice='+encodeURIComponent(r.id)} className="inline-flex items-center gap-1 text-xs text-erp-primary hover:underline"><CreditCard size={12}/>{isAr?'تقديم دفعة':'Submit payment'}</a>}
-        <button onClick={e => {
-          e.stopPropagation();
-          printReceiptVoucher({
-            number: r.invoice_number,
-            date: r.issue_date,
-            receivedFrom: (r.customers as any)?.name || '—',
-            amount: r.amount_paid ?? 0,
-            currency: 'QAR',
-            method: '—',
-            reference: null,
-            invoiceNumber: r.invoice_number,
-            notes: null,
-            companyName: getCompanyDisplayName(companySettings, lang),
-          });
-        }} className="inline-flex items-center gap-1 text-xs text-gray-400 hover:text-gray-700 dark:hover:text-gray-200" title={lang === 'ar' ? 'طباعة' : 'Print'}>
-          <Printer size={12} />
-        </button>
+        <button disabled={printLoading} onClick={e=>{e.stopPropagation();void openInvoicePrint(r.id);}} className="inline-flex items-center gap-1 text-xs text-erp-primary hover:underline disabled:opacity-50" title={isAr?'معاينة وطباعة الفاتورة':'Preview and print invoice'}><Printer size={14}/>{isAr?'الفاتورة':'Invoice'}</button>
       </div>
     ) },
   ];
@@ -197,6 +184,25 @@ export function SalesInvoiceList() {
         <DataTable data={filtered as any[]} columns={columns as any} keyField="id" loading={loading} emptyMessage={t('common.noData', lang)} stickyHeader defaultPageSize={25} exportFilename="sales-invoices" lang={lang} />
       </div>
 
+      <Drawer open={!!printData} onClose={()=>setPrintData(null)} title={isAr?'معاينة الفاتورة':'Invoice preview'} width="w-[600px]" footer={<>
+        <button onClick={()=>setPrintData(null)} className="rounded-lg border border-erp-border px-4 py-2 text-sm">{isAr?'إغلاق':'Close'}</button>
+        <button disabled={!printData} onClick={()=>{if(printData)printDocument(buildInvoicePrint(printData.invoice,printData.lines,companySettings,lang),isAr?'فاتورة مبيعات':'Sales invoice',lang);}} className="rounded-lg px-4 py-2 bg-erp-primary text-white text-sm">{isAr?'طباعة / PDF':'Print / PDF'}</button>
+      </>}>
+        {printData&&<div className="space-y-4">
+          <div className="font-semibold">{printData.invoice.invoice_number} · {printData.invoice.customer_name}</div>
+          <p className="text-sm text-erp-muted">{printData.invoice.status==='draft'?(isAr?'مسودة – ليست فاتورة صادرة':'Draft – not issued'):printData.invoice.status}</p>
+          <DataTable data={printData.lines} keyField="id" lang={lang} columns={[
+            {key:'description',header:isAr?'الصنف':'Item',render:r=>isAr?r.description_ar||r.description:r.description},
+            {key:'quantity',header:isAr?'الكمية':'Qty'},
+            {key:'line_total',header:isAr?'المبلغ':'Amount',render:r=>printData.invoice.currency+' '+Number(r.line_total).toFixed(2)}
+          ]}/>
+          <div className="space-y-2 text-sm">
+            <p>{isAr?'الإجمالي: ':'Total: '}{printData.invoice.currency} {printData.invoice.total_amount}</p>
+            <p>{isAr?'المدفوع: ':'Paid: '}{printData.invoice.currency} {printData.invoice.amount_paid}</p>
+            <p className="font-semibold">{isAr?'المستحق: ':'Due: '}{printData.invoice.currency} {printData.invoice.amount_due}</p>
+          </div>
+        </div>}
+      </Drawer>
       <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)} title={t('sales.addInvoice', lang)} width="w-[600px]"
         footer={<>
           <button onClick={() => setDrawerOpen(false)} className="px-4 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg text-gray-700 dark:text-gray-300">{t('common.cancel', lang)}</button>

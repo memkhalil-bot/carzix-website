@@ -246,3 +246,14 @@ export async function createSalesDocumentDraft(fields: {
   if(error) throw error;
   return data as string;
 }
+
+/** Fetch persisted printable lines and current payment balance, not editable form values. */
+export async function fetchInvoicePrintData(id: string) {
+  const [header,items]=await Promise.all([
+    supabase.from('sales_invoices').select('*, customers(id,name,name_ar)').eq('id',id).single(),
+    supabase.from('sales_invoice_items').select('*').eq('invoice_id',id).order('sort_order')
+  ]);
+  if(header.error)throw header.error;
+  if(items.error)throw items.error;
+  return {invoice:header.data as import('../lib/invoicePrint').InvoicePrintData,lines:(items.data??[]) as import('../lib/invoicePrint').InvoicePrintLine[]};
+}

@@ -3,7 +3,7 @@
 export type DocumentStatus = 'draft' | 'confirmed' | 'cancelled' | 'archived';
 export type ApprovalStatus = 'draft' | 'pending' | 'approved' | 'rejected' | 'cancelled';
 export type PaymentSubStatus = 'pending' | 'verified' | 'approved' | 'rejected' | 'voided';
-export type PaymentMethod = 'bank_transfer' | 'cheque' | 'cash' | 'card';
+export type PaymentMethod = 'bank_transfer' | 'cheque' | 'cash' | 'card' | 'pos';
 export type CurrencyCode = 'QAR' | 'USD' | 'EUR' | 'GBP';
 export type InventoryTxnType = 'purchase' | 'sale' | 'adjustment' | 'return' | 'opening_balance' | 'transfer';
 export type CreditNoteReasonCode = 'return' | 'price_correction' | 'damaged_goods' | 'billing_error' | 'discount_adjustment' | 'other';
@@ -173,7 +173,7 @@ export interface CreditNote {
 }
 
 export interface PaymentSubmission {
-  id: string;
+  id: string; reference_number?: string;
   invoice_id: string | null; si_id: string | null;
   amount: number; currency: CurrencyCode; exchange_rate: number;
   method: PaymentMethod; payment_date: string;
