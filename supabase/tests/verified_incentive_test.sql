@@ -1,0 +1,55 @@
+BEGIN;
+INSERT INTO employees VALUES('00000000-0000-0000-0000-000000000001','Owner','active'),('00000000-0000-0000-0000-000000000002','Rep A','active'),('00000000-0000-0000-0000-000000000003','Rep B','active');
+INSERT INTO roles VALUES('00000000-0000-0000-0000-000000000010','owner'),('00000000-0000-0000-0000-000000000011','sales_rep');
+INSERT INTO employee_roles VALUES('00000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000010'),('00000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000011'),('00000000-0000-0000-0000-000000000003','00000000-0000-0000-0000-000000000011');
+INSERT INTO price_tiers(id,is_active,is_default,name) VALUES ('00000000-0000-0000-0000-000000000004',true,true,'Wholesale');
+INSERT INTO customers VALUES ('00000000-0000-0000-0000-000000000005','Fixture customer',true,'00000000-0000-0000-0000-000000000004');
+INSERT INTO products VALUES ('00000000-0000-0000-0000-000000000007','Fixture product','test','active');
+INSERT INTO product_variants(id,product_id,size,is_active,sku) VALUES ('00000000-0000-0000-0000-000000000008','00000000-0000-0000-0000-000000000007','1L',true,'test');
+INSERT INTO variant_prices VALUES ('00000000-0000-0000-0000-000000000008','00000000-0000-0000-0000-000000000004',true,'QAR',current_date-1,NULL,100);
+INSERT INTO company_settings VALUES(true,'QAR',3.64,0);
+INSERT INTO chart_of_accounts(code,account_type,is_active) VALUES('1200','asset',true),('1300','asset',true),('4000','revenue',true),('5000','expense',true);
+INSERT INTO rep_work_sessions VALUES ('00000000-0000-0000-0000-000000000020','00000000-0000-0000-0000-000000000002','active'),('00000000-0000-0000-0000-000000000021','00000000-0000-0000-0000-000000000003','active');
+INSERT INTO rep_stock_custody VALUES('00000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000008',100,10,now()),('00000000-0000-0000-0000-000000000003','00000000-0000-0000-0000-000000000008',100,10,now());
+DO $$
+DECLARE own uuid:='00000000-0000-0000-0000-000000000001';a uuid:='00000000-0000-0000-0000-000000000002';b uuid:='00000000-0000-0000-0000-000000000003';c uuid:='00000000-0000-0000-0000-000000000005';s uuid:='00000000-0000-0000-0000-000000000020';s2 uuid:='00000000-0000-0000-0000-000000000021';p uuid; q uuid; req uuid:=gen_random_uuid(); inv uuid; inv2 uuid; result jsonb; failed boolean; item jsonb:='[{"variant_id":"00000000-0000-0000-0000-000000000008","quantity":90,"expected_price":100}]';
+BEGIN
+ PERFORM set_config('test.user_id',own::text,true);
+ IF public.open_erp_incentive_plan(a,'collected_revenue',10000,5,'fixture')<>1 THEN RAISE EXCEPTION 'Plan creation failed';END IF;
+ SELECT id INTO p FROM erp_field_private.incentive_plans WHERE employee_id=a;
+ failed:=false; BEGIN PERFORM public.open_erp_incentive_plan(a,'collected_cost',10000,3,null); EXCEPTION WHEN OTHERS THEN failed:=true; END;
+ IF NOT failed THEN RAISE EXCEPTION 'Overlapping plan accepted'; END IF;
+ PERFORM set_config('test.user_id',a::text,true);
+ failed:=false; BEGIN PERFORM public.open_erp_incentive_plan(b,'collected_cost',10000,3,null); EXCEPTION WHEN insufficient_privilege THEN failed:=true;END;
+ IF NOT failed THEN RAISE EXCEPTION 'Rep can create plans';END IF;
+ failed:=false; BEGIN PERFORM public.erp_incentive_progress(false,b); EXCEPTION WHEN insufficient_privilege THEN failed:=true;END;
+ IF NOT failed THEN RAISE EXCEPTION 'Rep can access other employee';END IF;
+ result:=erp_field_private.issue_field_invoice(req,c,s,item,'cash',null,null);inv:=(result->>'invoice_id')::uuid;
+ IF (result->>'commission')::numeric<>450 OR NOT EXISTS(SELECT 1 FROM erp_field_private.incentive_invoice_links WHERE plan_id=p AND invoice_id=inv) THEN RAISE EXCEPTION 'Revenue plan amount/link wrong';END IF;
+ PERFORM erp_field_private.issue_field_invoice(req,c,s,item,'cash',null,null);
+ IF (SELECT count(*) FROM erp_field_private.incentive_invoice_links WHERE plan_id=p)<>1 THEN RAISE EXCEPTION 'Duplicate plan invoice';END IF;
+ result:=public.erp_incentive_progress(true,null);
+ IF (result#>>'{plans,0,eligible_commission}')::numeric<>0 OR (result#>>'{plans,0,pending_commission}')::numeric<>450 THEN RAISE EXCEPTION 'Unpaid invoice counted as eligible';END IF;
+ -- Fixture simulates the existing independently verified collection outcome.
+ UPDATE public.rep_invoice_postings SET payment_id=gen_random_uuid(),verified_at=now() WHERE invoice_id=inv;
+ result:=public.erp_incentive_progress(true,null);
+ IF (result#>>'{plans,0,eligible_commission}')::numeric<>450 OR (result#>>'{plans,0,collected_base}')::numeric<>9000 THEN RAISE EXCEPTION '90 percent must earn actual 450 not 500';END IF;
+ PERFORM set_config('test.user_id',own::text,true);
+ PERFORM public.close_erp_incentive_plan(p);
+ IF public.open_erp_incentive_plan(null,'collected_cost',null,3,'cost plan')<>2 THEN RAISE EXCEPTION 'Shared rate plan creation failed'; END IF;
+ SELECT id INTO q FROM erp_field_private.incentive_plans WHERE employee_id=b AND closed_at IS NULL;
+ PERFORM set_config('test.user_id',b::text,true);
+ result:=erp_field_private.issue_field_invoice(gen_random_uuid(),c,s2,jsonb_set(item,'{0,quantity}','10'),'cash',null,null);
+ inv2:=(result->>'invoice_id')::uuid;
+ -- 10 units at USD 10 * QAR 3.64 = QAR 364; 3 percent = 10.92.
+ IF (result->>'commission')::numeric<>10.92 THEN RAISE EXCEPTION 'Cost plan must use actual cost, not revenue';END IF;
+ UPDATE public.rep_invoice_postings SET payment_id=gen_random_uuid(),verified_at=now() WHERE invoice_id=inv2;
+ result:=public.erp_incentive_progress(true,null);
+ IF (result#>>'{plans,0,eligible_commission}')::numeric<>10.92 OR (result#>>'{plans,0,collected_base}')::numeric<>364 THEN RAISE EXCEPTION 'Cost plan eligibility wrong';END IF;
+ INSERT INTO erp_field_private.invoice_returns VALUES(inv2);
+ result:=public.erp_incentive_progress(true,null);
+ IF (result#>>'{plans,0,eligible_commission}')::numeric<>0 THEN RAISE EXCEPTION 'Returned invoice still eligible';END IF;
+ IF has_function_privilege('anon','public.erp_incentive_progress(boolean,uuid)','EXECUTE') OR has_table_privilege('authenticated','erp_field_private.incentive_plans','SELECT') THEN RAISE EXCEPTION 'Private data exposed';END IF;
+ RAISE NOTICE 'Verified incentives passed: actual 90%% collection, cost based commission, pending/returned excluded, no repeat, closed and shared plans, own scope, role and grant checks';
+END $$;
+ROLLBACK;
