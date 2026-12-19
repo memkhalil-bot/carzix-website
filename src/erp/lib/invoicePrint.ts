@@ -1,5 +1,4 @@
 import type { SalesInvoice, SalesInvoiceItem } from '../api/types';
-import type { CompanySettings } from '../api/settings';
 import { buildTableHTML } from './export';
 import { fmtPrintDate, fmtPrintQAR } from './print';
 
@@ -7,7 +6,7 @@ export type InvoicePrintLine = SalesInvoiceItem & { description: string; descrip
 export type InvoicePrintData = SalesInvoice & { currency: string };
 const escape = (value: unknown) => String(value ?? '—').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 
-export function buildInvoicePrint(invoice: InvoicePrintData, lines: InvoicePrintLine[], company: CompanySettings | null, lang: 'ar'|'en'): string {
+export function buildInvoicePrint(invoice: InvoicePrintData, lines: InvoicePrintLine[], company: { legal_name_en: string; legal_name_ar: string } | null, lang: 'ar'|'en'): string {
   const ar=lang==='ar';
   const label=(a:string,b:string)=>ar?a:b;
   const money=(amount:number)=>invoice.currency==='QAR'?fmtPrintQAR(amount):escape(invoice.currency)+' '+Number(amount).toLocaleString('en',{minimumFractionDigits:2,maximumFractionDigits:2});
