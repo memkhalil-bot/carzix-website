@@ -9,10 +9,11 @@ import { FormField } from '../../components/ui/FormField';
 import { Modal } from '../../components/ui/Modal';
 import { useLang } from '../../contexts/LangContext';
 import { t } from '../../i18n';
-import { fetchSalesInvoices, createSalesInvoice, confirmInvoice, recordPayment } from '../../api/sales';
+import { fetchSalesInvoices, createSalesDocumentDraft, confirmInvoice, recordPayment } from '../../api/sales';
 import { fetchCustomers } from '../../api/customers';
-import { fetchAllVariants } from '../../api/products';
+import { fetchAllVariants, fetchAllPrices, fetchPriceTiers } from '../../api/products';
 import type { SalesInvoice } from '../../api/types';
+import { customerPriceTier, effectiveQarPrice, validSaleLine, type DatedPrice } from '../../lib/salesPricing';
 import { fmtQAR, fmtDate, todayISO, uuid } from '../../lib/format';
 import { printReceiptVoucher } from '../../lib/vouchers';
 import { buildTableHTML } from '../../lib/export';
@@ -26,6 +27,11 @@ export function SalesInvoiceList() {
   const [rows, setRows] = useState<SalesInvoice[]>([]);
   const [customers, setCustomers] = useState<any[]>([]);
   const [variants, setVariants] = useState<any[]>([]);
+  const [prices,setPrices]=useState<DatedPrice[]>([]);
+  const [tiers,setTiers]=useState<Awaited<ReturnType<typeof fetchPriceTiers>>>([]);
+  const [pricingLoading,setPricingLoading]=useState(false);
+  const [pricingError,setPricingError]=useState(false);
+  const loadPricing=()=>{setPricingLoading(true);setPricingError(false);setPrices([]);setTiers([]);return Promise.all([fetchAllPrices(),fetchPriceTiers()]).then(([p,t])=>{setPrices(p as DatedPrice[]);setTiers(t);}).catch(()=>setPricingError(true)).finally(()=>setPricingLoading(false));};
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
@@ -34,7 +40,7 @@ export function SalesInvoiceList() {
   const [companySettings, setCompanySettings] = useState<CompanySettings | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [payModal, setPayModal] = useState<SalesInvoice | null>(null);
-  const [form, setForm] = useState({ customer_id: '', issue_date: todayISO(), due_date: '', tax_qar: '0' });
+  const [form, setForm] = useState({ customer_id: '', issue_date: todayISO(), due_date: '' });
   const [items, setItems] = useState<LineItem[]>([{ variant_id: '', quantity: 1, unit_price: 0, discount_pct: 0, line_total: 0 }]);
   const [payForm, setPayForm] = useState({ amount: '', method: 'bank_transfer', payment_date: todayISO(), bank_reference: '' });
   const [saving, setSaving] = useState(false);
@@ -92,6 +98,11 @@ export function SalesInvoiceList() {
     printDocument(html, ar ? 'فواتير المبيعات' : 'Sales Invoices', lang);
   };
 
+  const customer=customers.find(c=>c.id===form.customer_id);
+  const tier=customerPriceTier(customer,tiers);
+  const pricedItems=items.map(i=>({...i,unit_price:effectiveQarPrice(prices,i.variant_id,tier?.id)??0})).map(i=>({...i,line_total:Math.round(i.quantity*i.unit_price*(1-i.discount_pct/100)*100)/100}));
+  const missingPrice=pricedItems.some(i=>i.variant_id&&i.unit_price<=0);
+  const validDraft=!!form.customer_id&&!!tier&&!pricingLoading&&!pricingError&&pricedItems.length>0&&pricedItems.length<=100&&pricedItems.every(i=>i.variant_id&&validSaleLine(i.quantity,i.unit_price,i.discount_pct))&&!!form.due_date&&form.due_date>=form.issue_date;
   const calcLine = (item: LineItem): LineItem => {
     const lt = item.quantity * item.unit_price * (1 - item.discount_pct / 100);
     return { ...item, line_total: Math.round(lt * 100) / 100 };
@@ -102,20 +113,16 @@ export function SalesInvoiceList() {
   const addLine = () => setItems(prev => [...prev, { variant_id: '', quantity: 1, unit_price: 0, discount_pct: 0, line_total: 0 }]);
   const removeLine = (i: number) => setItems(prev => prev.filter((_, idx) => idx !== i));
 
-  const subtotal = items.reduce((s, i) => s + i.line_total, 0);
+  const subtotal = pricedItems.reduce((s, i) => s + i.line_total, 0);
 
   const handleCreate = async () => {
-    if (!form.customer_id || !form.due_date) return;
-    const validItems = items.filter(i => i.variant_id && i.quantity > 0);
-    if (validItems.length === 0) return;
+    if(!validDraft||saving){setMsg(isAr?'تحقق من العميل والأسعار المعتمدة والكميات والخصم والتواريخ.':'Check customer, approved prices, quantities, discounts and dates.');return;}
     setSaving(true);
     try {
-      const customerRec = customers.find(c => c.id === form.customer_id);
-      const customerName = customerRec ? (isAr ? customerRec.name_ar || customerRec.name : customerRec.name) : '';
-      await createSalesInvoice({ customer_id: form.customer_id, customer_name: customerName, issue_date: form.issue_date, due_date: form.due_date, vat_amount: parseFloat(form.tax_qar) || 0, items: validItems });
+      await createSalesDocumentDraft({kind:'invoice',customerId:form.customer_id,issueDate:form.issue_date,dueDate:form.due_date,items:pricedItems.map(i=>({variant_id:i.variant_id,quantity:i.quantity,unit_price:i.unit_price,discount_pct:i.discount_pct}))});
       setDrawerOpen(false);
       load();
-    } catch (e: any) { setMsg(e.message); }
+    } catch (e) { setMsg(e instanceof Error ? e.message : String((e as {message?:string})?.message ?? e)); }
     finally { setSaving(false); }
   };
 
@@ -196,7 +203,7 @@ export function SalesInvoiceList() {
               <List size={15} /> {isAr ? 'طباعة' : 'Print'}
             </button>
           </div>
-          <button onClick={() => { setForm({ customer_id: '', issue_date: todayISO(), due_date: '', tax_qar: '0' }); setItems([{ variant_id: '', quantity: 1, unit_price: 0, discount_pct: 0, line_total: 0 }]); setDrawerOpen(true); }}
+          <button onClick={() => { setForm({ customer_id: '', issue_date: todayISO(), due_date: '' }); setItems([{ variant_id: '', quantity: 1, unit_price: 0, discount_pct: 0, line_total: 0 }]); setMsg(''); setDrawerOpen(true); void loadPricing(); }}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-erp-primary hover:bg-erp-primary-hover text-white text-sm font-medium">
             <Plus size={15} /> {t('sales.addInvoice', lang)}
           </button>
@@ -207,13 +214,20 @@ export function SalesInvoiceList() {
       <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)} title={t('sales.addInvoice', lang)} width="w-[600px]"
         footer={<>
           <button onClick={() => setDrawerOpen(false)} className="px-4 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg text-gray-700 dark:text-gray-300">{t('common.cancel', lang)}</button>
-          <button onClick={handleCreate} disabled={saving} className="px-4 py-2 text-sm bg-erp-primary hover:bg-erp-primary-hover text-white rounded-lg font-medium disabled:opacity-50">{saving ? t('common.loading', lang) : t('common.save', lang)}</button>
+          <button onClick={handleCreate} disabled={saving||!validDraft} className="px-4 py-2 text-sm bg-erp-primary hover:bg-erp-primary-hover text-white rounded-lg font-medium disabled:opacity-50">{saving ? t('common.loading', lang) : t('common.save', lang)}</button>
         </>}>
         <div className="space-y-4">
+          {msg && <p role="alert" className="text-sm text-red-700">{msg}</p>}
+          {pricingError && <p role="alert" className="text-red-700 text-sm">{isAr?'تعذر تحميل الأسعار.':'Could not load prices.'} <button type="button" onClick={()=>void loadPricing()} className="underline">{isAr?'إعادة المحاولة':'Retry'}</button></p>}
           <FormField as="select" label={t('sales.customer', lang)} required value={form.customer_id} onChange={e => setForm(p => ({ ...p, customer_id: e.target.value }))}>
             <option value="">—</option>
-            {customers.map(c => <option key={c.id} value={c.id}>{isAr ? c.name_ar || c.name : c.name}</option>)}
+            {customers.filter(c => c.is_active).map(c => <option key={c.id} value={c.id}>{isAr ? c.name_ar || c.name : c.name}</option>)}
           </FormField>
+          {form.customer_id && <div className="rounded-lg border border-erp-border p-2 text-sm">
+            <strong>{isAr?'قائمة أسعار العميل: ':'Customer price list: '}</strong>{pricingLoading?'…':tier?(isAr?tier.name_ar||tier.name:tier.name):(isAr?'غير متاحة':'Unavailable')}
+            <p className="text-xs mt-1 text-erp-muted">{isAr?'لتغيير القائمة، عدّل العميل في صفحة العملاء. لا يتم استخدام سعر شريحة أخرى تلقائيًا.':'To change the list, edit the customer under Customers. Prices are never taken from another tier automatically.'}</p>
+            {missingPrice&&<p role="status" className="text-amber-800 text-xs mt-1">{isAr?'بعض الأصناف بلا سعر معتمد في هذه القائمة. أضف السعر من قائمة الأسعار قبل الحفظ.':'Some items lack an approved price in this list. Add it in Price Lists before saving.'}</p>}
+          </div>
           <div className="grid grid-cols-2 gap-3">
             <FormField label={t('sales.issueDate', lang)} type="date" value={form.issue_date} onChange={e => setForm(p => ({ ...p, issue_date: e.target.value }))} />
             <FormField label={t('sales.dueDate', lang)} type="date" required value={form.due_date} onChange={e => setForm(p => ({ ...p, due_date: e.target.value }))} />
@@ -225,7 +239,8 @@ export function SalesInvoiceList() {
               <button onClick={addLine} className="text-xs text-erp-primary hover:underline">+ {lang === 'ar' ? 'إضافة' : 'Add'}</button>
             </div>
             <div className="space-y-2">
-              {items.map((item, i) => (
+              <div className="grid grid-cols-[1fr_60px_90px_60px_80px_24px] gap-1.5 text-xs text-erp-muted mb-1"><span>{isAr?'المنتج':'Product'}</span><span className="text-center">{isAr?'الكمية':'Qty'}</span><span className="text-end">{isAr?'السعر':'Price'}</span><span className="text-center">{isAr?'خصم%':'Disc%'}</span><span className="text-end">{isAr?'الإجمالي':'Total'}</span><span /></div>
+            {pricedItems.map((item, i) => (
                 <div key={i} className="grid grid-cols-[1fr_60px_90px_60px_80px_24px] gap-1.5 items-center text-xs">
                   <select value={item.variant_id} onChange={e => updateLine(i, { variant_id: e.target.value })}
                     className="rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5">
@@ -233,9 +248,9 @@ export function SalesInvoiceList() {
                     {variants.map(v => { const name = isAr ? v.products?.name_ar || v.products?.name : v.products?.name; return <option key={v.id} value={v.id}>{name} {v.size}</option>; })}
                   </select>
                   <input type="number" min="1" value={item.quantity} onChange={e => updateLine(i, { quantity: parseInt(e.target.value) || 1 })} className="rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-center" />
-                  <input type="number" min="0" step="0.01" value={item.unit_price} onChange={e => updateLine(i, { unit_price: parseFloat(e.target.value) || 0 })} className="rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-right" />
+                  <input type="number" min="0" step="0.01" value={item.unit_price||''} readOnly placeholder={isAr?'غير مسعر':'No price'} aria-label={isAr?'السعر من القائمة':'Price from list'} className="rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-end" />
                   <input type="number" min="0" max="100" step="0.1" value={item.discount_pct} onChange={e => updateLine(i, { discount_pct: parseFloat(e.target.value) || 0 })} className="rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-center" />
-                  <span className="text-right text-gray-700 dark:text-gray-300 font-medium tabular-nums">{fmtQAR(item.line_total)}</span>
+                  <span className="text-end text-gray-700 dark:text-gray-300 font-medium tabular-nums">{item.unit_price>0?fmtQAR(item.line_total):'—'}</span>
                   <button onClick={() => removeLine(i)} className="text-gray-400 hover:text-red-500">×</button>
                 </div>
               ))}
@@ -244,12 +259,7 @@ export function SalesInvoiceList() {
 
           <div className="border-t border-gray-100 dark:border-gray-700 pt-3 space-y-1">
             <div className="flex justify-between text-sm text-gray-500"><span>{t('sales.subtotal', lang)}</span><span>{fmtQAR(subtotal)}</span></div>
-            <div className="flex items-center gap-2 justify-between text-sm text-gray-500">
-              <span>{t('sales.tax', lang)}</span>
-              <input type="number" min="0" step="0.01" value={form.tax_qar} onChange={e => setForm(p => ({ ...p, tax_qar: e.target.value }))}
-                className="w-28 text-right rounded border border-erp-border dark:border-gray-700 px-2 py-1 text-sm bg-transparent focus:outline-none focus:ring-1 focus:ring-erp-primary" />
-            </div>
-            <div className="flex justify-between text-sm font-semibold text-gray-900 dark:text-white"><span>{t('common.total', lang)}</span><span>{fmtQAR(subtotal + (parseFloat(form.tax_qar) || 0))}</span></div>
+            <div className="flex justify-between text-sm font-semibold text-gray-900 dark:text-white"><span>{t('common.total', lang)}</span><span>{fmtQAR(subtotal)}</span></div>
           </div>
         </div>
       </Drawer>
