@@ -15,7 +15,7 @@ BEGIN
   SELECT * INTO inv FROM public.sales_invoices WHERE id=p_invoice_id FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Invoice not found'; END IF;
   IF inv.status='confirmed' AND EXISTS(SELECT 1 FROM public.journal_entries WHERE reference_type='sales_invoice' AND reference_id=inv.id AND status='posted') THEN RETURN; END IF;
-  IF inv.status<>'draft' OR inv.is_test OR inv.currency::text<>'QAR' OR inv.exchange_rate<>1 OR inv.vat_amount<>0 OR inv.amount_paid<>0 OR inv.customer_id IS NULL THEN RAISE EXCEPTION 'Only unpaid QAR draft invoices without tax can be posted'; END IF;
+  IF inv.status<>'draft' OR inv.invoice_number LIKE 'FIELD-%' OR inv.is_test OR inv.currency::text<>'QAR' OR inv.exchange_rate<>1 OR inv.vat_amount<>0 OR inv.amount_paid<>0 OR inv.customer_id IS NULL THEN RAISE EXCEPTION 'Only unpaid QAR draft invoices without tax can be posted'; END IF;
   IF EXISTS(SELECT 1 FROM public.journal_entries WHERE reference_type='sales_invoice' AND reference_id=inv.id) OR EXISTS(SELECT 1 FROM public.inventory_transactions WHERE reference_type='sales_invoice' AND reference_id=inv.id) THEN RAISE EXCEPTION 'Existing invoice posting requires reconciliation'; END IF;
   SELECT * INTO STRICT cfg FROM public.company_settings WHERE singleton_guard FOR SHARE;
   IF cfg.base_currency::text<>'QAR' OR cfg.usd_to_qar_rate<=0 OR cfg.default_vat_rate<>0 THEN RAISE EXCEPTION 'QAR exchange rate and zero VAT configuration required'; END IF;
@@ -67,11 +67,11 @@ DECLARE trusted boolean;
 BEGIN
   trusted:=current_user=(SELECT pg_get_userbyid(proowner) FROM pg_proc WHERE oid='public.confirm_invoice(uuid)'::regprocedure);
   IF TG_OP='INSERT' THEN
-    IF NEW.status='confirmed' AND NOT trusted THEN RAISE EXCEPTION 'Use invoice posting workflow' USING ERRCODE='42501'; END IF;
+    IF (NEW.status='confirmed' OR NEW.invoice_number LIKE 'FIELD-%') AND NOT trusted THEN RAISE EXCEPTION 'Use invoice posting workflow' USING ERRCODE='42501'; END IF;
     RETURN NEW;
   END IF;
-  IF TG_OP='UPDATE' AND OLD.status='draft' AND NEW.status='confirmed' AND NOT trusted THEN RAISE EXCEPTION 'Use invoice posting workflow' USING ERRCODE='42501'; END IF;
-  IF OLD.invoice_number NOT LIKE 'FIELD-%' AND EXISTS(SELECT 1 FROM public.journal_entries WHERE reference_type='sales_invoice' AND reference_id=OLD.id AND status='posted') THEN
+  IF TG_OP='UPDATE' AND (OLD.status='draft' AND NEW.status='confirmed' OR NEW.invoice_number LIKE 'FIELD-%' AND OLD.invoice_number NOT LIKE 'FIELD-%') AND NOT trusted THEN RAISE EXCEPTION 'Use invoice posting workflow' USING ERRCODE='42501'; END IF;
+  IF OLD.invoice_number NOT LIKE 'FIELD-%' AND OLD.status='confirmed' THEN
     IF TG_OP='DELETE' THEN RAISE EXCEPTION 'Posted invoice cannot be deleted; use reversal workflow'; END IF;
     IF (to_jsonb(NEW)-ARRAY['amount_paid','amount_due','updated_at']) IS DISTINCT FROM (to_jsonb(OLD)-ARRAY['amount_paid','amount_due','updated_at']) THEN
       -- Only the trusted posting call can perform the final draft -> confirmed transition.
@@ -94,3 +94,35 @@ BEGIN
   IF TG_OP='DELETE' THEN RETURN OLD; END IF; RETURN NEW;
 END $$;
 CREATE TRIGGER standard_invoice_line_guard BEFORE INSERT OR UPDATE OR DELETE ON public.sales_invoice_items FOR EACH ROW EXECUTE FUNCTION public.guard_standard_invoice_lines();
+
+-- Dispatch records the weighted-average cost at the actual outbound transaction.
+-- Lock the note and stock, and release only this order's reservation, never unrelated reservations.
+CREATE OR REPLACE FUNCTION public.dispatch_delivery_note(p_dn_id uuid)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path TO pg_catalog, public, pg_temp AS $$
+DECLARE dn public.delivery_notes%ROWTYPE; i record; st public.inventory%ROWTYPE; oi public.sales_order_items%ROWTYPE; emp uuid;
+BEGIN
+  emp:=erp_field_private.actor_id();
+  IF emp IS NULL OR NOT public.erp_has_permission('inventory','edit') THEN RAISE EXCEPTION 'Permission denied' USING ERRCODE='42501'; END IF;
+  SELECT * INTO dn FROM public.delivery_notes WHERE id=p_dn_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Delivery note not found'; END IF;
+  IF dn.status::text IN ('dispatched','delivered') THEN RETURN; END IF;
+  IF dn.status::text NOT IN ('picking','packed') THEN RAISE EXCEPTION 'Delivery note not in picking/packed status'; END IF;
+  IF NOT EXISTS(SELECT 1 FROM public.delivery_note_items WHERE dn_id=dn.id) OR EXISTS(SELECT 1 FROM public.inventory_transactions WHERE reference_type='delivery_note' AND reference_id=dn.id) THEN RAISE EXCEPTION 'Delivery note items missing or previously moved'; END IF;
+  FOR i IN SELECT * FROM public.delivery_note_items WHERE dn_id=dn.id ORDER BY variant_id,id LOOP
+    IF i.variant_id IS NULL OR i.quantity_dispatched<=0 OR i.quantity_dispatched>i.quantity_ordered THEN RAISE EXCEPTION 'Invalid dispatch quantity'; END IF;
+    SELECT * INTO st FROM public.inventory WHERE warehouse_id=dn.warehouse_id AND variant_id=i.variant_id FOR UPDATE;
+    IF NOT FOUND OR st.average_cost_usd IS NULL OR st.average_cost_usd<=0 OR st.quantity_on_hand<i.quantity_dispatched THEN RAISE EXCEPTION 'Insufficient stock or missing cost'; END IF;
+    IF i.order_item_id IS NOT NULL THEN
+      SELECT * INTO oi FROM public.sales_order_items WHERE id=i.order_item_id FOR UPDATE;
+      IF NOT FOUND OR oi.order_id IS DISTINCT FROM dn.order_id OR oi.variant_id<>i.variant_id OR oi.warehouse_id IS DISTINCT FROM dn.warehouse_id OR oi.quantity_reserved<i.quantity_dispatched OR st.quantity_reserved<i.quantity_dispatched OR oi.quantity_delivered+i.quantity_dispatched>oi.quantity_ordered THEN RAISE EXCEPTION 'Order reservation does not match delivery'; END IF;
+      PERFORM public.release_stock_reservation(oi.id,dn.warehouse_id,i.quantity_dispatched);
+      UPDATE public.sales_order_items SET quantity_delivered=quantity_delivered+i.quantity_dispatched WHERE id=oi.id;
+    ELSIF dn.order_id IS NOT NULL OR st.quantity_on_hand-st.quantity_reserved<i.quantity_dispatched THEN
+      RAISE EXCEPTION 'Delivery requires valid order reservation or available unreserved stock';
+    END IF;
+    PERFORM public.adjust_inventory(i.variant_id,dn.warehouse_id,-i.quantity_dispatched,'sale'::public.inventory_txn_type,st.average_cost_usd,'delivery_note',dn.id,'Dispatched via DN '||dn.dn_number);
+  END LOOP;
+  UPDATE public.delivery_notes SET status='dispatched',dispatched_by=emp,dispatched_at=now(),dispatch_date=(now() AT TIME ZONE 'Asia/Qatar')::date WHERE id=dn.id;
+END $$;
+REVOKE ALL ON FUNCTION public.dispatch_delivery_note(uuid) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.dispatch_delivery_note(uuid) TO authenticated;
