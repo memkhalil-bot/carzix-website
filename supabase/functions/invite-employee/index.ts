@@ -65,11 +65,14 @@ Deno.serve(async (req) => {
         }
         return json({success:true});
       }
-      const status=action==='remove'?'terminated':action==='suspend'?'suspended':'active';
+      let status=action==='remove'?'terminated':action==='suspend'?'suspended':'active';
       if (action==='reactivate') {
-        if (!['invited','suspended','terminated'].includes(target.status)||!linkedUser?.email_confirmed_at) return json({error:'Email confirmation required; resend the invitation first'},409);
-        const {error}=await admin.auth.admin.updateUserById(linkedUser.id,{ban_duration:'none'});
-        if (error) return json({error:error.message},400);
+        if (!['invited','suspended','terminated'].includes(target.status)) return json({error:'Account is already active'},409);
+        if (!linkedUser?.email_confirmed_at) status='invited';
+        if (linkedUser) {
+          const {error}=await admin.auth.admin.updateUserById(linkedUser.id,{ban_duration:'none'});
+          if (error) return json({error:error.message},400);
+        }
       } else {
         if (target.status==='terminated') return json({error:'Account already removed'},409);
         if (action==='remove') {
@@ -89,7 +92,7 @@ Deno.serve(async (req) => {
         if (error) return json({error:'ERP access disabled; authentication suspension could not be confirmed'},500);
       }
       // Keep historic employee ID, invoices, visits and commissions intact.
-      return json({success:true});
+      return json({success:true,status});
     }
     const name=clean(body?.full_name), email=clean(body?.email).toLowerCase(), title=clean(body?.job_title);
     // Legacy UI can identify an explicitly named sales representative via job title.
