@@ -12,6 +12,7 @@ import { fetchQuotations, createQuotation } from '../../api/sales';
 import { fetchCustomers } from '../../api/customers';
 import { fetchAllVariants, fetchAllPrices, fetchPriceTiers } from '../../api/products';
 import type { Quotation } from '../../api/types';
+import { customerPriceTier, effectiveQarPrice, validSaleLine } from '../../lib/salesPricing';
 import { fmtQAR, fmtDate, todayISO } from '../../lib/format';
 
 interface LineItem { variant_id: string; quantity: number; unit_price: number; discount_pct: number; }
@@ -57,13 +58,13 @@ export function QuotationList() {
   });
 
   const customer=customers.find(c=>c.id===form.customer_id);
-  const tier=tiers.find(t=>t.is_active!==false&&t.id===(customer?.price_tier_id||tiers.find(t=>t.is_default&&t.is_active!==false)?.id));
-  const approvedPrice=(id:string)=>{const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Qatar',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());return prices.filter(p=>p.variant_id===id&&p.price_tier_id===tier?.id&&p.is_approved&&p.effective_from<=today&&(!p.effective_to||p.effective_to>=today)).sort((a,b)=>b.effective_from.localeCompare(a.effective_from))[0]?.unit_price;};
+  const tier=customerPriceTier(customer,tiers);
+  const approvedPrice=(id:string)=>effectiveQarPrice(prices,id,tier?.id);
   const pricedItems = items.map(i=>({...i,unit_price:Number(approvedPrice(i.variant_id)??0)}));
   const lineTotal = (i: LineItem) => Math.round(i.quantity * i.unit_price * (1 - i.discount_pct / 100)*100)/100;
   const subtotal = pricedItems.reduce((s, i) => s + lineTotal(i), 0);
   const missingPrice=pricedItems.some(i=>i.variant_id&&i.unit_price<=0);
-  const invalidDiscount=pricedItems.some(i=>!Number.isFinite(i.discount_pct)||i.discount_pct<0||i.discount_pct>100||Math.abs(i.discount_pct*100-Math.round(i.discount_pct*100))>0.00001);
+  const invalidDiscount=pricedItems.some(i=>i.variant_id&&!validSaleLine(i.quantity,i.unit_price,i.discount_pct));
 
   const updateLine = (i: number, patch: Partial<LineItem>) => setItems(p => p.map((l, idx) => idx === i ? { ...l, ...patch } : l));
   const addLine = () => setItems(p => [...p, { variant_id: '', quantity: 1, unit_price: 0, discount_pct: 0 }]);
@@ -132,8 +133,13 @@ export function QuotationList() {
           {pricingError && <p role="alert" className="text-red-700 text-sm">{isAr?'تعذر تحميل الأسعار.':'Could not load prices.'} <button type="button" onClick={()=>void loadPricing()} className="underline">{isAr?'إعادة المحاولة':'Retry'}</button></p>}
           <FormField as="select" label={t('sales.customer', lang)} required value={form.customer_id} onChange={e => setForm(p => ({ ...p, customer_id: e.target.value }))}>
             <option value="">—</option>
-            {customers.map(c => <option key={c.id} value={c.id}>{isAr ? c.name_ar || c.name : c.name}</option>)}
+            {customers.filter(c => c.is_active).map(c => <option key={c.id} value={c.id}>{isAr ? c.name_ar || c.name : c.name}</option>)}
           </FormField>
+          {form.customer_id && <div className="rounded-lg border border-erp-border p-2 text-sm">
+            <strong>{isAr?'قائمة أسعار العميل: ':'Customer price list: '}</strong>{pricingLoading?'…':tier?(isAr?tier.name_ar||tier.name:tier.name):(isAr?'غير متاحة':'Unavailable')}
+            <p className="text-xs mt-1 text-erp-muted">{isAr?'لتغيير القائمة، عدّل العميل في صفحة العملاء. لا يتم استخدام سعر شريحة أخرى تلقائيًا.':'To change the list, edit the customer under Customers. Prices are never taken from another tier automatically.'}</p>
+            
+          </div>
 
           <div className="grid grid-cols-2 gap-3">
             <FormField label={t('sales.issueDate', lang)} type="date" value={form.issue_date} disabled />
