@@ -8,6 +8,7 @@ SET LOCAL ROLE authenticated;
 SELECT set_config('test.uid','00000000-0000-0000-0000-000000000002',true);
 DO $$BEGIN
  IF cardinality(erp_current_permissions())<>0 THEN RAISE EXCEPTION 'Representative leaked general permissions';END IF;
+ BEGIN PERFORM erp_dashboard_overview(); RAISE EXCEPTION 'Rep dashboard leak';EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  BEGIN PERFORM erp_set_employee_roles('00000000-0000-0000-0000-000000000002',ARRAY['admin']); RAISE EXCEPTION 'Role escalation allowed';EXCEPTION WHEN insufficient_privilege THEN NULL; END;
 END $$;
 SELECT set_config('test.uid','00000000-0000-0000-0000-000000000001',true);
@@ -18,6 +19,7 @@ END $$;
 SELECT set_config('test.uid','00000000-0000-0000-0000-000000000002',true);
 DO $$DECLARE p text[]:=erp_current_permissions();BEGIN
  IF NOT ('finance.view'=ANY(p) AND 'inventory.view'=ANY(p) AND 'procurement.view'=ANY(p)) OR 'settings.view'=ANY(p) OR 'employees.view'=ANY(p) THEN RAISE EXCEPTION 'Multi-role grants incorrect: %',p;END IF;
+ BEGIN PERFORM erp_dashboard_overview(); RAISE EXCEPTION 'Warehouse/finance global dashboard leak';EXCEPTION WHEN insufficient_privilege THEN NULL; END;
 END $$;
 SELECT set_config('test.uid','00000000-0000-0000-0000-000000000001',true);
 SELECT erp_set_employee_roles('00000000-0000-0000-0000-000000000002',ARRAY['admin']);
