@@ -126,3 +126,21 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.dispatch_delivery_note(uuid) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.dispatch_delivery_note(uuid) TO authenticated;
+
+-- Posted invoice journals are immutable, including their lines.
+CREATE OR REPLACE FUNCTION public.guard_posted_sales_journal()
+RETURNS trigger LANGUAGE plpgsql SET search_path TO pg_catalog, public, pg_temp AS $$
+DECLARE h public.journal_entries%ROWTYPE; k uuid;
+BEGIN
+ IF TG_TABLE_NAME='journal_entries' THEN
+   IF OLD.reference_type='sales_invoice' AND OLD.status='posted' THEN RAISE EXCEPTION 'Posted sales journal requires a reversal'; END IF;
+ ELSE
+   IF TG_OP='UPDATE' AND OLD.entry_id<>NEW.entry_id THEN RAISE EXCEPTION 'Journal line cannot be reparented'; END IF;
+   k:=CASE WHEN TG_OP='INSERT' THEN NEW.entry_id ELSE OLD.entry_id END;
+   SELECT * INTO h FROM public.journal_entries WHERE id=k FOR UPDATE;
+   IF FOUND AND h.reference_type='sales_invoice' AND h.status='posted' THEN RAISE EXCEPTION 'Posted sales journal lines are immutable'; END IF;
+ END IF;
+ IF TG_OP='DELETE' THEN RETURN OLD; END IF; RETURN NEW;
+END $$;
+CREATE TRIGGER standard_invoice_journal_guard BEFORE UPDATE OR DELETE ON public.journal_entries FOR EACH ROW EXECUTE FUNCTION public.guard_posted_sales_journal();
+CREATE TRIGGER standard_invoice_journal_line_guard BEFORE INSERT OR UPDATE OR DELETE ON public.journal_entry_lines FOR EACH ROW EXECUTE FUNCTION public.guard_posted_sales_journal();
