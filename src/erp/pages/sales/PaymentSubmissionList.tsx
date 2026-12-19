@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Plus, CheckCircle, Shield } from 'lucide-react';
 import { Shell } from '../../components/layout/Shell';
 import { DataTable, type Column } from '../../components/ui/DataTable';
@@ -10,13 +10,13 @@ import { useLang } from '../../contexts/LangContext';
 import { t } from '../../i18n';
 import { fetchPaymentSubmissions, submitPayment, verifyPaymentSubmission, approvePaymentSubmission } from '../../api/payments';
 import { fetchSalesInvoices } from '../../api/sales';
-import type { PaymentSubmission } from '../../api/types';
+import type { PaymentSubmission, SalesInvoice } from '../../api/types';
 import { fmtQAR, fmtDate, todayISO, uuid } from '../../lib/format';
 
 export function PaymentSubmissionList() {
   const { lang } = useLang();
   const [rows, setRows] = useState<PaymentSubmission[]>([]);
-  const [invoices, setInvoices] = useState<any[]>([]);
+  const [invoices, setInvoices] = useState<SalesInvoice[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
@@ -24,18 +24,22 @@ export function PaymentSubmissionList() {
   const [dateTo, setDateTo] = useState('');
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [form, setForm] = useState({ invoice_id: '', amount: '', method: 'bank_transfer', payment_date: todayISO(), bank_reference: '', bank_name: '', cheque_date: '', notes: '' });
+  const requestId = useRef(uuid());
+  const initialInvoice = useRef(new URLSearchParams(window.location.search).get('invoice'));
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState('');
 
   const load = () => {
     setLoading(true);
     Promise.all([fetchPaymentSubmissions(), fetchSalesInvoices()])
-      .then(([ps, inv]) => { setRows(ps); setInvoices(inv.filter(i => i.status === 'confirmed' && (i as {currency?:string}).currency === 'QAR' && Number(i.amount_due) > 0)); })
+      .then(([ps, inv]) => { setRows(ps); setInvoices(inv); const requested = initialInvoice.current; initialInvoice.current=null;
+        if(requested){const target=inv.find(i=>i.id===requested&&i.status==='confirmed'&&(i as {currency?:string}).currency==='QAR'&&Number(i.amount_due)>0);if(target){requestId.current=uuid();setForm(p=>({...p,invoice_id:target.id,amount:String(target.amount_due)}));setDrawerOpen(true);}else setMsg(lang==='ar'?'الفاتورة المحددة غير مستحقة للدفع.':'Selected invoice is not eligible for payment.');} })
       .catch(e => setMsg(e.message))
       .finally(() => setLoading(false));
   };
   useEffect(load, []);
 
+  const payableInvoices=invoices.filter(i=>i.status==='confirmed'&&(i as {currency?:string}).currency==='QAR'&&Number(i.amount_due)>0);
   const filtered = rows.filter(r => {
     const q = search.toLowerCase();
     if (q && !r.id.toLowerCase().includes(q)) return false;
@@ -47,7 +51,7 @@ export function PaymentSubmissionList() {
 
   const handleSubmit = async () => {
     if (saving) return;
-    const inv=invoices.find(i=>i.id===form.invoice_id);
+    const inv=payableInvoices.find(i=>i.id===form.invoice_id);
     const amount=Number(form.amount);
     if(!inv||!Number.isFinite(amount)||amount<=0||amount>Number(inv.amount_due)||!form.payment_date){setMsg(lang==='ar'?'اختر فاتورة وأدخل مبلغًا صحيحًا لا يتجاوز الرصيد.':'Select an invoice and enter a valid amount within its balance.');return;}
     if(form.method!=='cash'&&!form.bank_reference.trim()){setMsg(lang==='ar'?'رقم المعاملة مطلوب.':'Transaction reference is required.');return;}
@@ -56,7 +60,7 @@ export function PaymentSubmissionList() {
     const details=[form.method==='fawran'?'Rail: Fawran':null,form.bank_name.trim()?'Bank: '+form.bank_name.trim():null,form.method==='cheque'?'Cheque due: '+form.cheque_date:null,form.notes.trim()].filter(Boolean).join('\n');
     setSaving(true);
     try {
-      await submitPayment({ invoice_id: form.invoice_id, amount, method: (form.method==='fawran'?'bank_transfer':form.method) as any, payment_date: form.payment_date, bank_reference: form.bank_reference.trim() || undefined, notes: details || undefined, idempotency_key: uuid() });
+      await submitPayment({ invoice_id: form.invoice_id, amount, method: (form.method==='fawran'?'bank_transfer':form.method) as any, payment_date: form.payment_date, bank_reference: form.bank_reference.trim() || undefined, notes: details || undefined, idempotency_key: requestId.current });
       setDrawerOpen(false);
       load();
     } catch (e: any) { setMsg(e.message); }
@@ -117,7 +121,7 @@ export function PaymentSubmissionList() {
               title={lang === 'ar' ? 'إلى تاريخ' : 'To date'}
               className="rounded-lg border border-erp-border dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-erp-text dark:text-white focus:outline-none focus:ring-2 focus:ring-erp-primary" />
           </div>
-          <button onClick={() => { setForm({ invoice_id: '', amount: '', method: 'bank_transfer', payment_date: todayISO(), bank_reference: '', bank_name: '', cheque_date: '', notes: '' }); setDrawerOpen(true); }}
+          <button onClick={() => { requestId.current=uuid(); setMsg(''); setForm({ invoice_id: '', amount: '', method: 'bank_transfer', payment_date: todayISO(), bank_reference: '', bank_name: '', cheque_date: '', notes: '' }); setDrawerOpen(true); }}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-erp-primary hover:bg-erp-primary-hover text-white text-sm font-medium">
             <Plus size={15} /> {lang === 'ar' ? 'تقديم دفعة' : 'Submit Payment'}
           </button>
@@ -131,9 +135,11 @@ export function PaymentSubmissionList() {
           <button onClick={handleSubmit} disabled={saving} className="px-4 py-2 text-sm bg-erp-primary hover:bg-erp-primary-hover text-white rounded-lg font-medium disabled:opacity-50">{saving ? t('common.loading', lang) : lang === 'ar' ? 'تقديم' : 'Submit'}</button>
         </>}>
         <div className="space-y-4">
-          <FormField as="select" label={lang === 'ar' ? 'الفاتورة' : 'Invoice'} required value={form.invoice_id} onChange={e => setForm(p => ({ ...p, invoice_id: e.target.value, amount: String(invoices.find(i=>i.id===e.target.value)?.amount_due??'') }))}>
+          {msg&&<p role="alert" className="text-sm text-red-700">{msg}</p>}
+          {!payableInvoices.length&&<p role="status" className="text-sm text-erp-muted">{lang==='ar'?'لا توجد فواتير مؤكدة مستحقة للدفع.':'No confirmed outstanding invoices.'}</p>}
+          <FormField as="select" label={lang === 'ar' ? 'الفاتورة' : 'Invoice'} required value={form.invoice_id} onChange={e => setForm(p => ({ ...p, invoice_id: e.target.value, amount: String(payableInvoices.find(i=>i.id===e.target.value)?.amount_due??'') }))}>
             <option value="">—</option>
-            {invoices.map(i => <option key={i.id} value={i.id}>{i.invoice_number} — {fmtQAR(i.amount_due)}</option>)}
+            {payableInvoices.map(i => <option key={i.id} value={i.id}>{i.invoice_number} — {fmtQAR(i.amount_due)}</option>)}
           </FormField>
           <FormField label={lang === 'ar' ? 'المبلغ (ريال)' : 'Amount (QAR)'} type="number" min="0" step="0.01" required value={form.amount} onChange={e => setForm(p => ({ ...p, amount: e.target.value }))} />
           <FormField as="select" label={t('common.method', lang)} value={form.method} onChange={e => setForm(p => ({ ...p, method: e.target.value, bank_reference:'', bank_name:'', cheque_date:'' }))}>
