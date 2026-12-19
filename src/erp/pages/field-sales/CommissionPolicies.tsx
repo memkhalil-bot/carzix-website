@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { RefreshCw, CheckCircle2, Percent, Receipt } from 'lucide-react';
+import { IncentivePlans } from '../../components/ui/IncentivePlans';
 import { DataTable } from '../../components/ui/DataTable';
 import { Shell } from '../../components/layout/Shell';
 import { useLang } from '../../contexts/LangContext';
@@ -130,9 +131,10 @@ export function CommissionPolicies() {
             {(snapshot?.reps ?? []).map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
           </select>
         </div>
+        {snapshot && <IncentivePlans reps={snapshot.reps} employeeId={rep} revision={revision}/>}
         <section className="rounded-xl border border-erp-border bg-white text-gray-900 p-4 space-y-4">
           <h3 className="flex items-center gap-2 font-semibold"><Percent size={18}/>{tr('نسبة العمولة حسب المنتج والمندوب', 'Commission by product and representative')}</h3>
-          <p className="text-sm text-gray-600">{tr('النسبة تحتسب على قيمة البيع المعتمدة. 0% تعني عدم وجود عمولة. تغيير النسبة لا يغير عمولات الفواتير السابقة.', 'Rate is based on approved sales value. 0% means no commission. Changes never alter past invoices.')}</p>
+          <p className="text-sm text-gray-600">{tr('نسبة الصنف الافتراضية تطبق فقط عند عدم وجود خطة عمولة نشطة. 0% تعني عدم وجود عمولة. تغيير النسبة لا يغير الفواتير السابقة.', 'Default product rates apply only when no incentive plan is active. 0% means no commission. Changes never alter past invoices.')}</p>
           {rep && snapshot ? <>
             <div className="grid gap-3 md:grid-cols-3">
               <div><label className="block text-sm mb-1">{tr('بحث بكود الصنف', 'Search SKU')}</label><input className={inputClass} value={query} onChange={e => setQuery(e.target.value)} placeholder={tr('أدخل SKU', 'Enter SKU')}/></div>
