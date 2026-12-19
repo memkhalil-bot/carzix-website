@@ -31,7 +31,7 @@ GRANT EXECUTE ON FUNCTION public.erp_current_permissions() TO authenticated;
 
 -- Direct role changes must use the same actor checks as the role editor.
 CREATE FUNCTION public.guard_erp_role_assignment() RETURNS trigger LANGUAGE plpgsql SET search_path TO pg_catalog,public,pg_temp AS $$
-DECLARE target uuid; assigned text; old_assigned text; actor uuid;
+DECLARE target uuid; assigned text; actor uuid;
 BEGIN
  target:=CASE WHEN TG_OP='DELETE' THEN OLD.employee_id ELSE NEW.employee_id END;
  IF TG_OP='UPDATE' AND (OLD.employee_id<>NEW.employee_id OR OLD.role_id<>NEW.role_id) THEN RAISE EXCEPTION 'Replace role assignments using the role editor'; END IF;
@@ -85,3 +85,18 @@ CREATE POLICY roles_delete_owner ON public.roles AS RESTRICTIVE FOR DELETE TO au
 CREATE POLICY permissions_insert_owner ON public.permissions AS RESTRICTIVE FOR INSERT TO authenticated WITH CHECK (erp_field_private.has_role(ARRAY['owner']));
 CREATE POLICY permissions_update_owner ON public.permissions AS RESTRICTIVE FOR UPDATE TO authenticated USING (erp_field_private.has_role(ARRAY['owner'])) WITH CHECK (erp_field_private.has_role(ARRAY['owner']));
 CREATE POLICY permissions_delete_owner ON public.permissions AS RESTRICTIVE FOR DELETE TO authenticated USING (erp_field_private.has_role(ARRAY['owner']));
+
+-- Permission overrides may not change the owner or grant administrative access to staff.
+CREATE FUNCTION public.guard_erp_permission_override() RETURNS trigger LANGUAGE plpgsql SET search_path TO pg_catalog,public,pg_temp AS $$
+DECLARE target uuid;
+BEGIN
+ target:=CASE WHEN TG_OP='DELETE' THEN OLD.employee_id ELSE NEW.employee_id END;
+ IF TG_OP='UPDATE' AND OLD.employee_id<>NEW.employee_id THEN RAISE EXCEPTION 'Cannot reassign override' USING ERRCODE='42501'; END IF;
+ IF EXISTS(SELECT 1 FROM public.employee_roles er JOIN public.roles r ON r.id=er.role_id WHERE er.employee_id=target AND r.name='owner') THEN RAISE EXCEPTION 'Owner permissions protected' USING ERRCODE='42501';END IF;
+ IF current_user NOT IN ('postgres','service_role','supabase_admin') THEN
+  IF NOT erp_field_private.has_role(ARRAY['owner','admin']) OR target=erp_field_private.actor_id() THEN RAISE EXCEPTION 'Account administration required' USING ERRCODE='42501';END IF;
+  IF EXISTS(SELECT 1 FROM public.employee_roles er JOIN public.roles r ON r.id=er.role_id WHERE er.employee_id=target AND r.name='admin') AND NOT erp_field_private.has_role(ARRAY['owner']) THEN RAISE EXCEPTION 'Only owner can configure administrators' USING ERRCODE='42501';END IF;
+ END IF;
+ IF TG_OP='DELETE' THEN RETURN OLD; END IF; RETURN NEW;
+END $$;
+CREATE TRIGGER erp_override_guard BEFORE INSERT OR UPDATE OR DELETE ON public.employee_permission_overrides FOR EACH ROW EXECUTE FUNCTION public.guard_erp_permission_override();
