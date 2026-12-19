@@ -123,3 +123,8 @@ jobs:
           psql --host localhost --username postgres --dbname carzix_fixture --set ON_ERROR_STOP=1 --file supabase/tests/ar_payment_fixture.sql
           psql --host localhost --username postgres --dbname carzix_fixture --set ON_ERROR_STOP=1 --file supabase/erp-migrations/20261219150000_erp_verified_ar_payments.sql
           psql --host localhost --username postgres --dbname carzix_fixture --set ON_ERROR_STOP=1 --file supabase/tests/ar_payment_test.sql
+
+          createdb --host localhost --username postgres carzix_roles_fixture
+          psql --host localhost --username postgres --dbname carzix_roles_fixture --set ON_ERROR_STOP=1 --file supabase/tests/role_workspace_fixture.sql
+          psql --host localhost --username postgres --dbname carzix_roles_fixture --set ON_ERROR_STOP=1 --file supabase/erp-migrations/20261219173000_erp_role_workspaces.sql
+          psql --host localhost --username postgres --dbname carzix_roles_fixture --set ON_ERROR_STOP=1 --file supabase/tests/role_workspace_test.sql
