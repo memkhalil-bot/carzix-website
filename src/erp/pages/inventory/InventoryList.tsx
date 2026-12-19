@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { Trash2 } from 'lucide-react';
+import { Modal } from '../../components/ui/Modal';
 import * as XLSX from 'xlsx';
 import { useAuth } from '../../contexts/AuthContext';
 import { Shell } from '../../components/layout/Shell';
@@ -10,6 +12,9 @@ import { t } from '../../i18n';
 import { fmtQAR } from '../../lib/format';
 
 interface StockRow {
+  inventory_id: string;
+  warehouse_id: string;
+  quantity_reserved: number;
   variant_id: string;
   sku: string;
   product_name: string;
@@ -27,7 +32,14 @@ interface StockRow {
 
 export function InventoryList() {
   const { lang, isAr } = useLang();
-  const {hasPermission}=useAuth();
+  const {employee,hasPermission}=useAuth();
+  const canRemove=!!employee?.roles.some(r=>r==='owner'||r==='admin')&&hasPermission('inventory','delete')&&hasPermission('products','delete')&&hasPermission('products','edit');
+  const [selected,setSelected]=useState<Set<string>>(new Set());
+  const [removeIds,setRemoveIds]=useState<string[]>([]);
+  const [removing,setRemoving]=useState(false);
+  const [removeError,setRemoveError]=useState('');
+  const [notice,setNotice]=useState('');
+  const [revision,setRevision]=useState(0);
   const [preview,setPreview]=useState<{sku:string;warehouse:string;system:number;counted:number}[]>([]);
   const [importError,setImportError]=useState('');
   const [rows, setRows] = useState<StockRow[]>([]);
@@ -37,9 +49,9 @@ export function InventoryList() {
   const [rate, setRate] = useState<number | null>(null);
 
   useEffect(() => {
-    let active = true;
+    let active = true;setLoading(true);setError('');
     Promise.all([
-      supabase.rpc('erp_stock_overview'),
+      supabase.rpc('erp_inventory_rows'),
       supabase.from('company_settings').select('usd_to_qar_rate').limit(1).maybeSingle(),
     ]).then(([stock, settings]) => {
       if (!active) return;
@@ -55,7 +67,7 @@ export function InventoryList() {
     }).catch(e => { if (active) setError(e instanceof Error ? e.message : String(e)); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, []);
+  }, [revision]);
 
   const exportExcel=()=>{
     const wb=XLSX.utils.book_new();
@@ -90,8 +102,30 @@ export function InventoryList() {
 
   const totalValue = rate === null ? null : rows.reduce((s, r) => s + (r.stock_value_qar ?? 0), 0);
 
+  const requestRemove=(ids:Set<string>)=>{
+    if(!canRemove||loading||removing)return;
+    const variants=[...new Set(rows.filter(r=>ids.has(r.inventory_id)).map(r=>r.variant_id))];
+    setRemoveError('');setRemoveIds(variants);
+  };
+  const removeRows=rows.filter(r=>removeIds.includes(r.variant_id));
+  const blockedRows=removeRows.filter(r=>Number(r.quantity_on_hand)!==0||Number(r.quantity_reserved)!==0);
+  const removeCatalogue=async()=>{
+    if(!canRemove||!removeIds.length||blockedRows.length||removing)return;
+    setRemoving(true);setRemoveError('');setNotice('');
+    try{
+      const {data,error:err}=await supabase.rpc('erp_remove_catalogue_variants',{p_variant_ids:removeIds});
+      if(err)throw err;
+      const count=Number(data?.deleted??0)+Number(data?.removed_from_catalogue_with_history??0);
+      setNotice(isAr?`تمت إزالة ${count} صنف من الكتالوج، مع حفظ المستندات السابقة.`:`${count} SKU(s) removed from catalogue; previous documents preserved.`);
+      setRemoveIds([]);setSelected(new Set());setPreview([]);setRevision(x=>x+1);
+    }catch(e:any){
+      const message=e?.message??String(e);
+      setRemoveError(message.includes('CATALOGUE_STOCK_NOT_CLEARED')?(isAr?'يتبقى رصيد في مستودع أو عهدة مندوب أو حجز. صفِّ الرصيد أولًا.':'Stock, rep custody or reservations remain. Clear all balances first.'):message.includes('FORBIDDEN')?(isAr?'ليست لديك صلاحية حذف الصنف.':'You do not have permission to delete this SKU.'):(isAr?'تعذر حذف الصنف. لم تُحذف أي سجلات؛ حدّث الصفحة وحاول مرة أخرى.':'Unable to remove SKU. No records were deleted; refresh and retry.'));
+    }finally{setRemoving(false);}
+  };
   const columns: Column<StockRow>[] = [
     { key: 'sku', header: t('inventory.sku', lang), sortable: true },
+    ...(canRemove?[{key:'actions',header:isAr?'الإجراءات':'Actions',hideable:false,render:(r:StockRow)=><button type="button" disabled={loading||removing} onClick={()=>requestRemove(new Set([r.inventory_id]))} className="inline-flex items-center gap-1 rounded-md border border-red-200 px-2 py-1.5 text-red-700 dark:text-red-300 whitespace-nowrap"><Trash2 size={15}/>{isAr?'حذف الصنف':'Delete SKU'}</button>}]:[]),
     {
       key: 'product_name',
       header: t('inventory.product', lang),
@@ -99,6 +133,8 @@ export function InventoryList() {
       sortable: true,
     },
     { key: 'size', header: t('inventory.size', lang), sortable: true },
+    { key:'warehouse_name',header:isAr?'المستودع':'Warehouse',sortable:true },
+    { key:'quantity_reserved',header:isAr?'المحجوز':'Reserved',align:'end',sortable:true },
     {
       key: 'quantity_on_hand',
       header: t('inventory.onHand', lang),
@@ -142,6 +178,7 @@ export function InventoryList() {
   return (
     <Shell title={t('nav.inventory', lang)}>
       <div className="space-y-4">
+        {notice&&<p role="status" className="rounded-lg bg-green-50 text-green-800 p-3">{notice}</p>}
         {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-red-700">{error}</p>}
         {!loading && !error && rate === null && <p role="status" className="rounded-lg bg-amber-50 p-3 text-amber-900">{isAr ? "سعر الصرف المعتمد غير متاح؛ لن نعرض قيمة تقديرية غير مؤكدة." : "Approved exchange rate unavailable; monetary values are withheld."}</p>}
         <div className="flex gap-2 flex-wrap">
@@ -178,7 +215,9 @@ export function InventoryList() {
         <DataTable
           data={filtered}
           columns={columns}
-          keyField="variant_id"
+          keyField="inventory_id"
+          selectedKeys={selected} onSelectionChange={setSelected}
+          renderBulkActions={canRemove?keys=><button type="button" disabled={loading||removing} onClick={()=>requestRemove(keys)} className="inline-flex items-center gap-1 text-red-700 dark:text-red-300 font-medium"><Trash2 size={16}/>{isAr?'حذف الأصناف المحددة':'Delete selected SKUs'}</button>:undefined}
           loading={loading}
           emptyMessage={t('common.noData', lang)}
           stickyHeader
@@ -187,6 +226,17 @@ export function InventoryList() {
           lang={lang}
         />
       </div>
+      <Modal open={removeIds.length>0} onClose={()=>{if(!removing)setRemoveIds([]);}} title={isAr?'حذف الصنف من الكتالوج':'Remove SKU from catalogue'} size="md" footer={<>
+        <button type="button" disabled={removing} onClick={()=>setRemoveIds([])} className="px-4 py-2 rounded-lg border border-erp-border text-sm">{isAr?'إلغاء':'Cancel'}</button>
+        <button type="button" disabled={removing||blockedRows.length>0||!removeIds.length} onClick={()=>void removeCatalogue()} className="px-4 py-2 rounded-lg bg-red-700 text-white text-sm disabled:opacity-40">{removing?(isAr?'جارٍ الحذف…':'Removing…'):(isAr?'تأكيد الحذف':'Confirm removal')}</button>
+      </>}>
+        <div className="space-y-3 text-sm">
+          <p>{isAr?`الأصناف المحددة: ${removeIds.length}. تتم إزالة الحجم/الرمز المحدد من الكتالوج بعد تصفية رصيده في كل المستودعات وعهد المناديب. لن تُحذف الفواتير أو الحركات السابقة.`:`Selected SKUs: ${removeIds.length}. Removal requires zero stock across every warehouse and rep custody. Historical documents are preserved.`}</p>
+          {blockedRows.length>0&&<div role="alert" className="rounded-lg bg-amber-50 p-3 text-amber-900"><strong>{isAr?'لا يمكن الحذف قبل تصفية الرصيد:':'Clear stock before removal:'}</strong><ul className="mt-2 space-y-1">{blockedRows.map(r=><li key={r.inventory_id}>{r.sku} — {r.warehouse_name}: {r.quantity_on_hand} {isAr?'متوفر،':'on hand,'} {r.quantity_reserved} {isAr?'محجوز':'reserved'}</li>)}</ul></div>}
+          <p className="text-erp-muted">{isAr?'إن لم توجد روابط تاريخية يُحذف رمز الصنف نهائيًا. وإلا يُزال من الكتالوج النشط مع الاحتفاظ بمرجعيته المحاسبية.':'An unreferenced SKU is permanently deleted. Referenced SKUs are removed from the active catalogue while historical links remain intact.'}</p>
+          {removeError&&<p role="alert" className="rounded-lg bg-red-50 p-3 text-red-800">{removeError}</p>}
+        </div>
+      </Modal>
     </Shell>
   );
 }
