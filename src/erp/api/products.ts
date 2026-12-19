@@ -50,7 +50,7 @@ export async function fetchVariantPrices(variantId?: string): Promise<VariantPri
   return data ?? [];
 }
 
-export async function fetchAllPrices(): Promise<(VariantPrice & { product_variants: ProductVariant & { products: { name: string; name_ar: string | null } } })[]> {
+export async function fetchAllPrices(): Promise<(VariantPrice & { effective_from: string; effective_to: string | null; product_variants: ProductVariant & { products: { name: string; name_ar: string | null } } })[]> {
   const { data, error } = await supabase
     .from('variant_prices')
     .select('*, price_tiers(id,name,is_default), product_variants(id,size,sku,product_id,products(name,name_ar))')

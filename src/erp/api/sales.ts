@@ -233,3 +233,16 @@ async function nextDocNumber(type: string): Promise<string> {
   if (error) throw error;
   return data as string;
 }
+
+/** Server-validated draft creation: header and lines commit together. */
+export async function createSalesDocumentDraft(fields: {
+  kind: 'order' | 'invoice'; customerId: string; issueDate?: string; dueDate?: string; notes?: string;
+  items: {variant_id: string; quantity: number; unit_price: number; discount_pct: number}[];
+}): Promise<string> {
+  const {data,error}=await supabase.rpc('create_erp_sales_document_draft',{
+    p_kind: fields.kind,p_customer_id:fields.customerId,p_issue_date:fields.issueDate||null,
+    p_due_date:fields.dueDate||null,p_notes:fields.notes||null,p_items:fields.items
+  });
+  if(error) throw error;
+  return data as string;
+}

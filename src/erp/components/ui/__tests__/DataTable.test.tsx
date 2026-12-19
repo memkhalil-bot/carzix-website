@@ -25,9 +25,9 @@ describe('DataTable', () => {
   describe('rendering', () => {
     it('renders column headers', () => {
       render(<DataTable data={rows} columns={columns} keyField="id" />);
-      expect(screen.getByText('Name')).toBeInTheDocument();
-      expect(screen.getByText('Amount')).toBeInTheDocument();
-      expect(screen.getByText('Status')).toBeInTheDocument();
+      expect(screen.getByRole('columnheader',{name:'Name'})).toBeInTheDocument();
+      expect(screen.getByRole('columnheader',{name:'Amount'})).toBeInTheDocument();
+      expect(screen.getByRole('columnheader',{name:'Status'})).toBeInTheDocument();
     });
 
     it('renders all data rows', () => {
@@ -53,7 +53,7 @@ describe('DataTable', () => {
   describe('sorting', () => {
     it('sorts ascending on first click of sortable column', () => {
       render(<DataTable data={rows} columns={columns} keyField="id" />);
-      const nameHeader = screen.getByText('Name');
+      const nameHeader = screen.getByRole('columnheader',{name:'Name'});
       fireEvent.click(nameHeader);
       const cells = screen.getAllByRole('cell', { name: /Alpha|Beta|Gamma/ });
       // After ascending sort: Alpha, Beta, Gamma
@@ -62,7 +62,7 @@ describe('DataTable', () => {
 
     it('sorts descending on second click of same column', () => {
       render(<DataTable data={rows} columns={columns} keyField="id" />);
-      const nameHeader = screen.getByText('Name');
+      const nameHeader = screen.getByRole('columnheader',{name:'Name'});
       fireEvent.click(nameHeader);
       fireEvent.click(nameHeader);
       const cells = screen.getAllByRole('cell', { name: /Alpha|Beta|Gamma/ });
@@ -83,7 +83,7 @@ describe('DataTable', () => {
       expect(screen.queryByText('Item 11')).not.toBeInTheDocument();
     });
 
-    it('renders all rows when no defaultPageSize', () => {
+    it('defaults to 25 rows and supports disabling pagination', () => {
       const manyRows: TestRow[] = Array.from({ length: 30 }, (_, i) => ({
         id: String(i + 1),
         name: `Item ${i + 1}`,
@@ -91,11 +91,26 @@ describe('DataTable', () => {
         status: 'active',
       }));
       render(<DataTable data={manyRows} columns={columns} keyField="id" />);
+      expect(screen.getByText('Item 25')).toBeInTheDocument();
+      expect(screen.queryByText('Item 30')).not.toBeInTheDocument();
+      const {unmount}=render(<DataTable data={manyRows} columns={columns} keyField="id" defaultPageSize={0}/>);
       expect(screen.getByText('Item 30')).toBeInTheDocument();
+      unmount();
     });
   });
 
   describe('row selection', () => {
+    it('provides checkboxes by default',()=>{
+      render(<DataTable data={rows} columns={columns} keyField="id"/>);
+      expect(screen.getAllByRole('checkbox')).toHaveLength(4);
+    });
+    it('filters rows by the selected search column',()=>{
+      render(<DataTable data={rows} columns={columns} keyField="id"/>);
+      fireEvent.change(screen.getByRole('combobox',{name:'Search column'}),{target:{value:'status'}});
+      fireEvent.change(screen.getByRole('searchbox',{name:'Search table'}),{target:{value:'pending'}});
+      expect(screen.getByText('Beta')).toBeInTheDocument();
+      expect(screen.queryByText('Alpha')).not.toBeInTheDocument();
+    });
     it('renders checkboxes when selectable=true', () => {
       render(<DataTable data={rows} columns={columns} keyField="id" selectable />);
       const checkboxes = screen.getAllByRole('checkbox');
@@ -104,7 +119,7 @@ describe('DataTable', () => {
     });
 
     it('does not render checkboxes when selectable=false', () => {
-      render(<DataTable data={rows} columns={columns} keyField="id" />);
+      render(<DataTable data={rows} columns={columns} keyField="id" selectable={false} />);
       expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
     });
 

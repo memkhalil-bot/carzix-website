@@ -1,19 +1,26 @@
 import { useEffect, useState } from 'react';
-import { Plus } from 'lucide-react';
+import { Plus, Pencil, Trash2 } from 'lucide-react';
 import { Shell } from '../../components/layout/Shell';
 import { DataTable, type Column } from '../../components/ui/DataTable';
 import { SearchBar } from '../../components/ui/SearchBar';
+import { useAuth } from '../../contexts/AuthContext';
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { Drawer } from '../../components/ui/Drawer';
 import { FormField } from '../../components/ui/FormField';
 import { useLang } from '../../contexts/LangContext';
 import { t } from '../../i18n';
-import { fetchCustomers, upsertCustomer, savePrimaryContact } from '../../api/customers';
+import { fetchCustomers, upsertCustomer, savePrimaryContact, deleteCustomersSafely } from '../../api/customers';
 import { fetchPriceTiers } from '../../api/products';
 import type { Customer, PriceTier } from '../../api/types';
 import { fmtQAR } from '../../lib/format';
 
 export function CustomerList() {
   const { lang, isAr } = useLang();
+  const {employee,hasPermission}=useAuth();
+  const canEdit=hasPermission('sales','edit');
+  const canDelete=!!employee?.roles.some(r=>r==='owner'||r==='admin')&&hasPermission('sales','delete')&&canEdit;
+  const [selected,setSelected]=useState<Set<string>>(new Set());
+  const [deleteIds,setDeleteIds]=useState<string[]>([]);
   const [tiers, setTiers] = useState<PriceTier[]>([]);
   const [contactName, setContactName] = useState('');
   const [contactId, setContactId] = useState<string>();
@@ -55,6 +62,13 @@ export function CustomerList() {
     }
   };
 
+  const handleDelete=async()=>{
+    if(!canDelete||!deleteIds.length||saving)return;
+    setSaving(true);setMsg('');
+    try {await deleteCustomersSafely(deleteIds);setDeleteIds([]);setSelected(new Set());load();}
+    catch(e){const message=String((e as {message?:string})?.message??e);setMsg(message.includes('CUSTOMER_HAS_HISTORY')||message.includes('foreign key')?(isAr?'لا يمكن حذف عميل له فواتير أو عروض أو زيارات أو حركات مرتبطة.':'Customers with linked documents or visits cannot be deleted.'):message);setDeleteIds([]);}
+    finally{setSaving(false);}
+  };
   const columns: Column<Customer>[] = [
     { key: 'customer_number', header: t('customers.code', lang), sortable: true },
     {
@@ -63,6 +77,8 @@ export function CustomerList() {
     },
     { key: 'phone', header: t('customers.phone', lang), render: r => r.phone ?? '—' },
     { key: 'customer_contacts', header: isAr ? 'المسؤول' : 'Contact person', render: r => r.customer_contacts?.find(x => x.is_primary)?.full_name ?? '—' },
+    { key: 'city', header: isAr?'المدينة':'City', render:r=>r.city||'—' },
+    { key: 'price_tier_id', header: isAr?'قائمة الأسعار':'Price list', render:r=>{const tier=tiers.find(t=>t.id===(r.price_tier_id||tiers.find(t=>t.is_default&&t.is_active!==false)?.id));return tier?(isAr?tier.name_ar||tier.name:tier.name):'—';} },
     { key: 'address_line1', header: isAr ? 'العنوان' : 'Address', render: r => r.address_line1 ?? '—' },
     {
       key: 'credit_limit', header: t('customers.creditLimit', lang), align: 'right', sortable: true,
@@ -72,6 +88,10 @@ export function CustomerList() {
       key: 'payment_terms', header: lang === 'ar' ? 'شروط الدفع (أيام)' : 'Payment Terms (days)', align: 'right',
       render: r => String(r.payment_terms ?? 30),
     },
+    {key:'actions',header:t('common.actions',lang),hideable:false,render:r=><div className="flex items-center gap-3">
+      {canEdit&&<button type="button" onClick={e=>{e.stopPropagation();openEdit(r);}} className="inline-flex items-center gap-1 text-erp-primary text-xs"><Pencil size={14}/>{isAr?'تعديل':'Edit'}</button>}
+      {canDelete&&<button type="button" onClick={e=>{e.stopPropagation();setDeleteIds([r.id]);}} className="inline-flex items-center gap-1 text-red-700 text-xs"><Trash2 size={14}/>{isAr?'حذف':'Delete'}</button>}
+    </div>},
   ];
 
   return (
@@ -87,9 +107,12 @@ export function CustomerList() {
         </div>
         <DataTable data={filtered} columns={columns} keyField="id"
           loading={loading} emptyMessage={t('common.noData', lang)}
-          onRowClick={openEdit} stickyHeader defaultPageSize={25} exportFilename="customers" lang={lang} />
+          onRowClick={canEdit?openEdit:undefined} selectedKeys={selected} onSelectionChange={setSelected}
+          renderBulkActions={canDelete?(keys)=> <button onClick={()=>setDeleteIds([...keys])} className="inline-flex items-center gap-1 text-red-700 text-sm"><Trash2 size={14}/>{isAr?'حذف المحدد':'Delete selected'}</button>:undefined} stickyHeader defaultPageSize={25} exportFilename="customers" lang={lang} />
       </div>
 
+      <ConfirmDialog open={deleteIds.length>0} onClose={()=>setDeleteIds([])} onConfirm={handleDelete} loading={saving}
+        title={isAr?'حذف العملاء':'Delete customers'} message={isAr?`حذف ${deleteIds.length} عميل؟ لن يتم حذف أي عميل مرتبط بمعاملات أو زيارات سابقة.`:`Delete ${deleteIds.length} customer(s)? Customers with linked transactions or visits will not be deleted.`} />
       <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)}
         title={editing.id ? t('common.edit', lang) : t('customers.add', lang)}
         footer={
@@ -112,6 +135,7 @@ export function CustomerList() {
           <FormField label={lang === 'ar' ? 'البريد الإلكتروني' : 'Email'} type="email" value={editing.email ?? ''}
             onChange={e => setEditing(p => ({ ...p, email: e.target.value }))} />
           <FormField label={isAr ? 'اسم الشخص المسؤول' : 'Contact person'} value={contactName} onChange={e => setContactName(e.target.value)} />
+          <FormField label={isAr?'المدينة':'City'} value={editing.city??''} onChange={e=>setEditing(p=>({...p,city:e.target.value}))}/>
           <FormField label={isAr ? 'العنوان / الموقع' : 'Address / location'} value={editing.address_line1 ?? ''} onChange={e => setEditing(p => ({ ...p, address_line1: e.target.value }))} />
           <FormField as="select" label={isAr ? 'قائمة الأسعار' : 'Price list'} value={editing.price_tier_id ?? ''} onChange={e => setEditing(p => ({ ...p, price_tier_id: e.target.value || null }))}>
             <option value="">{isAr ? 'الافتراضية' : 'Default'}</option>

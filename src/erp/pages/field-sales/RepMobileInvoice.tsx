@@ -385,9 +385,9 @@ export function RepMobileInvoice() {
           </div>
         )}
 
-        {!postingReady && <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 text-amber-900 p-3 text-sm">{ar ? 'معاينة فقط: إصدار الفواتير متوقف لحين تأمين الربط المحاسبي والمخزني.' : 'Preview only: posting is disabled until accounting and inventory integration is verified.'}</p>}
+        {isRepresentative && !postingReady && <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 text-amber-900 p-3 text-sm">{ar ? 'إصدار الفواتير غير متاح لهذا الحساب حاليًا. تحقق من صلاحية المندوب وحالة الربط.' : 'Invoice posting is unavailable for this account. Check representative permissions and release status.'}</p>}
         {pricingError && <p role="alert" className="text-red-700 text-sm">{pricingError}</p>}
-        {!sessionId && (
+        {isRepresentative && !sessionId && (
           <div className="bg-orange-50 border border-orange-200 text-orange-700 rounded-lg px-4 py-3 text-sm">
             {ar ? 'تنبيه: لم تبدأ جلسة عمل. يُنصح ببدء العمل أولاً.' : 'Note: No active work session. Consider starting your work day first.'}
           </div>
@@ -570,7 +570,7 @@ export function RepMobileInvoice() {
           {saving ? (
             <><Loader2 className="w-5 h-5 animate-spin" /> {ar ? 'جاري الإصدار...' : 'Posting...'}</>
           ) : (
-            !postingReady ? (ar ? 'الإصدار متوقف مؤقتاً' : 'Posting temporarily unavailable') : (ar ? `إصدار الفاتورة — ${fmtQAR(total)}` : `Post Invoice — ${fmtQAR(total)}`)
+            !isRepresentative ? (ar?'مخصص لمندوب مبيعات نشط':'Active sales representative only') : !postingReady ? (ar ? 'الإصدار غير متاح لهذا الحساب' : 'Posting unavailable for this account') : (ar ? `إصدار الفاتورة — ${fmtQAR(total)}` : `Post Invoice — ${fmtQAR(total)}`)
           )}
         </button>
       </div>
