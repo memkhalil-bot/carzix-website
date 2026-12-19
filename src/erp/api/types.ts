@@ -179,6 +179,8 @@ export interface PaymentSubmission {
   amount: number; currency: CurrencyCode; exchange_rate: number;
   method: PaymentMethod; payment_date: string;
   bank_reference: string | null; evidence_url: string | null;
+  bank_name?: string | null; cheque_date?: string | null; payment_rail?: string | null; request_id?: string | null;
+  posted_payment_id?: string | null; rejection_reason?: string | null;
   notes: string | null; status: PaymentSubStatus;
   submitted_by: string; verified_by: string | null; verified_at: string | null;
   approved_by: string | null; approved_at: string | null;
