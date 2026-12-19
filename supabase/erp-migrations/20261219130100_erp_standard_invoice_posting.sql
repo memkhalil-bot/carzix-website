@@ -70,7 +70,7 @@ BEGIN
     IF (NEW.status='confirmed' OR NEW.invoice_number LIKE 'FIELD-%') AND NOT trusted THEN RAISE EXCEPTION 'Use invoice posting workflow' USING ERRCODE='42501'; END IF;
     RETURN NEW;
   END IF;
-  IF TG_OP='UPDATE' AND (OLD.status='draft' AND NEW.status='confirmed' OR NEW.invoice_number LIKE 'FIELD-%' AND OLD.invoice_number NOT LIKE 'FIELD-%') AND NOT trusted THEN RAISE EXCEPTION 'Use invoice posting workflow' USING ERRCODE='42501'; END IF;
+  IF TG_OP='UPDATE' AND (OLD.status IS DISTINCT FROM NEW.status AND NEW.status='confirmed' OR NEW.invoice_number LIKE 'FIELD-%' AND OLD.invoice_number NOT LIKE 'FIELD-%') AND NOT trusted THEN RAISE EXCEPTION 'Use invoice posting workflow' USING ERRCODE='42501'; END IF;
   IF OLD.invoice_number NOT LIKE 'FIELD-%' AND OLD.status='confirmed' THEN
     IF TG_OP='DELETE' THEN RAISE EXCEPTION 'Posted invoice cannot be deleted; use reversal workflow'; END IF;
     IF (to_jsonb(NEW)-ARRAY['amount_paid','amount_due','updated_at']) IS DISTINCT FROM (to_jsonb(OLD)-ARRAY['amount_paid','amount_due','updated_at']) THEN
