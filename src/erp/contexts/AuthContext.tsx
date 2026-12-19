@@ -10,6 +10,7 @@ interface Employee {
   job_title: string | null;
   avatar_url: string | null;
   roles: string[];
+  permissions: string[];
 }
 
 interface AuthContextValue {
@@ -37,51 +38,45 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [dbMissing, setDbMissing] = useState(false);
 
-  async function loadEmployee(userId: string) {
-    const { data, error } = await supabase
-      .from('employees')
-      .select(`
-        id, full_name, full_name_ar, email, job_title, avatar_url,
-        employee_roles!employee_roles_employee_id_fkey( roles ( name ) )
-      `)
-      .eq('auth_user_id', userId)
-      .eq('status', 'active')
-      .single();
-
-    if (error) {
-      // code 42P01: relation does not exist — ERP schema has not been applied yet
-      if (error.code === '42P01' || error.message?.toLowerCase().includes('relation')) {
-        console.error('[ERP] employees table missing — ERP database migrations have not been applied.');
-        setDbMissing(true);
-      }
-      return;
-    }
-
-    if (data) {
-      setDbMissing(false);
-      setEmployee({
-        ...data,
-        roles: (data.employee_roles as any[]).map((r: any) => r.roles?.name).filter(Boolean),
-      });
-    }
-  }
-
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      setUser(session?.user ?? null);
-      if (session?.user) loadEmployee(session.user.id).finally(() => setLoading(false));
-      else setLoading(false);
-    });
-
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      setSession(session);
-      setUser(session?.user ?? null);
-      if (session?.user) loadEmployee(session.user.id);
-      else setEmployee(null);
-    });
-
-    return () => subscription.unsubscribe();
+    let disposed = false;
+    let generation = 0;
+    let pending: ReturnType<typeof setTimeout> | undefined;
+    const refresh = (nextSession: Session | null) => {
+      const version = ++generation;
+      clearTimeout(pending);
+      setSession(nextSession);
+      setUser(nextSession?.user ?? null);
+      setEmployee(null);
+      setDbMissing(false);
+      setLoading(!!nextSession?.user);
+      if (!nextSession?.user) return;
+      const uid = nextSession.user.id;
+      // Do not run Supabase queries inside the auth callback's session lock.
+      pending = setTimeout(async () => {
+        try {
+          const { data, error } = await supabase.from('employees')
+            .select('id,full_name,full_name_ar,email,job_title,avatar_url,employee_roles!employee_roles_employee_id_fkey(roles(name))')
+            .eq('auth_user_id', uid).eq('status','active').maybeSingle();
+          if (disposed || version !== generation) return;
+          if (error || !data) {
+            setDbMissing(error?.code === '42P01');
+            return;
+          }
+          const roles = (data.employee_roles as unknown as {roles?:{name:string}}[]).map(r=>r.roles?.name).filter((r):r is string=>!!r);
+          const { data: permissions, error: permissionError } = await supabase.rpc('erp_current_permissions');
+          if (disposed || version !== generation) return;
+          if (permissionError || !Array.isArray(permissions)) return;
+          setEmployee({...data,roles,permissions:permissions.filter((p):p is string=>typeof p==='string')});
+        } catch {
+          // Fail closed: no stale identity or permissions survive a failed request.
+        } finally {
+          if (!disposed && version === generation) setLoading(false);
+        }
+      },0);
+    };
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => refresh(nextSession));
+    return () => { disposed=true; ++generation; clearTimeout(pending); subscription.unsubscribe(); };
   }, []);
 
   const signIn = async (email: string, password: string) => {
@@ -94,25 +89,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setEmployee(null);
   };
 
-  // Client-side permission check (coarse guide for UI visibility only — server RLS is authoritative)
+  // Exact effective server permissions; field sales uses existing server-side role checks.
   const hasPermission = (resource: string, action: string): boolean => {
     if (!employee) return false;
-    if (employee.roles.includes('owner') || employee.roles.includes('admin')) return true;
-    const roleMap: Record<string, string[]> = {
-      finance:    ['finance','reports','sales','procurement','inventory','products','customers','settings','employees'],
-      sales:      ['sales','customers','products','inventory','finance','website','reports'],
-      warehouse:  ['inventory','procurement','products','reports'],
-      viewer:     ['products','inventory','sales','procurement','finance','customers','employees','settings','reports'],
-      sales_rep:  ['field_sales'],
-      manager:    ['field_sales','sales','customers','inventory','products','finance','procurement','reports','employees','settings'],
-    };
-    return employee.roles.some(role => {
-      const resources = roleMap[role];
-      if (!resources?.includes(resource)) return false;
-      // viewer role is read-only; all other named roles may perform write actions on their resources
-      if (role === 'viewer') return action === 'view';
-      return true;
-    });
+    if (resource === 'field_sales') return employee.roles.some(r => ['owner','admin','sales_rep'].includes(r));
+    return employee.permissions.includes(resource+'.'+action);
   };
 
   return (

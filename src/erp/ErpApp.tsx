@@ -2,6 +2,7 @@ import { Component, type ReactNode } from 'react';
 import { Switch, Route, Redirect, Link, useLocation } from 'wouter';
 import { LangProvider, useLang } from './contexts/LangContext';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
+import { canAccessPath, homeForRoles } from './lib/roleAccess';
 import { PermissionGuard } from './components/PermissionGuard';
 import { ErpLogin } from './pages/Login';
 import { ErpInviteAccept } from './pages/auth/InviteAccept';
@@ -96,7 +97,9 @@ function ProtectedErpRoutes() {
 }
 
 function GuardedRoutes() {
-  const { user, employee, loading, dbMissing } = useAuth();
+  const { user, employee, loading, dbMissing, hasPermission, signOut } = useAuth();
+  const [location] = useLocation();
+  const { isAr } = useLang();
 
   if (loading) {
     return (
@@ -135,18 +138,27 @@ function GuardedRoutes() {
     );
   }
 
-  // Sales reps (without owner/admin/manager privileges) go directly to their mobile workspace
-  const isRepOnly = !!employee &&
-    employee.roles.includes('sales_rep') &&
-    !employee.roles.includes('owner') &&
-    !employee.roles.includes('admin') &&
-    !employee.roles.includes('manager');
+  const roles = employee?.roles ?? [];
+  const home = homeForRoles(roles,hasPermission);
+  if (!employee || home === '/erp/no-access') return (
+    <div className="min-h-screen grid place-items-center bg-erp-workspace p-6">
+      <div className="text-center space-y-4">
+        <p className="font-semibold">{isAr ? 'الحساب غير مفعل أو لا توجد صلاحيات متاحة' : 'Account inactive or no permissions available'}</p>
+        <button onClick={signOut} className="bg-erp-primary text-white px-4 py-2 rounded-lg">{isAr ? 'تسجيل الخروج' : 'Sign out'}</button>
+      </div>
+    </div>
+  );
+  if (location === '/erp' || location === '/erp/reports/dashboard') {
+    if (home !== '/erp') return <Redirect to={home} />;
+  } else if (!canAccessPath(location.replace(/\/$/,''),roles,hasPermission)) {
+    return <Redirect to={home} />;
+  }
 
   return (
     <Switch>
       {/* Dashboard — reps are redirected to their mobile workspace */}
       <Route path="/erp">
-        {() => isRepOnly ? <Redirect to="/erp/field-sales/my-workspace" /> : <ErpDashboard />}
+        {() => <ErpDashboard />}
       </Route>
       <Route path="/erp/reports/dashboard">{() => <Redirect to="/erp" />}</Route>
 
