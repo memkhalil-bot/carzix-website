@@ -1,6 +1,5 @@
 import type { SalesInvoice, SalesInvoiceItem } from '../api/types';
 import type { CompanySettings } from '../api/settings';
-import { getCompanyDisplayName } from '../api/settings';
 import { buildTableHTML } from './export';
 import { fmtPrintDate, fmtPrintQAR } from './print';
 
@@ -23,7 +22,7 @@ export function buildInvoicePrint(invoice: InvoicePrintData, lines: InvoicePrint
     subtitle:escape(invoice.invoice_number)+' · '+escape(state)+'<div>'+label('العميل: ','Customer: ')+escape(customer)+'</div><div>'+label('الإصدار: ','Issued: ')+escape(fmtPrintDate(invoice.issue_date))+' · '+label('الاستحقاق: ','Due: ')+escape(fmtPrintDate(invoice.due_date))+'</div>',
     headers:[label('الصنف','Item'),label('الكمية','Quantity'),label('سعر الوحدة','Unit price'),label('الخصم','Discount'),label('المبلغ','Amount')],
     rows,totalsRow:[label('الرصيد المستحق','Balance due'),'','','',money(invoice.amount_due)],
-    companyName:escape(getCompanyDisplayName(company,lang)),lang
+    companyName:escape((ar?company?.legal_name_ar||company?.legal_name_en:company?.legal_name_en)||'CARZIX'),lang
   });
   const logo=new URL('/logo-en.png',window.location.origin).href;
   return html.replace('<div class="brand">','<img src="'+escape(logo)+'" alt="CARZIX" style="width:140px;height:auto;margin-bottom:8px;display:block"><div class="brand">');
