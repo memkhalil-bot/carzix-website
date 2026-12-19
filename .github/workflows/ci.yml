@@ -82,3 +82,30 @@ jobs:
           else
             echo "PASS: No service role key in browser files"
           fi
+
+  sales-draft-sql-contract:
+    name: Sales Draft SQL Contract (isolated fixture)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: fixture-only
+          POSTGRES_DB: carzix_fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate draft RPC contract without production data
+        env:
+          PGPASSWORD: fixture-only
+        run: |
+          psql --host localhost --username postgres --dbname carzix_fixture --set ON_ERROR_STOP=1 --file supabase/tests/sales_draft_contract_fixture.sql
+          psql --host localhost --username postgres --dbname carzix_fixture --set ON_ERROR_STOP=1 --file supabase/erp-migrations/20261219104500_erp_atomic_sales_drafts.sql
+          psql --host localhost --username postgres --dbname carzix_fixture --set ON_ERROR_STOP=1 --file supabase/tests/sales_draft_contract_test.sql
