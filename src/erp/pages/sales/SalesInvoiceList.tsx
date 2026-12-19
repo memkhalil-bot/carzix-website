@@ -6,15 +6,14 @@ import { StatusPill } from '../../components/ui/StatusPill';
 import { SearchBar } from '../../components/ui/SearchBar';
 import { Drawer } from '../../components/ui/Drawer';
 import { FormField } from '../../components/ui/FormField';
-import { Modal } from '../../components/ui/Modal';
 import { useLang } from '../../contexts/LangContext';
 import { t } from '../../i18n';
-import { fetchSalesInvoices, createSalesDocumentDraft, confirmInvoice, recordPayment } from '../../api/sales';
+import { fetchSalesInvoices, createSalesDocumentDraft, confirmInvoice } from '../../api/sales';
 import { fetchCustomers } from '../../api/customers';
 import { fetchAllVariants, fetchAllPrices, fetchPriceTiers } from '../../api/products';
 import type { SalesInvoice } from '../../api/types';
 import { customerPriceTier, effectiveQarPrice, validSaleLine, type DatedPrice } from '../../lib/salesPricing';
-import { fmtQAR, fmtDate, todayISO, uuid } from '../../lib/format';
+import { fmtQAR, fmtDate, todayISO } from '../../lib/format';
 import { printReceiptVoucher } from '../../lib/vouchers';
 import { buildTableHTML } from '../../lib/export';
 import { printDocument } from '../../lib/print';
@@ -39,10 +38,8 @@ export function SalesInvoiceList() {
   const [dateTo, setDateTo] = useState('');
   const [companySettings, setCompanySettings] = useState<CompanySettings | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [payModal, setPayModal] = useState<SalesInvoice | null>(null);
   const [form, setForm] = useState({ customer_id: '', issue_date: todayISO(), due_date: '' });
   const [items, setItems] = useState<LineItem[]>([{ variant_id: '', quantity: 1, unit_price: 0, discount_pct: 0, line_total: 0 }]);
-  const [payForm, setPayForm] = useState({ amount: '', method: 'bank_transfer', payment_date: todayISO(), bank_reference: '' });
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState('');
 
@@ -133,17 +130,6 @@ export function SalesInvoiceList() {
     } catch (e: any) { setMsg(e.message); }
   };
 
-  const handlePay = async () => {
-    if (!payModal || !payForm.amount) return;
-    setSaving(true);
-    try {
-      await recordPayment({ invoice_id: payModal.id, amount: parseFloat(payForm.amount), currency: 'QAR', method: payForm.method as any, payment_date: payForm.payment_date, bank_reference: payForm.bank_reference || undefined, idempotency_key: uuid() });
-      setPayModal(null);
-      load();
-    } catch (e: any) { setMsg(e.message); }
-    finally { setSaving(false); }
-  };
-
   const columns: Column<SalesInvoice>[] = [
     { key: 'invoice_number', header: t('sales.invoiceNumber', lang), sortable: true },
     { key: 'customer_id', header: t('sales.customer', lang), render: r => { const c = r.customers as any; return isAr ? c?.name_ar || c?.name || '—' : c?.name || '—'; } },
@@ -155,7 +141,7 @@ export function SalesInvoiceList() {
     { key: 'id', header: t('common.actions', lang), render: r => (
       <div className="flex gap-2 items-center">
         {r.status === 'draft' && <button onClick={e => { e.stopPropagation(); handleConfirm(r); }} className="inline-flex items-center gap-1 text-xs text-green-600 hover:underline"><CheckCircle size={12} />{t('sales.confirmInvoice', lang)}</button>}
-        {r.status === 'confirmed' && r.amount_due > 0 && <button onClick={e => { e.stopPropagation(); setPayModal(r); setPayForm({ amount: String(r.amount_due), method: 'bank_transfer', payment_date: todayISO(), bank_reference: '' }); }} className="inline-flex items-center gap-1 text-xs text-erp-primary hover:underline"><CreditCard size={12} />{t('sales.recordPayment', lang)}</button>}
+        {r.status === 'confirmed' && r.amount_due > 0 && <a href={'/erp/sales/payments?invoice='+encodeURIComponent(r.id)} className="inline-flex items-center gap-1 text-xs text-erp-primary hover:underline"><CreditCard size={12}/>{isAr?'تقديم دفعة':'Submit payment'}</a>}
         <button onClick={e => {
           e.stopPropagation();
           printReceiptVoucher({
@@ -264,24 +250,7 @@ export function SalesInvoiceList() {
         </div>
       </Drawer>
 
-      <Modal open={!!payModal} onClose={() => setPayModal(null)} title={t('sales.recordPayment', lang)} size="sm"
-        footer={<>
-          <button onClick={() => setPayModal(null)} className="px-4 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg text-gray-700 dark:text-gray-300">{t('common.cancel', lang)}</button>
-          <button onClick={handlePay} disabled={saving} className="px-4 py-2 text-sm bg-erp-primary hover:bg-erp-primary-hover text-white rounded-lg font-medium disabled:opacity-50">{saving ? t('common.loading', lang) : t('common.confirm', lang)}</button>
-        </>}>
-        <div className="space-y-3">
-          <p className="text-xs text-gray-500">{lang === 'ar' ? 'المستحق:' : 'Due:'} <strong>{fmtQAR(payModal?.amount_due)}</strong></p>
-          <FormField label={lang === 'ar' ? 'مبلغ الدفع (ريال)' : 'Amount (QAR)'} type="number" min="0" step="0.01" value={payForm.amount} onChange={e => setPayForm(p => ({ ...p, amount: e.target.value }))} />
-          <FormField as="select" label={t('common.method', lang)} value={payForm.method} onChange={e => setPayForm(p => ({ ...p, method: e.target.value }))}>
-            <option value="bank_transfer">{t('common.bank_transfer', lang)}</option>
-            <option value="cheque">{t('common.cheque', lang)}</option>
-            <option value="cash">{t('common.cash', lang)}</option>
-            <option value="card">{t('common.card', lang)}</option>
-          </FormField>
-          <FormField label={lang === 'ar' ? 'تاريخ الدفع' : 'Payment Date'} type="date" value={payForm.payment_date} onChange={e => setPayForm(p => ({ ...p, payment_date: e.target.value }))} />
-          <FormField label={t('common.reference', lang)} value={payForm.bank_reference} onChange={e => setPayForm(p => ({ ...p, bank_reference: e.target.value }))} />
-        </div>
-      </Modal>
+
     </Shell>
   );
 }
