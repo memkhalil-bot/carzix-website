@@ -100,3 +100,50 @@ BEGIN
  IF TG_OP='DELETE' THEN RETURN OLD; END IF; RETURN NEW;
 END $$;
 CREATE TRIGGER erp_override_guard BEFORE INSERT OR UPDATE OR DELETE ON public.employee_permission_overrides FOR EACH ROW EXECUTE FUNCTION public.guard_erp_permission_override();
+
+-- Global dashboard exposes finance totals: require full-access management, not merely stock view.
+CREATE OR REPLACE FUNCTION public.erp_dashboard_overview()
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER SET search_path TO pg_catalog,public,pg_temp
+AS $function$
+BEGIN
+  IF NOT erp_field_private.has_role(ARRAY['owner','admin']) THEN
+    RAISE EXCEPTION 'Permission denied: ERP access required'
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN (
+    SELECT jsonb_build_object(
+      'inventory_value_usd', (
+        SELECT COALESCE(SUM(i.quantity_on_hand * i.average_cost_usd), 0)
+        FROM inventory i
+      ),
+      'low_stock_count', (
+        SELECT COUNT(*) FROM inventory
+        WHERE quantity_on_hand <= minimum_stock AND minimum_stock > 0
+      ),
+      'total_skus', (SELECT COUNT(*) FROM product_variants WHERE is_active = true),
+      'pending_requests', (
+        SELECT COUNT(*) FROM product_requests
+        WHERE status = 'new' AND is_test = false
+      ),
+      'draft_invoices', (
+        SELECT COUNT(*) FROM sales_invoices
+        WHERE status = 'draft' AND is_test = false
+      ),
+      'unpaid_invoices', (
+        SELECT COALESCE(SUM(amount_due), 0) FROM sales_invoices
+        WHERE status = 'confirmed' AND amount_due > 0 AND is_test = false
+      ),
+      'expenses_ytd', (
+        SELECT COALESCE(SUM(amount_qar), 0) FROM expenses
+        WHERE extract(year FROM expense_date) = extract(year FROM CURRENT_DATE)
+          AND status = 'approved'
+      )
+    )
+  );
+END;
+$function$
+;
+REVOKE ALL ON FUNCTION public.erp_dashboard_overview() FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.erp_dashboard_overview() TO authenticated;
