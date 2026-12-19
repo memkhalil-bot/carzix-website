@@ -1,0 +1,80 @@
+import { useEffect, useState } from 'react';
+import { ChevronDown, ChevronRight } from 'lucide-react';
+import { Shell } from '../../components/layout/Shell';
+import { DataTable, type Column } from '../../components/ui/DataTable';
+import { SearchBar } from '../../components/ui/SearchBar';
+import { useLang } from '../../contexts/LangContext';
+import { t } from '../../i18n';
+import { fetchJournalEntries } from '../../api/finance';
+import type { JournalEntry } from '../../api/types';
+import { fmtQAR, fmtDate } from '../../lib/format';
+
+export function JournalList() {
+  const { lang } = useLang();
+  const [rows, setRows] = useState<JournalEntry[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
+  const [expanded, setExpanded] = useState<string | null>(null);
+  const [msg, setMsg] = useState('');
+
+  useEffect(() => {
+    setLoading(true);
+    fetchJournalEntries()
+      .then(setRows)
+      .catch(e => setMsg(e.message))
+      .finally(() => setLoading(false));
+  }, []);
+
+  const filtered = rows.filter(r => {
+    const q = search.toLowerCase();
+    return !q || r.entry_number?.toLowerCase().includes(q) || r.description?.toLowerCase().includes(q) || r.reference?.toLowerCase().includes(q);
+  });
+
+  const columns: Column<JournalEntry>[] = [
+    { key: 'id', header: '', render: r => (
+      <button onClick={() => setExpanded(expanded === r.id ? null : r.id)} className="text-gray-400 hover:text-gray-600">
+        {expanded === r.id ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+      </button>
+    ), align: 'center' },
+    { key: 'entry_number', header: lang === 'ar' ? 'رقم القيد' : 'Entry #', sortable: true },
+    { key: 'entry_date', header: lang === 'ar' ? 'التاريخ' : 'Date', render: r => fmtDate(r.entry_date), sortable: true },
+    { key: 'description', header: t('common.description', lang) },
+    { key: 'reference', header: t('common.reference', lang), render: r => r.reference || '—' },
+    { key: 'total_debit', header: lang === 'ar' ? 'مجموع المدين' : 'Total Dr', align: 'right', render: r => fmtQAR(r.total_debit || 0) },
+    { key: 'posted_by', header: lang === 'ar' ? 'بواسطة' : 'Posted By', render: r => (r.employees as any)?.full_name || '—' },
+  ];
+
+  return (
+    <Shell title={lang === 'ar' ? 'القيود المحاسبية' : 'Journal Entries'}>
+      <div className="space-y-4">
+        {msg && <div className="text-sm text-red-600 bg-red-50 dark:bg-red-900/20 px-4 py-2 rounded-lg">{msg}</div>}
+
+        <div className="bg-amber-50 dark:bg-amber-900/20 rounded-lg p-3 text-xs text-amber-700 dark:text-amber-300">
+          {lang === 'ar' ? 'القيود تُنشأ تلقائياً من التعاملات. للقراءة فقط.' : 'Journal entries are auto-posted by transactions. Read-only view.'}
+        </div>
+
+        <SearchBar value={search} onChange={setSearch} />
+
+        <DataTable data={filtered} columns={columns} keyField="id" loading={loading} stickyHeader />
+        {expanded && filtered.filter(row=>row.id===expanded).map(row=><section key={row.id} className="rounded-xl border border-erp-border bg-white dark:bg-gray-900 p-4"><h2 className="font-semibold mb-3">{row.entry_number}</h2><table className="w-full text-xs">
+                            <thead>
+                              <tr className="text-gray-500">
+                                <th className="text-start pb-1">{lang === 'ar' ? 'الحساب' : 'Account'}</th>
+                                <th className="text-end pb-1">{lang === 'ar' ? 'مدين' : 'Debit'}</th>
+                                <th className="text-end pb-1">{lang === 'ar' ? 'دائن' : 'Credit'}</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {((row.journal_lines as any[]) || []).map((line: any, i: number) => (
+                                <tr key={i} className="border-t border-gray-200/50">
+                                  <td className="py-1 text-gray-700 dark:text-gray-300">{line.chart_of_accounts?.account_name || line.account_id}</td>
+                                  <td className="py-1 text-end font-mono text-green-700">{line.debit_qar > 0 ? fmtQAR(line.debit_qar) : ''}</td>
+                                  <td className="py-1 text-end font-mono text-red-700">{line.credit_qar > 0 ? fmtQAR(line.credit_qar) : ''}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table></section>)}
+      </div>
+    </Shell>
+  );
+}
