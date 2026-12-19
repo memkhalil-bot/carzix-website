@@ -104,7 +104,7 @@ export function PriceList() {
     setDrafts(prev=>Object.fromEntries(Object.entries(prev).filter(([,d])=>d.variant_id!==id)));
     setEditing(prev=>{const next=new Set(prev);next.delete(id);return next;});
   };
-  const activePrices=(ids:Set<string>,tierId?:string)=>prices.filter(p=>ids.has(p.variant_id)&&(!tierId||p.price_tier_id===tierId)&&p.effective_from<=today&&(!p.effective_to||p.effective_to>=today));
+  const activePrices=(ids:Set<string>,tierId?:string)=>prices.filter(p=>ids.has(p.variant_id)&&tiers.some(t=>t.id===p.price_tier_id)&&(!tierId||p.price_tier_id===tierId)&&p.effective_from<=today&&(!p.effective_to||p.effective_to>=today));
   const askDelete=(ids:Set<string>,tierId?:string)=>{
     const records=activePrices(ids,tierId);
     const keys=[...new Set([...records.map(p=>key(p.variant_id,p.price_tier_id)),...Object.values(drafts).filter(d=>ids.has(d.variant_id)&&(!tierId||d.price_tier_id===tierId)).map(d=>key(d.variant_id,d.price_tier_id))])];
@@ -128,7 +128,7 @@ export function PriceList() {
       <div className="flex flex-wrap gap-2 items-center">
         <button onClick={template} disabled={loading} className="border border-erp-border rounded-lg px-3 py-2 text-sm">{ar?'تصدير / قالب Excel':'Export / Excel template'}</button>
         {canEdit && <><label className="border border-erp-border rounded-lg px-3 py-2 text-sm cursor-pointer">{ar?'استيراد Excel':'Import Excel'}<input type="file" accept=".xlsx,.xls" className="hidden" disabled={busy||loading} onChange={e=>{const file=e.target.files?.[0];if(file) void importFile(file);e.target.value='';}} /></label>
-          <button disabled={busy||!Object.keys(drafts).length} onClick={()=>void save(Object.values(drafts))} className="bg-erp-primary text-white rounded-lg px-3 py-2 text-sm disabled:opacity-50">{ar?'حفظ الأسعار':'Save prices'} ({Object.keys(drafts).length})</button></>}
+          <button disabled={busy||!Object.keys(drafts).length} onClick={()=>void save(Object.values(drafts))} className="bg-erp-primary text-white rounded-lg px-3 py-2 text-sm disabled:opacity-50 inline-flex items-center gap-2"><Save size={16}/>{ar?'حفظ الأسعار':'Save prices'} ({Object.keys(drafts).length})</button></>}
       </div>
       {canEdit && <div className="flex flex-wrap gap-2 items-center">
         <input value={tierName} onChange={e=>setTierName(e.target.value)} placeholder={ar?'اسم القائمة بالإنجليزية':'English tier name'} className="border border-erp-border rounded-lg p-2 text-sm"/>
