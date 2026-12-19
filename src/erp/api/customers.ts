@@ -43,3 +43,9 @@ export async function savePrimaryContact(customerId: string, name: string, phone
   const { error } = await query.select('id').single();
   if (error) throw error;
 }
+
+export async function deleteCustomersSafely(ids: string[]): Promise<void> {
+  if (!ids.length) return;
+  const {error}=await supabase.rpc('erp_delete_unlinked_customers',{p_customer_ids:ids});
+  if(error)throw error;
+}
