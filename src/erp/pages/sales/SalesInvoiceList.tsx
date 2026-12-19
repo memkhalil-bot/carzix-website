@@ -227,7 +227,7 @@ export function SalesInvoiceList() {
             <strong>{isAr?'قائمة أسعار العميل: ':'Customer price list: '}</strong>{pricingLoading?'…':tier?(isAr?tier.name_ar||tier.name:tier.name):(isAr?'غير متاحة':'Unavailable')}
             <p className="text-xs mt-1 text-erp-muted">{isAr?'لتغيير القائمة، عدّل العميل في صفحة العملاء. لا يتم استخدام سعر شريحة أخرى تلقائيًا.':'To change the list, edit the customer under Customers. Prices are never taken from another tier automatically.'}</p>
             {missingPrice&&<p role="status" className="text-amber-800 text-xs mt-1">{isAr?'بعض الأصناف بلا سعر معتمد في هذه القائمة. أضف السعر من قائمة الأسعار قبل الحفظ.':'Some items lack an approved price in this list. Add it in Price Lists before saving.'}</p>}
-          </div>
+          </div>}
           <div className="grid grid-cols-2 gap-3">
             <FormField label={t('sales.issueDate', lang)} type="date" value={form.issue_date} onChange={e => setForm(p => ({ ...p, issue_date: e.target.value }))} />
             <FormField label={t('sales.dueDate', lang)} type="date" required value={form.due_date} onChange={e => setForm(p => ({ ...p, due_date: e.target.value }))} />
