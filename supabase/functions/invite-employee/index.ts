@@ -29,6 +29,71 @@ Deno.serve(async (req) => {
     let body;
     try { body = await req.json(); } catch { return json({error:'Invalid request'},400); }
     const clean = (v:unknown) => typeof v==='string' ? v.trim() : '';
+    // Existing salesperson account actions. Only the authenticated owner/admin may
+    // manage a non-privileged sales representative, never their own account.
+    const action=clean(body?.action)||'invite';
+    if (action!=='invite') {
+      if (!['resend','reactivate','suspend','remove'].includes(action)) return json({error:'Invalid account action'},400);
+      const id=clean(body?.employee_id);
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)||id===actor.id) return json({error:'Invalid employee account'},400);
+      const {data:target,error:targetError}=await admin.from('employees')
+        .select('id,email,status,auth_user_id,employee_roles!employee_roles_employee_id_fkey(roles(name))').eq('id',id).maybeSingle();
+      if (targetError || !target) return json({error:'Employee not found'},404);
+      const targetRoles=target.employee_roles?.map((r:any)=>r.roles?.name)??[];
+      if (!targetRoles.includes('sales_rep')||targetRoles.some((r:string)=>['owner','admin','manager'].includes(r))) return json({error:'Only non-administrative sales representatives can be managed here'},403);
+      if (!target.email) return json({error:'Employee email is missing'},400);
+      let linkedUser=null;
+      if (target.auth_user_id) {
+        const {data,error}=await admin.auth.admin.getUserById(target.auth_user_id);
+        if (error||!data.user||data.user.id===user.id||data.user.email?.toLowerCase()!==target.email.toLowerCase()) return json({error:'Employee authentication link is invalid'},409);
+        linkedUser=data.user;
+      }
+      if (action==='resend') {
+        if (!['invited','active'].includes(target.status)) return json({error:'Reactivate this account before sending a link'},409);
+        if (linkedUser?.email_confirmed_at) {
+          // Auth already exists: send a recovery link rather than a duplicate invite.
+          const {error}=await admin.auth.resetPasswordForEmail(target.email,{redirectTo:origin+'/erp/auth/accept'});
+          if (error) return json({error:error.message},400);
+        } else {
+          const {data,error}=await admin.auth.admin.inviteUserByEmail(target.email,{redirectTo:origin+'/erp/auth/accept',data:{employee_id:id}});
+          if (error||!data.user) return json({error:error?.message||'Invitation could not be sent'},400);
+          if (target.auth_user_id&&target.auth_user_id!==data.user.id) return json({error:'Employee authentication link mismatch'},409);
+          if (!target.auth_user_id) {
+            const {data:linked,error:linkError}=await admin.from('employees').update({auth_user_id:data.user.id}).eq('id',id).eq('status','invited').is('auth_user_id',null).select('id').maybeSingle();
+            if (linkError||!linked) return json({error:'Invitation sent but linking failed'},409);
+          }
+        }
+        return json({success:true});
+      }
+      let status=action==='remove'?'terminated':action==='suspend'?'suspended':'active';
+      if (action==='reactivate') {
+        if (!['invited','suspended','terminated'].includes(target.status)) return json({error:'Account is already active'},409);
+        if (!linkedUser?.email_confirmed_at) status='invited';
+        if (linkedUser) {
+          const {error}=await admin.auth.admin.updateUserById(linkedUser.id,{ban_duration:'none'});
+          if (error) return json({error:error.message},400);
+        }
+      } else {
+        if (target.status==='terminated') return json({error:'Account already removed'},409);
+        if (action==='remove') {
+          const [stock,work]=await Promise.all([
+            admin.from('rep_stock_custody').select('id').eq('employee_id',id).gt('quantity_held',0).limit(1),
+            admin.from('rep_work_sessions').select('id').eq('employee_id',id).is('end_time',null).limit(1),
+          ]);
+          if (stock.error||work.error) return json({error:'Could not verify outstanding custody or work sessions'},500);
+          if (stock.data?.length||work.data?.length) return json({error:'Return outstanding stock and close work sessions before removal'},409);
+        }
+      }
+      // Optimistic transition prevents overwriting a concurrently changed employee.
+      const {data:changed,error:changeError}=await admin.from('employees').update({status}).eq('id',id).eq('status',target.status).select('id').maybeSingle();
+      if (changeError||!changed) return json({error:'Account status changed; refresh and try again'},409);
+      if (action!=='reactivate'&&linkedUser) {
+        const {error}=await admin.auth.admin.updateUserById(linkedUser.id,{ban_duration:'876000h'});
+        if (error) return json({error:'ERP access disabled; authentication suspension could not be confirmed'},500);
+      }
+      // Keep historic employee ID, invoices, visits and commissions intact.
+      return json({success:true,status});
+    }
     const name=clean(body?.full_name), email=clean(body?.email).toLowerCase(), title=clean(body?.job_title);
     // Legacy UI can identify an explicitly named sales representative via job title.
     const inferred = /^(sales[ _-]?(rep|representative)|مندوب( مبيعات)?|مندوب المبيعات)$/i.test(title) ? 'sales_rep' : '';

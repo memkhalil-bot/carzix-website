@@ -17,31 +17,30 @@ export function ErpInviteAccept() {
   const [fieldError, setFieldError] = useState('');
 
   useEffect(() => {
-    // detectSessionInUrl: true in the client processes the hash on page load.
-    // We just need to wait for the session to be established.
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (session) {
-        setStatus('ready');
-        return;
-      }
-
-      // Session not yet established — listen for it (hash may still be processing)
-      const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-        if (session) {
-          setStatus('ready');
-          subscription.unsubscribe();
-        }
-      });
-
-      // Timeout: invite link is invalid or expired
-      const timer = setTimeout(() => {
-        setStatus('error');
-        setErrorMsg(t('auth.invalidInvite', lang));
-        subscription.unsubscribe();
-      }, 8000);
-
-      return () => { clearTimeout(timer); subscription.unsubscribe(); };
+    let cancelled = false;
+    let resolved = false;
+    const ready = () => {
+      if (cancelled || resolved) return;
+      resolved = true;
+      clearTimeout(timer);
+      setStatus('ready');
+    };
+    const timer = setTimeout(() => {
+      if (cancelled || resolved) return;
+      setStatus('error');
+      setErrorMsg(t('auth.invalidInvite', lang));
+    }, 8000);
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (session) ready();
     });
+    void supabase.auth.getSession().then(({ data: { session } }) => {
+      if (session) ready();
+    });
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      subscription.unsubscribe();
+    };
   }, [lang]);
 
   const handleSubmit = async () => {
