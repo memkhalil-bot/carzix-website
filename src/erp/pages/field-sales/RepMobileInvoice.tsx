@@ -342,7 +342,7 @@ export function RepMobileInvoice() {
             <p className="text-amber-800 text-sm">{result.paid ? (ar ? 'مدفوعة' : 'Paid') : (ar ? 'التحصيل بانتظار التحقق' : 'Collection pending verification')}</p>
             {result.commission > 0 && (
               <p className="text-sm text-green-700 font-medium">
-                {ar ? `العمولة المحسوبة: ${fmtQAR(result.commission)}` : `Calculated commission: ${fmtQAR(result.commission)}`}
+                {ar ? `${result.paid?'عمولة مؤهلة للمراجعة':'عمولة تقديرية بانتظار تأكيد التحصيل'}: ${fmtQAR(result.commission)}` : `${result.paid?'Commission eligible for review':'Estimated commission pending verification'}: ${fmtQAR(result.commission)}`}
               </p>
             )}
           </div>
