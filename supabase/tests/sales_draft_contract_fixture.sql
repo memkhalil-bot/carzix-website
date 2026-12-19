@@ -1,0 +1,21 @@
+-- Disposable Postgres fixture. No production connection or data.
+CREATE ROLE anon NOLOGIN;
+CREATE ROLE authenticated NOLOGIN;
+CREATE SCHEMA auth;
+CREATE SCHEMA erp_field_private;
+CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT nullif(current_setting('test.user_id',true),'')::uuid $$;
+CREATE FUNCTION public.erp_has_permission(text,text) RETURNS boolean LANGUAGE sql STABLE AS $$ SELECT coalesce(current_setting('test.authorized',true),'')='true' $$;
+CREATE FUNCTION erp_field_private.has_role(text[]) RETURNS boolean LANGUAGE sql STABLE AS $$ SELECT coalesce(current_setting('test.authorized',true),'')='true' $$;
+CREATE FUNCTION public.erp_my_employee() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT auth.uid() $$;
+CREATE SEQUENCE public.test_invoice_seq;
+CREATE FUNCTION public.next_document_number(text) RETURNS text LANGUAGE sql AS $$ SELECT 'INV-'||nextval('public.test_invoice_seq') $$;
+CREATE TABLE public.price_tiers(id uuid PRIMARY KEY,is_active boolean NOT NULL,is_default boolean NOT NULL);
+CREATE TABLE public.customers(id uuid PRIMARY KEY,name text NOT NULL,is_active boolean NOT NULL,price_tier_id uuid REFERENCES public.price_tiers);
+CREATE TABLE public.products(id uuid PRIMARY KEY,name text NOT NULL,name_ar text,status text NOT NULL);
+CREATE TABLE public.product_variants(id uuid PRIMARY KEY,product_id uuid REFERENCES public.products,size text,is_active boolean NOT NULL);
+CREATE TABLE public.variant_prices(variant_id uuid REFERENCES public.product_variants,price_tier_id uuid REFERENCES public.price_tiers,is_approved boolean,currency text,effective_from date,effective_to date,unit_price numeric);
+CREATE TABLE public.sales_orders(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),order_number text UNIQUE NOT NULL,customer_id uuid REFERENCES public.customers,customer_name text NOT NULL,expected_delivery date,notes text,status text,subtotal numeric,total_amount numeric,vat_amount numeric,created_by uuid);
+CREATE TABLE public.sales_order_items(order_id uuid REFERENCES public.sales_orders,variant_id uuid REFERENCES public.product_variants,description text NOT NULL,description_ar text,quantity_ordered numeric,unit_price numeric,discount_pct numeric,line_total numeric,sort_order integer);
+CREATE TABLE public.sales_invoices(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),invoice_number text UNIQUE NOT NULL,customer_id uuid REFERENCES public.customers,customer_name text NOT NULL,issue_date date,due_date date,notes text,status text,subtotal numeric,vat_amount numeric,total_amount numeric,amount_paid numeric,created_by uuid);
+CREATE TABLE public.sales_invoice_items(invoice_id uuid REFERENCES public.sales_invoices,variant_id uuid REFERENCES public.product_variants,description text NOT NULL,description_ar text,quantity numeric,unit_price numeric,discount_pct numeric,line_total numeric,sort_order integer);
+CREATE TABLE public.customer_visits(customer_id uuid REFERENCES public.customers ON DELETE SET NULL);
