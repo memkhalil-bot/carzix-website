@@ -6,7 +6,7 @@ import { DataTable, type Column } from '../../components/ui/DataTable';
 import { Shell } from '../../components/layout/Shell';
 import { useLang } from '../../contexts/LangContext';
 import { useAuth } from '../../contexts/AuthContext';
-import { fetchAllPrices, fetchAllVariants, fetchPriceTiers, savePriceMatrix, deletePriceRecords, approvePrice, createPriceTier } from '../../api/products';
+import { fetchAllPrices, fetchAllVariants, fetchPriceTiers, savePriceMatrix, deletePriceRecords, approvePrice } from '../../api/products';
 import { supabase } from '../../lib/supabase';
 
 
@@ -29,14 +29,13 @@ export function PriceList() {
   const [costs,setCosts]=useState<Record<string,number>>({});
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [tierName, setTierName] = useState('');
-  const [tierAr, setTierAr] = useState('');
+  const tierOrder = ['Standard','Retail','Wholesale','B2B'];
   const key = (v: string, t: string) => v + ':' + t;
   const load = async () => {
     setLoading(true);
     try {
       const [v,t,p] = await Promise.all([fetchAllVariants(),fetchPriceTiers(),fetchAllPrices()]);
-      setVariants(v); setTiers(t.filter(x => x.is_active !== false)); setPrices(p as unknown as Price[]);
+      setVariants(v); setTiers(t.filter(x => x.is_active !== false && tierOrder.includes(x.name)).sort((a,b)=>tierOrder.indexOf(a.name)-tierOrder.indexOf(b.name))); setPrices(p as unknown as Price[]);
       setCosts({});
       if(hasPermission('inventory','view')&&hasPermission('finance','view')){
         const [stock,settings]=await Promise.all([supabase.rpc('erp_stock_overview'),supabase.from('company_settings').select('usd_to_qar_rate').limit(1).maybeSingle()]);
@@ -130,11 +129,6 @@ export function PriceList() {
         {canEdit && <><label className="border border-erp-border rounded-lg px-3 py-2 text-sm cursor-pointer">{ar?'استيراد Excel':'Import Excel'}<input type="file" accept=".xlsx,.xls" className="hidden" disabled={busy||loading} onChange={e=>{const file=e.target.files?.[0];if(file) void importFile(file);e.target.value='';}} /></label>
           <button disabled={busy||!Object.keys(drafts).length} onClick={()=>void save(Object.values(drafts))} className="bg-erp-primary text-white rounded-lg px-3 py-2 text-sm disabled:opacity-50 inline-flex items-center gap-2"><Save size={16}/>{ar?'حفظ الأسعار':'Save prices'} ({Object.keys(drafts).length})</button></>}
       </div>
-      {canEdit && <div className="flex flex-wrap gap-2 items-center">
-        <input value={tierName} onChange={e=>setTierName(e.target.value)} placeholder={ar?'اسم القائمة بالإنجليزية':'English tier name'} className="border border-erp-border rounded-lg p-2 text-sm"/>
-        <input value={tierAr} onChange={e=>setTierAr(e.target.value)} placeholder={ar?'اسم القائمة بالعربية':'Arabic tier name'} className="border border-erp-border rounded-lg p-2 text-sm"/>
-        <button disabled={busy||!tierName.trim()||tiers.some(t=>t.name.toLowerCase()===tierName.trim().toLowerCase())} onClick={()=>void perform(async()=>{await createPriceTier(tierName,tierAr);setTierName('');setTierAr('');})} className="border border-erp-border rounded-lg px-3 py-2 text-sm disabled:opacity-50">{ar?'إضافة قائمة أسعار':'Add price tier'}</button>
-      </div>}
       <p className="text-xs text-erp-muted">{ar?'الأسعار بالريال القطري لكل حجم. اختر تعديل ثم حفظ السعر. حفظ المالك أو المدير يعتمد السعر مباشرةً.':'QAR prices per variant. Edit and save prices. Owner/admin saves are immediately approved.'}</p>
       <div className="flex flex-wrap items-center justify-between text-sm text-erp-muted"><span>{ar?'عدد الأصناف:':'Products:'} {variants.length}</span>{canEdit&&<span>{ar?'الأسعار غير المحفوظة:':'Unsaved prices:'} {Object.keys(drafts).length}</span>}</div>
       <DataTable data={variants} keyField="id" loading={loading} stickyHeader defaultPageSize={10} selectedKeys={selected} onSelectionChange={setSelected}
@@ -144,10 +138,11 @@ export function PriceList() {
         {key:'actions',header:ar?'الإجراءات':'Actions',hideable:false,render:v=>canEdit?<div className="flex flex-wrap gap-1 min-w-32">
           {editing.has(v.id)?<><button className={actionClass+' bg-erp-primary text-white'} disabled={busy||!rowDrafts(new Set([v.id])).length} onClick={()=>void save(rowDrafts(new Set([v.id])))}><Save size={14}/>{ar?'حفظ':'Save'}</button><button className={actionClass} disabled={busy} onClick={()=>cancelRow(v.id)}><X size={14}/>{ar?'إلغاء':'Cancel'}</button></>:<button className={actionClass} disabled={busy} onClick={()=>setEditing(prev=>new Set([...prev,v.id]))}><Pencil size={14}/>{ar?'تعديل':'Edit'}</button>}
           {canApprove&&<button className={actionClass+' text-red-700 dark:text-red-300'} disabled={busy||(!activePrices(new Set([v.id])).length&&!rowDrafts(new Set([v.id])).length)} onClick={()=>askDelete(new Set([v.id]))}><Trash2 size={14}/>{ar?'حذف الأسعار':'Delete prices'}</button>}
+          {canApprove&&tiers.some(t=>current(v.id,t.id)||drafts[key(v.id,t.id)])&&<select aria-label={ar?'حذف سعر من شريحة محددة':'Delete price from a specific tier'} className={actionClass+' text-red-700 dark:text-red-300'} disabled={busy} value="" onChange={e=>{if(e.target.value)askDelete(new Set([v.id]),e.target.value);}}><option value="">{ar?'حذف سعر محدد':'Delete individual price'}</option>{tiers.filter(t=>current(v.id,t.id)||drafts[key(v.id,t.id)]).map(t=><option key={t.id} value={t.id}>{ar?t.name_ar||t.name:t.name}</option>)}</select>}
         </div>:'—'},
-        { key:'products', header:ar?'المنتج':'Product', exportValue:v=> (ar?v.products.name_ar||v.products.name:v.products.name)+' — '+v.size, render:v=>(ar?v.products.name_ar||v.products.name:v.products.name)+' — '+v.size },
+        { key:'products', pinned:true, header:ar?'المنتج':'Product', exportValue:v=> (ar?v.products.name_ar||v.products.name:v.products.name)+' — '+v.size, render:v=>(ar?v.products.name_ar||v.products.name:v.products.name)+' — '+v.size },
         { key:'cost', header:ar?'التكلفة (ر.ق)':'Cost QAR', align:'end', exportValue:v=>costs[v.id]??'', render:v=>costs[v.id]==null?'—':costs[v.id].toFixed(2) },
-        ...tiers.map((t):Column<(typeof variants)[number]>=>({key:t.id,header:ar?t.name_ar||t.name:t.name,exportValue:v=>drafts[key(v.id,t.id)]?.unit_price??current(v.id,t.id)?.unit_price??'',render:v=>{const pr=current(v.id,t.id), d=drafts[key(v.id,t.id)];return <><input aria-label={v.sku+' '+t.name} type="number" min="0.001" step="0.001" readOnly={!editing.has(v.id)} disabled={!canEdit||busy} value={d?.unit_price??pr?.unit_price??''} onChange={e=>edit(v.id,t.id,e.target.value)} className="w-24 border border-erp-border rounded p-1.5 bg-white dark:bg-gray-900 text-erp-text dark:text-gray-100 read-only:bg-gray-50 dark:read-only:bg-gray-800"/><div className="text-xs mt-1 text-erp-muted">{margin(costs[v.id],d?.unit_price??pr?.unit_price)===''?'—':margin(costs[v.id],d?.unit_price??pr?.unit_price)+'%'}</div><div className="text-xs mt-1">{d?<span className="text-amber-700">{ar?'تعديل غير محفوظ':'Unsaved'}</span>:pr?(pr.is_approved?<span className="text-green-700">{ar?'معتمد':'Approved'}</span>:<span className="text-amber-700">{ar?'مسودة':'Draft'} {canApprove&&employee&&<button disabled={busy} className="inline-flex items-center gap-1 text-erp-primary underline" onClick={()=>void perform(()=>approvePrice(pr.id,employee.id))}><Check size={12}/>{ar?'اعتماد':'Approve'}</button>}</span>):'—'}</div>{canApprove&&canEdit&&(pr||d)&&<button type="button" title={ar?'حذف هذا السعر':'Delete this price'} aria-label={(ar?'حذف سعر ':'Delete price ')+(ar?t.name_ar||t.name:t.name)} disabled={busy} className="mt-1 inline-flex items-center gap-1 text-xs text-red-700 dark:text-red-300 hover:underline" onClick={()=>askDelete(new Set([v.id]),t.id)}><Trash2 size={13}/>{ar?'حذف':'Delete'}</button>}</>;}}))
+        ...tiers.map((t):Column<(typeof variants)[number]>=>({key:t.id,header:ar?t.name_ar||t.name:t.name,exportValue:v=>drafts[key(v.id,t.id)]?.unit_price??current(v.id,t.id)?.unit_price??'',render:v=>{const pr=current(v.id,t.id), d=drafts[key(v.id,t.id)];return <><input aria-label={v.sku+' '+t.name} type="number" min="0.001" step="0.001" readOnly={!editing.has(v.id)} disabled={!canEdit||busy} value={d?.unit_price??pr?.unit_price??''} onChange={e=>edit(v.id,t.id,e.target.value)} className="w-24 border border-erp-border rounded p-1.5 bg-white dark:bg-gray-900 text-erp-text dark:text-gray-100 read-only:bg-gray-50 dark:read-only:bg-gray-800"/><div className="text-xs mt-1 text-erp-muted">{margin(costs[v.id],d?.unit_price??pr?.unit_price)===''?'—':margin(costs[v.id],d?.unit_price??pr?.unit_price)+'%'}</div><div className="text-xs mt-1">{d?<span className="text-amber-700">{ar?'تعديل غير محفوظ':'Unsaved'}</span>:pr?(pr.is_approved?<span className="text-green-700">{ar?'معتمد':'Approved'}</span>:<span className="text-amber-700">{ar?'مسودة':'Draft'} {canApprove&&employee&&<button disabled={busy} className="inline-flex items-center gap-1 text-erp-primary underline" onClick={()=>void perform(()=>approvePrice(pr.id,employee.id))}><Check size={12}/>{ar?'اعتماد':'Approve'}</button>}</span>):'—'}</div></>;}}))
       ] satisfies Column<(typeof variants)[number]>[])} />
       <ConfirmDialog open={!!deleteTarget} onClose={()=>setDeleteTarget(null)} onConfirm={confirmDelete} loading={busy} title={deleteTarget?.label??(ar?'حذف الأسعار':'Delete prices')} confirmLabel={ar?'حذف':'Delete'} message={ar?`حذف ${deleteTarget?.ids.length??0} سجل سعر سارٍ من القائمة وأي تعديل غير محفوظ متعلق به؟ لا يتم حذف المنتج أو الفواتير وعروض الأسعار السابقة.`:`Delete ${deleteTarget?.ids.length??0} active price records and related unsaved edits? Products and previous invoices and quotations are preserved.`}/>
     </div>
