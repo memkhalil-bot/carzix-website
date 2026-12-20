@@ -20,6 +20,8 @@ export interface Column<T> {
   hideable?: boolean;
   /** Column starts hidden in visibility control. */
   defaultHidden?: boolean;
+  /** Pin this identity column at the reading-direction start. */
+  pinned?: boolean;
 }
 
 export interface ServerPagination {
@@ -36,6 +38,21 @@ function colAlignClass(align?: string) {
   if (align === 'right' || align === 'end') return 'text-end';
   if (align === 'center') return 'text-center';
   return 'text-start';
+}
+
+/** Row actions always follow data; pin the most useful identity, not a numeric or action column. */
+export function isActionColumn<T>(col: Column<T>): boolean {
+  return /^(actions?|delete|remove|archive|controls?)$/i.test(String(col.key)) ||
+    /^(actions?|إجراءات|الإجراءات|العمليات|عمليات)$/i.test(col.header.trim()) ||
+    (String(col.key) === 'id' && !!col.render && !col.header.trim());
+}
+export function orderTableColumns<T>(columns: Column<T>[], hidden: Set<string>): Column<T>[] {
+  const visible = columns.filter(c => !hidden.has(String(c.key)));
+  const main = visible.filter(c => !isActionColumn(c));
+  const actions = visible.filter(isActionColumn);
+  const identities = ['product_name', 'products', 'product', 'name', 'full_name', 'customer_name', 'supplier_name', 'employee_name', 'invoice_number', 'order_number', 'quotation_number', 'sku', 'code'];
+  const primary = main.find(c => c.pinned) ?? identities.map(key => main.find(c => String(c.key) === key)).find(Boolean) ?? main[0];
+  return [...(primary ? [primary, ...main.filter(c => c !== primary)] : main), ...actions];
 }
 
 interface Props<T> {
@@ -161,7 +178,7 @@ export function DataTable<T extends object>({
   };
 
   // Search only columns shown by the table, not hidden database metadata.
-  const filterColumns = columns.filter(c => c.header && c.key !== 'actions' && c.key !== 'id' && !hiddenCols.has(String(c.key)));
+  const filterColumns = columns.filter(c => c.header && !isActionColumn(c) && c.key !== 'id' && !hiddenCols.has(String(c.key)));
   const filteredData = !query.trim() ? data : data.filter(row => {
     const needle = query.trim().toLocaleLowerCase();
     return filterColumns.some(c => {
@@ -204,7 +221,7 @@ export function DataTable<T extends object>({
 
   // Visible columns (filtered by hiddenCols)
   const visibleColumns = useMemo(
-    () => columns.filter(c => !hiddenCols.has(String(c.key))),
+    () => orderTableColumns(columns, hiddenCols),
     [columns, hiddenCols]
   );
 
@@ -258,7 +275,7 @@ export function DataTable<T extends object>({
         : String(getVal(row, String(col.key)) ?? '')
     );
 
-  const exportableCols = visibleColumns.filter(c => c.key !== 'actions' && c.key !== 'id');
+  const exportableCols = visibleColumns.filter(c => !isActionColumn(c) && c.key !== 'id');
 
   const handleExportCsv = () => {
     if (!exportFilename) return;
@@ -286,11 +303,18 @@ export function DataTable<T extends object>({
     });
   };
 
-  const hideableColumns = columns.filter(c => c.hideable !== false && c.key !== 'actions');
+  const hideableColumns = columns.filter(c => c.hideable !== false && !isActionColumn(c));
 
   const showBulkBar = canSelect && selectedKeys.size > 0;
   const showPagination = (isClientPaged || isServerPaged) && !loading;
   const colCount = visibleColumns.length + (canSelect ? 1 : 0);
+  const pinnedColumn = visibleColumns.find(c => !isActionColumn(c));
+  const pinClass = (col: Column<T>, header: boolean) => col === pinnedColumn ? clsx(
+    'sticky min-w-36 max-w-52 whitespace-normal break-words border-e border-erp-border dark:border-gray-700',
+    canSelect ? 'start-11' : 'start-0',
+    header ? 'z-30 bg-gray-50 dark:bg-gray-800' : 'z-10 bg-inherit'
+  ) : 'max-w-96';
+  const checkboxClass = 'sticky start-0 w-11 min-w-11 max-w-11 px-3 py-3 text-center';
 
   return (
     <div className="space-y-0" dir={ar ? 'rtl' : 'ltr'}>
@@ -382,8 +406,9 @@ export function DataTable<T extends object>({
 
       {/* Table */}
       <div
+        tabIndex={0} role="region" aria-label={ar ? 'جدول قابل للتمرير أفقيًا' : 'Horizontally scrollable table'}
         className={clsx(
-          'overflow-x-auto border border-erp-border dark:border-gray-700',
+          'overflow-x-auto max-w-full min-w-0 border border-erp-border dark:border-gray-700',
           (hasToolbar || showBulkBar) ? 'border-t-0' : '',
           !hasToolbar && !showBulkBar ? 'rounded-xl' : '',
           showPagination ? 'rounded-b-none' : 'rounded-b-xl',
@@ -392,16 +417,16 @@ export function DataTable<T extends object>({
           !showPagination && !hasToolbar && !showBulkBar ? 'rounded-xl' : ''
         )}
       >
-        <table className="w-full text-sm">
+        <table className="w-max min-w-full text-sm border-separate border-spacing-0">
           <thead
             className={clsx(
               'bg-gray-50 dark:bg-gray-800/60',
-              stickyHeader && 'sticky top-0 z-10'
+              stickyHeader && 'sticky top-0 z-30'
             )}
           >
             <tr>
               {canSelect && (
-                <th className="w-10 px-4 py-3">
+                <th className={clsx(checkboxClass, 'z-40 bg-gray-50 dark:bg-gray-800')}>
                   <input
                     ref={selectAllRef}
                     type="checkbox"
@@ -422,7 +447,7 @@ export function DataTable<T extends object>({
                     colAlignClass(col.align),
                     col.sortable &&
                       'cursor-pointer select-none hover:text-gray-700 dark:hover:text-gray-200',
-                    col.className
+                    col.className, pinClass(col, true)
                   )}
                 >
                   <span className="inline-flex items-center gap-1">
@@ -463,13 +488,13 @@ export function DataTable<T extends object>({
                     className={clsx(
                       'transition-colors',
                       isSelected
-                        ? 'bg-erp-primary/5 dark:bg-erp-primary/10'
+                        ? 'bg-slate-100 dark:bg-gray-800'
                         : 'bg-white dark:bg-gray-900',
-                      onRowClick && 'cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800/60'
+                      onRowClick && 'cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800'
                     )}
                   >
                     {canSelect && (
-                      <td className="w-10 px-4 py-3" onClick={e => e.stopPropagation()}>
+                      <td className={clsx(checkboxClass,'z-20 bg-inherit')} onClick={e => e.stopPropagation()}>
                         <input
                           type="checkbox"
                           checked={!!isSelected}
@@ -485,7 +510,7 @@ export function DataTable<T extends object>({
                         className={clsx(
                           'px-4 py-3 text-gray-800 dark:text-gray-200',
                           colAlignClass(col.align),
-                          col.className
+                          col.className, pinClass(col, false)
                         )}
                       >
                         {col.render
