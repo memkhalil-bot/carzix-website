@@ -1,6 +1,6 @@
 -- Initial stock reimport only; operational stock counts require normal accounting workflow.
 CREATE OR REPLACE FUNCTION public.erp_apply_initial_stock_count(p_rows jsonb)
-RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path TO '' AS $$
+RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path TO pg_catalog,public,pg_temp AS $
 DECLARE item record; stock public.inventory%ROWTYPE; rate numeric; unit_cost numeric; changed integer:=0;
 BEGIN
  IF auth.uid() IS NULL OR NOT erp_field_private.has_role(ARRAY['owner','admin']) OR NOT public.erp_has_permission('inventory','edit') THEN
