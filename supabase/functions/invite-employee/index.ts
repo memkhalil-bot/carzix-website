@@ -97,21 +97,22 @@ Deno.serve(async (req) => {
     const name=clean(body?.full_name), email=clean(body?.email).toLowerCase(), title=clean(body?.job_title);
     // Legacy UI can identify an explicitly named sales representative via job title.
     const inferred = /^(sales[ _-]?(rep|representative)|مندوب( مبيعات)?|مندوب المبيعات)$/i.test(title) ? 'sales_rep' : '';
-    const role = clean(body?.role) || inferred;
+    const selected = Array.isArray(body?.roles) ? [...new Set(body.roles.map(clean))] : [clean(body?.role) || inferred];
     if (!name || name.length>200 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length>254) return json({error:'Valid name and email required'},400);
-    if (!['sales_rep','viewer','sales','finance','warehouse'].includes(role)) return json({error:'Select a valid non-administrative employee role'},400);
+    if (!selected.length || selected.some(r=>!['sales_rep','viewer','sales','finance','warehouse','admin'].includes(r))) return json({error:'Select at least one valid employee role'},400);
+    if (selected.includes('admin') && !roles.includes('owner')) return json({error:'Only the owner can invite a full-access manager'},403);
     const {data:existing,error:lookupError} = await admin.from('employees').select('id').ilike('email',email.replace(/[%_\\]/g,'\\$&')).maybeSingle();
     if (lookupError) return json({error:'Could not check existing employees'},500);
     if (existing) return json({error:'Employee already exists'},409);
-    const {data:roleRow,error:roleError} = await admin.from('roles').select('id').eq('name',role).single();
-    if (roleError || !roleRow) return json({error:'Role is not configured'},500);
+    const {data:roleRows,error:roleError} = await admin.from('roles').select('id').in('name',selected);
+    if (roleError || roleRows?.length!==selected.length) return json({error:'Role is not configured'},500);
     const id=crypto.randomUUID();
     const {error:empError} = await admin.from('employees').insert({
-      id,employee_number:'EMP-'+id.toUpperCase(),full_name:name,full_name_ar:clean(body?.full_name_ar)||null,
+      id,full_name:name,full_name_ar:clean(body?.full_name_ar)||null,
       email,job_title:title||null,status:'invited',hire_date:new Date().toISOString().slice(0,10),
     });
     if (empError) { console.error('invite employee insert',empError.code); return json({error:empError.code==='23505'?'Employee already exists':'Could not create employee'},empError.code==='23505'?409:500); }
-    const {error:grantError}=await admin.from('employee_roles').insert({employee_id:id,role_id:roleRow.id,granted_by:actor.id});
+    const {error:grantError}=await admin.from('employee_roles').insert(roleRows.map(r=>({employee_id:id,role_id:r.id,granted_by:actor.id})));
     if (grantError) { await admin.from('employees').delete().eq('id',id).eq('status','invited'); return json({error:'Could not assign role'},500); }
     const {data:invited,error:inviteError}=await admin.auth.admin.inviteUserByEmail(email,{
       redirectTo:origin+'/erp/auth/accept',
