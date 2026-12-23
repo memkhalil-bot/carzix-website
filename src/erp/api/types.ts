@@ -240,6 +240,9 @@ export interface Employee {
 export interface ProductRequest {
   id: string; requester_name: string | null; requester_email: string | null;
   product_name: string | null; notes: string | null;
+  request_number: string; requester_phone: string | null; requester_whatsapp: string | null;
+  quantity: number | null; company: string | null; city: string | null; business_type: string | null;
+  converted_to_quotation_id: string | null;
   status: string; created_at: string;
 }
 
