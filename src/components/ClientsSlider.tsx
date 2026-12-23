@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { supabase } from "@/lib/supabase";
+import { websiteSupabase as supabase } from "@/lib/supabase";
 import type { Client } from "@/lib/types";
 import { useLang } from "@/contexts/LanguageContext";
 
@@ -9,7 +9,7 @@ export default function ClientsSlider() {
 
   useEffect(() => {
     supabase
-      .from("clients")
+      .from("website_partner_logos")
       .select("*")
       .eq("active", true)
       .order("display_order")

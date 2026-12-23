@@ -1,5 +1,20 @@
 {
   "rewrites": [
-    { "source": "/(.*)", "destination": "/index.html" }
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ],
+  "redirects": [
+    {
+      "source": "/admin/:path*",
+      "destination": "https://erp.carzix.qa/erp",
+      "permanent": false
+    },
+    {
+      "source": "/erp/:path*",
+      "destination": "https://erp.carzix.qa/erp",
+      "permanent": false
+    }
   ]
 }

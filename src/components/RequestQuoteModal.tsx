@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, CheckCircle, Loader2 } from "lucide-react";
-import { supabase } from "@/lib/supabase";
+import { websiteSupabase as supabase } from "@/lib/supabase";
 import { trackEvent } from "@/lib/analytics";
 import { trackEvent as trackInternalEvent } from "@/lib/internalAnalytics";
 import { useLang } from "@/contexts/LanguageContext";
-import { type DisplayProduct, isDbProduct, productName } from "@/lib/productHelpers";
+import { type DisplayProduct, isDbProduct, productName, productSizes } from "@/lib/productHelpers";
 import {
   validateName,
   validateEmail,
@@ -30,6 +30,8 @@ interface RequestForm {
   customer_name: string;
   email: string;
   phone: string;
+  whatsapp: string;
+  size: string;
   product_name: string;
   product_id: string;
   quantity: string;
@@ -43,6 +45,8 @@ interface FormErrors {
   customer_name?: string;
   email?: string;
   phone?: string;
+  whatsapp?: string;
+  size?: string;
   quantity?: string;
   notes?: string;
   company_name?: string;
@@ -54,6 +58,8 @@ const emptyForm: RequestForm = {
   customer_name: "",
   email: "",
   phone: "",
+  whatsapp: "",
+  size: "",
   product_name: "",
   product_id: "",
   quantity: "1",
@@ -79,7 +85,8 @@ export default function RequestQuoteModal({ product, onClose }: RequestQuoteModa
   useEffect(() => {
     if (!product) return;
     const nameEn = isDbProduct(product) ? product.name : product.nameEn;
-    setForm({ ...emptyForm, product_name: nameEn, product_id: product.id });
+    const sizes=productSizes(product);
+    setForm({ ...emptyForm, product_name: nameEn, product_id: product.id, size: sizes.length===1?sizes[0]:'' });
     setSubmitted(false);
     setError("");
     setErrors({});
@@ -99,6 +106,10 @@ export default function RequestQuoteModal({ product, onClose }: RequestQuoteModa
     if (emailErr) errs.email = isAr ? emailErr.ar : emailErr.en;
     const phoneErr = validatePhone(form.phone);
     if (phoneErr) errs.phone = isAr ? phoneErr.ar : phoneErr.en;
+    if(!form.phone.trim()) errs.phone=t('Phone is required','رقم الهاتف مطلوب');
+    const whatsappErr=validatePhone(form.whatsapp);
+    if(whatsappErr) errs.whatsapp=isAr?whatsappErr.ar:whatsappErr.en;
+    if(productSizes(product).length&&!productSizes(product).includes(form.size)) errs.size=t('Select a size','اختر الحجم');
     const qtyErr = validateQuantity(form.quantity);
     if (qtyErr) errs.quantity = isAr ? qtyErr.ar : qtyErr.en;
     const notesErr = validateNotes(form.notes);
@@ -119,32 +130,17 @@ export default function RequestQuoteModal({ product, onClose }: RequestQuoteModa
     setSubmitting(true);
     setError("");
 
-    const basePayload = {
-      customer_name: form.customer_name,
-      email: form.email,
-      phone: form.phone || "",
-      product_id: isDbProduct(product) ? product.id : null,
-      product_name: form.product_name,
-      quantity: parseInt(form.quantity) || 1,
-      notes: form.notes || null,
-    };
-    const extendedPayload = {
-      ...basePayload,
-      company_name: form.company_name,
-      city: form.city,
-      business_type: form.business_type,
-    };
-
-    console.log("[QuoteForm] Submitting quote request", extendedPayload);
-
-    let { error: err } = await supabase.from("product_requests").insert(extendedPayload).select();
-
-    if (err && (err.code === "PGRST204" || /column .* does not exist/i.test(err.message))) {
-      console.warn("[QuoteForm] Extended fields not yet supported by schema, retrying with base payload", err);
-      ({ error: err } = await supabase.from("product_requests").insert(basePayload).select());
-    }
-
-    console.log("[QuoteForm] Insert result", { error: err });
+    const requestId=crypto.randomUUID();
+    const { error: err } = await supabase.from("product_requests").insert({
+      id:requestId, request_number:"WEB-"+requestId,
+      client_name:form.customer_name.trim(), client_email:form.email.trim(),
+      client_phone:form.phone.trim(), client_whatsapp:form.whatsapp.trim()||null,
+      client_company:form.company_name.trim(), client_city:form.city.trim(),
+      client_business_type:form.business_type, source_lang:isAr?"ar":"en",
+      requested_product_id:isDbProduct(product)?product.id:null,
+      products_summary:[form.product_name,form.size].filter(Boolean).join(" — "),
+      requested_quantity:Number(form.quantity), message:form.notes.trim()||null,
+    });
 
     setSubmitting(false);
     if (err) {
@@ -242,16 +238,23 @@ export default function RequestQuoteModal({ product, onClose }: RequestQuoteModa
                   </div>
                   <div>
                     <label className="block text-white/55 text-xs font-medium mb-1.5">
-                      {t("Phone", "رقم الهاتف")}
+                      {t("Phone *", "رقم الهاتف *")}
                     </label>
                     <input
                       type="tel"
+                      required
                       value={form.phone}
                       onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
                       className={inputCls}
                       placeholder="+974 XXXX XXXX"
                     />
                     {errors.phone && <p className="text-red-400 text-xs mt-1">{errors.phone}</p>}
+                  </div>
+                  <div>
+                    <label className="block text-white/55 text-xs font-medium mb-1.5">{t("WhatsApp number (if available)", "رقم واتساب (إن وجد)")}</label>
+                    <input type="tel" value={form.whatsapp} onChange={e=>setForm(f=>({...f,whatsapp:e.target.value}))} className={inputCls} placeholder="+974 XXXX XXXX" />
+                    <button type="button" onClick={()=>setForm(f=>({...f,whatsapp:f.phone}))} className="text-sm text-[#A29475] mt-1">{t("Use phone number","نفس رقم الهاتف")}</button>
+                    {errors.whatsapp&&<p className="text-red-400 text-xs mt-1">{errors.whatsapp}</p>}
                   </div>
                   <div>
                     <label className="block text-white/55 text-xs font-medium mb-1.5">
@@ -264,6 +267,11 @@ export default function RequestQuoteModal({ product, onClose }: RequestQuoteModa
                       className={inputCls + " cursor-not-allowed opacity-60"}
                     />
                   </div>
+                  {productSizes(product).length>0&&<div>
+                    <label className="block text-white/55 text-xs font-medium mb-1.5">{t("Size *","الحجم *")}</label>
+                    <select required value={form.size} onChange={e=>setForm(f=>({...f,size:e.target.value}))} className={inputCls}><option value="" className="bg-zinc-900">{t("Select size","اختر الحجم")}</option>{productSizes(product).map(size=><option key={size} value={size} className="bg-zinc-900">{size}</option>)}</select>
+                    {errors.size&&<p className="text-red-400 text-xs mt-1">{errors.size}</p>}
+                  </div>}
                   <div>
                     <label className="block text-white/55 text-xs font-medium mb-1.5">
                       {t("Company Name *", "اسم الشركة *")}
