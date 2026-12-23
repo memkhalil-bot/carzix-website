@@ -14,7 +14,7 @@ import { trackEvent } from "@/lib/analytics";
 import { trackEvent as trackInternalEvent } from "@/lib/internalAnalytics";
 import { fadeUp, blurUp, fadeScale, staggerSlow as stagger } from "@/lib/motion";
 import { useLang } from "@/contexts/LanguageContext";
-import { supabase } from "@/lib/supabase";
+import { websiteSupabase as supabase } from "@/lib/supabase";
 import { staticProducts, staticCategories } from "@/lib/products";
 import type { Product } from "@/lib/types";
 
@@ -33,9 +33,12 @@ export default function Home() {
 
   useEffect(() => {
     supabase
-      .from("products")
+      .from("website_catalog")
       .select("*")
       .eq("status", "active")
+      .order("is_featured", { ascending: false })
+      .order("display_order", { ascending: true })
+      .order("name", { ascending: true })
       .limit(6)
       .then(
         ({ data }) => {

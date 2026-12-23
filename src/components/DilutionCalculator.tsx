@@ -4,7 +4,7 @@ import { motion } from "framer-motion";
 import { ChevronRight, FlaskConical, Info, Loader2 } from "lucide-react";
 import { fadeUp, stagger } from "@/lib/motion";
 import { useLang } from "@/contexts/LanguageContext";
-import { supabase } from "@/lib/supabase";
+import { websiteSupabase as supabase } from "@/lib/supabase";
 import type { Product } from "@/lib/types";
 
 const DEFAULT_SIZES_L = [1, 5, 20];
@@ -42,7 +42,7 @@ export default function DilutionCalculator() {
 
   useEffect(() => {
     supabase
-      .from("products")
+      .from("website_catalog")
       .select("*")
       .eq("status", "active")
       .then(
