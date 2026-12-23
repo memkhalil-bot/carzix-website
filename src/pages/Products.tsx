@@ -5,7 +5,7 @@ import { Loader2, Package, Filter } from "lucide-react";
 import DilutionCalculator from "@/components/DilutionCalculator";
 import RequestQuoteModal from "@/components/RequestQuoteModal";
 import Seo from "@/components/Seo";
-import { supabase } from "@/lib/supabase";
+import { websiteSupabase as supabase } from "@/lib/supabase";
 import { trackEvent } from "@/lib/analytics";
 import { trackEvent as trackInternalEvent } from "@/lib/internalAnalytics";
 import type { Product } from "@/lib/types";
@@ -32,7 +32,7 @@ export default function Products() {
 
   useEffect(() => {
     supabase
-      .from("products")
+      .from("website_catalog")
       .select("*")
       .eq("status", "active")
       .order("display_order", { ascending: true })

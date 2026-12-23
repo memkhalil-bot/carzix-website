@@ -4,7 +4,7 @@ import { motion } from "framer-motion";
 import { ChevronRight, CheckCircle, Loader2, Package } from "lucide-react";
 import Seo from "@/components/Seo";
 import RequestQuoteModal from "@/components/RequestQuoteModal";
-import { supabase } from "@/lib/supabase";
+import { websiteSupabase as supabase } from "@/lib/supabase";
 import { trackEvent } from "@/lib/analytics";
 import { trackEvent as trackInternalEvent } from "@/lib/internalAnalytics";
 import type { Product } from "@/lib/types";
@@ -33,7 +33,7 @@ export default function ProductDetail() {
 
   useEffect(() => {
     supabase
-      .from("products")
+      .from("website_catalog")
       .select("*")
       .eq("status", "active")
       .then(

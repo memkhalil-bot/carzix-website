@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { Phone, Mail, MapPin, CheckCircle, Loader2, Instagram } from "lucide-react";
-import { supabase } from "@/lib/supabase";
+import { websiteSupabase as supabase } from "@/lib/supabase";
 import { trackEvent, type AnalyticsEvent } from "@/lib/analytics";
 import { trackEvent as trackInternalEvent } from "@/lib/internalAnalytics";
 import { fadeUp, stagger } from "@/lib/motion";
@@ -76,10 +76,10 @@ export default function Contact() {
     setError("");
 
     const { error: err } = await supabase.from("contact_messages").insert({
-      full_name: form.full_name,
-      email: form.email,
-      phone: form.phone || "",
-      message: form.message,
+      name: form.full_name.trim(),
+      email: form.email.trim(),
+      phone: form.phone.trim() || null,
+      message: form.message.trim(),
     });
 
     setSubmitting(false);
