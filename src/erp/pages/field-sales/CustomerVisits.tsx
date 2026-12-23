@@ -40,6 +40,7 @@ export function CustomerVisits() {
   const { lang } = useLang();
   const ar = lang === 'ar';
   const { employee } = useAuth();
+  const isManager = employee?.roles.some(role => role === 'owner' || role === 'admin') ?? false;
   const isRep = employee?.roles.includes('sales_rep') ?? false;
   const [visitReady,setVisitReady] = useState(false);
   const [requestId,setRequestId] = useState(()=>crypto.randomUUID());
@@ -90,7 +91,7 @@ export function CustomerVisits() {
           id, visit_number, employee_id, customer_name,
           visit_date, purpose, outcome,
           notes, lat, lng, address_snapshot, next_visit_date,
-          employees(full_name, full_name_ar),
+          employees!customer_visits_employee_id_fkey(full_name, full_name_ar),
           visit_photos(id)
         `)
         .order('visit_time', { ascending: false })
@@ -106,12 +107,17 @@ export function CustomerVisits() {
     } finally {
       setLoading(false);
     }
-    if(isRep){
+    if(isManager){
+      const [catalog,capability]=await Promise.all([supabase.from('customers').select('id,name,name_ar,phone').eq('is_active',true).order('name'),supabase.rpc('erp_field_sales_capabilities')]);
+      setCustomers(catalog.data??[]);
+      setVisitReady(!capability.error&&capability.data?.visits===true&&!catalog.error);
+      if(catalog.error||capability.error) setMsg(ar?'تعذر تحميل صلاحية تسجيل الزيارة أو العملاء.':'Could not load visit permissions or customers.');
+    } else if(isRep){
       const [catalog,capability]=await Promise.all([supabase.rpc('erp_field_invoice_catalog'),supabase.rpc('erp_field_sales_capabilities')]);
       setCustomers(catalog.data?.customers??[]);
       setVisitReady(!capability.error&&capability.data?.visits===true&&!catalog.error);
     } else setVisitReady(false);
-  }, [ar,isRep]);
+  }, [ar,isRep,isManager]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -227,9 +233,9 @@ export function CustomerVisits() {
   };
 
   const filtered = rows.filter(r =>
-    r.customer_name.toLowerCase().includes(search.toLowerCase()) ||
+    (r.customer_name??'').toLowerCase().includes(search.toLowerCase()) ||
     r.rep_name.toLowerCase().includes(search.toLowerCase()) ||
-    r.visit_number.toLowerCase().includes(search.toLowerCase())
+    (r.visit_number??'').toLowerCase().includes(search.toLowerCase())
   );
 
   const columns: Column<Visit>[] = [
@@ -284,7 +290,7 @@ export function CustomerVisits() {
           <button
             disabled={!visitReady}
             onClick={() => { resetForm(); setDetailVisit(null); setCreating(true); setDrawerOpen(true); }}
-            className="flex items-center gap-2 bg-erp-primary hover:bg-erp-primary-hover text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors"
+            className="flex items-center gap-2 bg-erp-primary hover:bg-erp-primary-hover text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors disabled:opacity-50"
           >
             <Plus className="w-4 h-4" />
             {ar ? 'تسجيل زيارة' : 'Log Visit'}

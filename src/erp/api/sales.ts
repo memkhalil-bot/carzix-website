@@ -12,10 +12,13 @@ export async function fetchQuotations(): Promise<Quotation[]> {
 }
 
 export async function createQuotation(fields: {
-  customer_id: string; expiry_date?: string; notes?: string; quantityPolicy?: boolean;
+  customer_id: string; expiry_date?: string; notes?: string; quantityPolicy?: boolean; requestId?: string;
   items: { variant_id: string; quantity: number; unit_price: number; discount_pct: number }[];
 }) {
-  const {data,error}=await supabase.rpc(fields.quantityPolicy?'create_erp_quantity_quotation_draft':'create_erp_quotation_draft',{p_customer_id:fields.customer_id,p_expiry_date:fields.expiry_date||null,p_notes:fields.notes||null,p_items:fields.items});
+  const params = {p_customer_id:fields.customer_id,p_expiry_date:fields.expiry_date||null,p_notes:fields.notes||null,p_items:fields.items};
+  const {data,error}=fields.requestId
+    ? await supabase.rpc('erp_create_quotation_from_request',{...params,p_request_id:fields.requestId,p_quantity_policy:!!fields.quantityPolicy})
+    : await supabase.rpc(fields.quantityPolicy?'create_erp_quantity_quotation_draft':'create_erp_quotation_draft',params);
   if(error)throw error;
   return data;
 
