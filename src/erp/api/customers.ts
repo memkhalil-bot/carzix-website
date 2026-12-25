@@ -49,3 +49,63 @@ export async function deleteCustomersSafely(ids: string[]): Promise<void> {
   const {error}=await supabase.rpc('erp_delete_unlinked_customers',{p_customer_ids:ids});
   if(error)throw error;
 }
+
+export interface CustomerLinkCounts {
+  invoices: number;
+  orders: number;
+  deliveries: number;
+  credits: number;
+  returns: number;
+  quotations: number;
+  visits: number;
+  hasFinancial: boolean;
+}
+
+export async function checkCustomerLinks(id: string): Promise<CustomerLinkCounts> {
+  const [inv, ord, del, cred, ret, quo, vis] = await Promise.all([
+    supabase.from('sales_invoices').select('id', { count: 'exact', head: true }).eq('customer_id', id),
+    supabase.from('sales_orders').select('id', { count: 'exact', head: true }).eq('customer_id', id),
+    supabase.from('delivery_notes').select('id', { count: 'exact', head: true }).eq('customer_id', id),
+    supabase.from('credit_notes').select('id', { count: 'exact', head: true }).eq('customer_id', id),
+    supabase.from('sales_returns').select('id', { count: 'exact', head: true }).eq('customer_id', id),
+    supabase.from('quotations').select('id', { count: 'exact', head: true }).eq('customer_id', id),
+    supabase.from('customer_visits').select('id', { count: 'exact', head: true }).eq('customer_id', id),
+  ]);
+  const invoices   = inv.count ?? 0;
+  const orders     = ord.count ?? 0;
+  const deliveries = del.count ?? 0;
+  const credits    = cred.count ?? 0;
+  const returns    = ret.count ?? 0;
+  const quotations = quo.count ?? 0;
+  const visits     = vis.count ?? 0;
+  return {
+    invoices, orders, deliveries, credits, returns, quotations, visits,
+    hasFinancial: (invoices + orders + deliveries + credits + returns) > 0,
+  };
+}
+
+// Force-deletes a single customer who has NO financial records.
+// Cascades: quotation_items → quotations → customer_visits → customer_contacts → customer
+export async function forceDeleteCustomer(id: string): Promise<void> {
+  const links = await checkCustomerLinks(id);
+  if (links.hasFinancial) throw new Error('CUSTOMER_HAS_FINANCIAL_RECORDS');
+
+  // 1. quotation items
+  const { data: quots } = await supabase.from('quotations').select('id').eq('customer_id', id);
+  if (quots?.length) {
+    const quotIds = quots.map(q => q.id);
+    const { error: qiErr } = await supabase.from('quotation_items').delete().in('quotation_id', quotIds);
+    if (qiErr) throw qiErr;
+    const { error: qErr } = await supabase.from('quotations').delete().in('id', quotIds);
+    if (qErr) throw qErr;
+  }
+  // 2. visits
+  const { error: vErr } = await supabase.from('customer_visits').delete().eq('customer_id', id);
+  if (vErr) throw vErr;
+  // 3. contacts
+  const { error: cErr } = await supabase.from('customer_contacts').delete().eq('customer_id', id);
+  if (cErr) throw cErr;
+  // 4. customer
+  const { error: dErr } = await supabase.from('customers').delete().eq('id', id);
+  if (dErr) throw dErr;
+}

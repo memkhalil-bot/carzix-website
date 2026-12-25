@@ -9,7 +9,7 @@ import { Drawer } from '../../components/ui/Drawer';
 import { FormField } from '../../components/ui/FormField';
 import { useLang } from '../../contexts/LangContext';
 import { t } from '../../i18n';
-import { fetchCustomers, upsertCustomer, savePrimaryContact, deleteCustomersSafely } from '../../api/customers';
+import { fetchCustomers, upsertCustomer, savePrimaryContact, deleteCustomersSafely, checkCustomerLinks, forceDeleteCustomer, type CustomerLinkCounts } from '../../api/customers';
 import { fetchPriceTiers } from '../../api/products';
 import type { Customer, PriceTier } from '../../api/types';
 import { fmtQAR } from '../../lib/format';
@@ -21,6 +21,9 @@ export function CustomerList() {
   const canDelete=!!employee?.roles.some(r=>r==='owner'||r==='admin')&&hasPermission('sales','delete')&&canEdit;
   const [selected,setSelected]=useState<Set<string>>(new Set());
   const [deleteIds,setDeleteIds]=useState<string[]>([]);
+  const [linkInfo,setLinkInfo]=useState<CustomerLinkCounts|null>(null);
+  const [linkChecking,setLinkChecking]=useState(false);
+  const [forceId,setForceId]=useState<string|null>(null);
   const [tiers, setTiers] = useState<PriceTier[]>([]);
   const [contactName, setContactName] = useState('');
   const [contactId, setContactId] = useState<string>();
@@ -62,12 +65,55 @@ export function CustomerList() {
     }
   };
 
-  const handleDelete=async()=>{
-    if(!canDelete||!deleteIds.length||saving)return;
-    setSaving(true);setMsg('');
-    try {await deleteCustomersSafely(deleteIds);setDeleteIds([]);setSelected(new Set());load();}
-    catch(e){const message=String((e as {message?:string})?.message??e);setMsg(message.includes('CUSTOMER_HAS_HISTORY')||message.includes('foreign key')?(isAr?'لا يمكن حذف عميل له فواتير أو عروض أو زيارات أو حركات مرتبطة.':'Customers with linked documents or visits cannot be deleted.'):message);setDeleteIds([]);}
-    finally{setSaving(false);}
+  // Single-customer delete: check links first, then show details
+  const requestDelete = async (id: string) => {
+    if (!canDelete) return;
+    setMsg('');
+    if (deleteIds.length > 1) { setDeleteIds([id]); return; } // bulk path handled separately
+    setLinkChecking(true);
+    try {
+      const links = await checkCustomerLinks(id);
+      setLinkInfo(links);
+      setDeleteIds([id]);
+    } catch { setDeleteIds([id]); setLinkInfo(null); }
+    finally { setLinkChecking(false); }
+  };
+
+  const handleDelete = async () => {
+    if (!canDelete || !deleteIds.length || saving) return;
+    setSaving(true); setMsg('');
+    try {
+      await deleteCustomersSafely(deleteIds);
+      setDeleteIds([]); setLinkInfo(null); setSelected(new Set()); load();
+    } catch (e) {
+      const message = String((e as {message?:string})?.message ?? e);
+      if (message.includes('CUSTOMER_HAS_HISTORY') || message.includes('foreign key')) {
+        // If single customer and no financial records, offer force delete
+        if (deleteIds.length === 1 && linkInfo && !linkInfo.hasFinancial) {
+          setForceId(deleteIds[0]);
+        } else {
+          setMsg(isAr ? 'لا يمكن حذف عميل له سجلات مالية مرتبطة. يرجى مراجعة الفواتير والطلبات أولاً.' : 'Cannot delete a customer with linked financial records. Please review their invoices and orders first.');
+        }
+        setDeleteIds([]);
+      } else {
+        setMsg(message);
+        setDeleteIds([]);
+      }
+    } finally { setSaving(false); }
+  };
+
+  const handleForceDelete = async () => {
+    if (!forceId || saving) return;
+    setSaving(true); setMsg('');
+    try {
+      await forceDeleteCustomer(forceId);
+      setForceId(null); setLinkInfo(null); setSelected(new Set()); load();
+    } catch (e: any) {
+      setMsg(e.message === 'CUSTOMER_HAS_FINANCIAL_RECORDS'
+        ? (isAr ? 'لا يمكن الحذف: يوجد سجلات مالية مرتبطة بهذا العميل.' : 'Cannot delete: this customer has linked financial records.')
+        : String(e.message ?? e));
+      setForceId(null);
+    } finally { setSaving(false); }
   };
   const columns: Column<Customer>[] = [
     { key: 'customer_number', header: t('customers.code', lang), sortable: true },
@@ -90,7 +136,7 @@ export function CustomerList() {
     },
     {key:'actions',header:t('common.actions',lang),hideable:false,render:r=><div className="flex items-center gap-3">
       {canEdit&&<button type="button" onClick={e=>{e.stopPropagation();openEdit(r);}} className="inline-flex items-center gap-1 text-erp-primary text-xs"><Pencil size={14}/>{isAr?'تعديل':'Edit'}</button>}
-      {canDelete&&<button type="button" onClick={e=>{e.stopPropagation();setDeleteIds([r.id]);}} className="inline-flex items-center gap-1 text-red-700 text-xs"><Trash2 size={14}/>{isAr?'حذف':'Delete'}</button>}
+      {canDelete&&<button type="button" disabled={linkChecking} onClick={e=>{e.stopPropagation();void requestDelete(r.id);}} className="inline-flex items-center gap-1 text-red-700 text-xs disabled:opacity-50"><Trash2 size={14}/>{isAr?'حذف':'Delete'}</button>}
     </div>},
   ];
 
@@ -111,8 +157,41 @@ export function CustomerList() {
           renderBulkActions={canDelete?(keys)=> <button onClick={()=>setDeleteIds([...keys])} className="inline-flex items-center gap-1 text-red-700 text-sm"><Trash2 size={14}/>{isAr?'حذف المحدد':'Delete selected'}</button>:undefined} stickyHeader defaultPageSize={25} exportFilename="customers" lang={lang} />
       </div>
 
-      <ConfirmDialog open={deleteIds.length>0} onClose={()=>setDeleteIds([])} onConfirm={handleDelete} loading={saving}
-        title={isAr?'حذف العملاء':'Delete customers'} message={isAr?`حذف ${deleteIds.length} عميل؟ لن يتم حذف أي عميل مرتبط بمعاملات أو زيارات سابقة.`:`Delete ${deleteIds.length} customer(s)? Customers with linked transactions or visits will not be deleted.`} />
+      {/* Normal delete confirm — shows link breakdown for single customer */}
+      <ConfirmDialog
+        open={deleteIds.length > 0}
+        onClose={() => { setDeleteIds([]); setLinkInfo(null); }}
+        onConfirm={handleDelete}
+        loading={saving}
+        title={isAr ? 'حذف العميل' : 'Delete customer'}
+        message={
+          deleteIds.length === 1 && linkInfo && linkInfo.hasFinancial
+            ? (isAr
+                ? `⚠️ لا يمكن حذف هذا العميل لوجود سجلات مالية مرتبطة:\n• فواتير: ${linkInfo.invoices}\n• طلبات: ${linkInfo.orders}\n• مذكرات: ${linkInfo.credits + linkInfo.returns}\n\nيجب حذف هذه السجلات أولاً قبل حذف العميل.`
+                : `⚠️ This customer cannot be deleted due to linked financial records:\n• Invoices: ${linkInfo.invoices}\n• Orders: ${linkInfo.orders}\n• Credit/returns: ${linkInfo.credits + linkInfo.returns}\n\nPlease resolve these records first.`)
+            : deleteIds.length === 1 && linkInfo && (linkInfo.quotations > 0 || linkInfo.visits > 0)
+            ? (isAr
+                ? `سيتم حذف هذا العميل مع ${linkInfo.quotations > 0 ? `${linkInfo.quotations} عرض سعر` : ''}${linkInfo.quotations > 0 && linkInfo.visits > 0 ? ' و' : ''}${linkInfo.visits > 0 ? ` ${linkInfo.visits} زيارة` : ''}. هل تريد المتابعة؟`
+                : `This customer has ${linkInfo.quotations > 0 ? `${linkInfo.quotations} quotation(s)` : ''}${linkInfo.quotations > 0 && linkInfo.visits > 0 ? ' and ' : ''}${linkInfo.visits > 0 ? `${linkInfo.visits} visit(s)` : ''}. Continue with deletion?`)
+            : isAr
+            ? `حذف ${deleteIds.length > 1 ? `${deleteIds.length} عملاء` : 'هذا العميل'} نهائياً؟`
+            : `Permanently delete ${deleteIds.length > 1 ? `${deleteIds.length} customers` : 'this customer'}?`
+        }
+      />
+
+      {/* Force-delete confirm — only reaches here for non-financial linked records */}
+      <ConfirmDialog
+        open={!!forceId}
+        onClose={() => setForceId(null)}
+        onConfirm={handleForceDelete}
+        loading={saving}
+        title={isAr ? '⚠️ تأكيد الحذف النهائي' : '⚠️ Confirm force delete'}
+        message={
+          isAr
+            ? `هذا الإجراء لا يمكن التراجع عنه. سيتم حذف العميل مع جميع عروض أسعاره وزياراته بشكل نهائي.\n\nهل أنت متأكد تماماً؟`
+            : `This action cannot be undone. The customer and all their quotations and visits will be permanently deleted.\n\nAre you absolutely sure?`
+        }
+      />
       <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)}
         title={editing.id ? t('common.edit', lang) : t('customers.add', lang)}
         footer={
