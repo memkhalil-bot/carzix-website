@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
+import { useEffect, useState, useRef } from 'react';
+import { Plus, Trash2, Upload, Download } from 'lucide-react';
 import { Shell } from '../../components/layout/Shell';
 import { DataTable, type Column } from '../../components/ui/DataTable';
 import { StatusPill } from '../../components/ui/StatusPill';
@@ -31,6 +31,7 @@ export function PurchaseOrderList() {
   const [items, setItems] = useState<LineItem[]>([{ variant_id: '', quantity_ordered: 1, unit_cost_usd: 0 }]);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState('');
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const load = () => {
     setLoading(true);
@@ -54,6 +55,61 @@ export function PurchaseOrderList() {
   const updateLine = (i: number, key: keyof LineItem, val: string | number) =>
     setItems(prev => prev.map((l, idx) => idx === i ? { ...l, [key]: val } : l));
   const removeLine = (i: number) => setItems(prev => prev.filter((_, idx) => idx !== i));
+
+  const downloadTemplate = () => {
+    const header = isAr
+      ? 'الرمز (SKU),اسم المنتج,المقاس,الكمية,سعر_الوحدة_USD\n'
+      : 'sku,product_name,size,quantity,unit_cost_usd\n';
+    const rows = variants.map(v => {
+      const name = isAr ? (v.products?.name_ar || v.products?.name || '') : (v.products?.name || '');
+      const sku = v.sku || '';
+      const size = v.size || '';
+      return `${sku},${name},${size},0,0.00`;
+    }).join('\n');
+    const csv = '\uFEFF' + header + rows;
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = isAr ? 'قالب-اصناف-امر-الشراء.csv' : 'po-items-template.csv';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const importFromCsv = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const raw = ev.target?.result as string;
+      const text = raw.replace(/^\uFEFF/, '');
+      const lines = text.trim().split(/\r?\n/);
+      if (lines.length < 2) return;
+      const dataLines = lines.slice(1);
+      const newItems: LineItem[] = [];
+      const notFound: string[] = [];
+      for (const line of dataLines) {
+        const cols = line.split(',').map(c => c.trim().replace(/^"|"$/g, ''));
+        const [sku, , , qty, cost] = cols;
+        if (!sku) continue;
+        const quantity = parseInt(qty) || 0;
+        if (quantity === 0) continue;
+        const variant = variants.find(v => v.sku === sku);
+        if (!variant) { notFound.push(sku); continue; }
+        newItems.push({ variant_id: variant.id, quantity_ordered: quantity, unit_cost_usd: parseFloat(cost) || 0 });
+      }
+      if (newItems.length > 0) {
+        setItems(prev => {
+          const existing = prev.filter(i => i.variant_id);
+          return existing.length > 0 ? [...existing, ...newItems] : newItems;
+        });
+      }
+      if (notFound.length > 0) setMsg((isAr ? 'SKU غير موجود: ' : 'SKU not found: ') + notFound.join(', '));
+      else if (newItems.length > 0) setMsg('');
+    };
+    reader.readAsText(file, 'utf-8');
+    e.target.value = '';
+  };
 
   const handleSave = async () => {
     if (!form.supplier_id) return;
@@ -148,7 +204,18 @@ export function PurchaseOrderList() {
           <div className="mt-4">
             <div className="flex items-center justify-between mb-2">
               <p className="text-sm font-medium text-gray-700 dark:text-gray-300">{lang === 'ar' ? 'الأصناف' : 'Line Items'}</p>
-              <button onClick={addLine} className="text-xs text-erp-primary hover:underline">+ {lang === 'ar' ? 'إضافة صنف' : 'Add line'}</button>
+              <div className="flex items-center gap-3">
+                <button type="button" onClick={downloadTemplate}
+                  className="text-xs text-erp-muted hover:text-erp-primary flex items-center gap-1 transition-colors">
+                  <Download size={12} /> {lang === 'ar' ? 'تحميل قالب' : 'Template'}
+                </button>
+                <button type="button" onClick={() => fileInputRef.current?.click()}
+                  className="text-xs text-erp-muted hover:text-erp-primary flex items-center gap-1 transition-colors">
+                  <Upload size={12} /> {lang === 'ar' ? 'استيراد' : 'Import'}
+                </button>
+                <input ref={fileInputRef} type="file" accept=".csv" className="hidden" onChange={importFromCsv} />
+                <button onClick={addLine} className="text-xs text-erp-primary hover:underline">+ {lang === 'ar' ? 'إضافة صنف' : 'Add line'}</button>
+              </div>
             </div>
             <div className="space-y-2">
               {items.map((item, i) => (
