@@ -52,7 +52,7 @@ export async function convertQuotationToOrder(quotationId: string): Promise<stri
     quotation_id: quotationId,
     items,
   });
-  await supabase.from('quotations').update({ status: 'accepted' }).eq('id', quotationId).neq('status', 'accepted');
+  await supabase.from('quotations').update({ status: 'approved' }).eq('id', quotationId).eq('status', 'draft');
   return so.id as string;
 }
 
