@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Plus } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
 import { Shell } from '../../components/layout/Shell';
 import { DataTable, type Column } from '../../components/ui/DataTable';
 import { StatusPill } from '../../components/ui/StatusPill';
@@ -81,7 +81,7 @@ export function PurchaseOrderList() {
       },
     },
     { key: 'order_date', header: t('procurement.orderDate', lang), render: r => fmtDate(r.order_date) },
-    { key: 'status', header: t('common.status', lang), render: r => <StatusPill status={r.status} label={r.status} /> },
+    { key: 'status', header: t('common.status', lang), render: r => <StatusPill status={r.status} lang={lang} /> },
     { key: 'currency', header: t('suppliers.currency', lang) },
     { key: 'total_usd', header: t('procurement.totalUSD', lang), align: 'right', sortable: true, render: r => fmtUSD(r.total_usd) },
   ];
@@ -120,10 +120,15 @@ export function PurchaseOrderList() {
       <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)} title={t('procurement.addPO', lang)} width="w-[560px]"
         footer={
           <>
-            <button onClick={() => setDrawerOpen(false)} className="px-4 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg text-gray-700 dark:text-gray-300">{t('common.cancel', lang)}</button>
+            <button onClick={() => setDrawerOpen(false)} className="px-4 py-2 text-sm border border-erp-border dark:border-gray-600 rounded-lg text-erp-text dark:text-gray-300">{t('common.cancel', lang)}</button>
             <button onClick={handleSave} disabled={saving}
               className="px-4 py-2 text-sm bg-erp-primary hover:bg-erp-primary-hover text-white rounded-lg font-medium disabled:opacity-50">
-              {saving ? t('common.loading', lang) : t('common.save', lang)}
+              {saving ? (
+                <span className="flex items-center gap-2">
+                  <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                  {t('common.loading', lang)}
+                </span>
+              ) : t('common.save', lang)}
             </button>
           </>
         }>
@@ -159,12 +164,15 @@ export function PurchaseOrderList() {
                   <input type="number" min="1" value={item.quantity_ordered} onChange={e => updateLine(i, 'quantity_ordered', parseInt(e.target.value) || 1)}
                     className="rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-xs text-center" />
                   <input type="number" min="0" step="0.01" value={item.unit_cost_usd} onChange={e => updateLine(i, 'unit_cost_usd', parseFloat(e.target.value) || 0)}
-                    className="rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-xs text-right" />
-                  <button onClick={() => removeLine(i)} className="text-gray-400 hover:text-red-500 text-xs">×</button>
+                    className="rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-xs text-end" />
+                  <button onClick={() => removeLine(i)} aria-label={isAr ? 'حذف' : 'Remove'}
+                    className="flex items-center justify-center text-erp-muted hover:text-red-500">
+                    <Trash2 size={13} />
+                  </button>
                 </div>
               ))}
             </div>
-            <div className="text-right text-sm font-semibold text-gray-700 dark:text-gray-300 mt-3">
+            <div className="text-end text-sm font-semibold text-erp-text dark:text-gray-300 mt-3">
               {t('common.total', lang)}: {fmtUSD(items.reduce((s, i) => s + i.quantity_ordered * i.unit_cost_usd, 0))}
             </div>
           </div>

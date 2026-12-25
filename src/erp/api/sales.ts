@@ -5,7 +5,7 @@ import type { SalesInvoice, SalesOrder, DeliveryNote, Quotation, PaymentMethod, 
 export async function fetchQuotations(): Promise<Quotation[]> {
   const { data, error } = await supabase
     .from('quotations')
-    .select('*, customers(id,name,name_ar,customer_number)')
+    .select('*, customers(id,name,name_ar,customer_number,is_active)')
     .order('created_at', { ascending: false });
   if (error) throw error;
   return (data ?? []) as any;

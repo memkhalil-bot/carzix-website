@@ -90,7 +90,7 @@ export function SupplierInvoiceList() {
     { key: 'si_number', header: t('procurement.siNumber', lang), sortable: true },
     { key: 'supplier_id', header: t('procurement.supplier', lang), render: r => { const s = r.suppliers as any; return isAr ? s?.name_ar || s?.name || '—' : s?.name || '—'; } },
     { key: 'invoice_date', header: lang === 'ar' ? 'تاريخ الفاتورة' : 'Invoice Date', render: r => fmtDate(r.invoice_date) },
-    { key: 'status', header: t('common.status', lang), render: r => <StatusPill status={r.status} label={r.status} /> },
+    { key: 'status', header: t('common.status', lang), render: r => <StatusPill status={r.status} lang={lang} /> },
     { key: 'total_amount', header: t('procurement.amountQAR', lang), align: 'right', render: r => fmtQAR((r as any).total_amount) },
     { key: 'amount_paid', header: isAr ? 'المدفوع' : 'Paid', align: 'right', render: r => fmtQAR((r as any).amount_paid) },
     { key: 'id', header: t('common.actions', lang), render: r => (
