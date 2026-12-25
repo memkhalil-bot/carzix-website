@@ -4,7 +4,7 @@ import type { PurchaseOrder, GoodsReceipt, SupplierInvoice, PaymentMethod } from
 export async function fetchPurchaseOrders(): Promise<PurchaseOrder[]> {
   const { data, error } = await supabase
     .from('purchase_orders')
-    .select('*, suppliers(id,name,name_ar,code,currency)')
+    .select('*, suppliers(id,name,name_ar,supplier_number,currency)')
     .order('created_at', { ascending: false });
   if (error) throw error;
   return (data ?? []) as any;
@@ -73,7 +73,7 @@ export async function createGoodsReceipt(fields: {
 export async function fetchSupplierInvoices(): Promise<SupplierInvoice[]> {
   const { data, error } = await supabase
     .from('supplier_invoices')
-    .select('*, suppliers(id,name,name_ar,code)')
+    .select('*, suppliers(id,name,name_ar,supplier_number)')
     .order('created_at', { ascending: false });
   if (error) throw error;
   return (data ?? []) as any;
