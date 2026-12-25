@@ -1,0 +1,579 @@
+import { useEffect, useState, useCallback } from 'react';
+import { Plus, XCircle, Share2, CheckCircle2, AlertCircle, Loader2, Printer } from 'lucide-react';
+import { Shell } from '../../components/layout/Shell';
+import { FormField } from '../../components/ui/FormField';
+import { supabase } from '../../lib/supabase';
+import { useLang } from '../../contexts/LangContext';
+import { useAuth } from '../../contexts/AuthContext';
+import { fmtQAR } from '../../lib/format';
+import { printDocument } from '../../lib/print';
+
+interface CustodyItem {
+  variant_id: string;
+  quantity_held: number;
+  product_name: string;
+  sku: string;
+}
+
+interface LineItem {
+  variant_id: string;
+  quantity: number;
+  unit_price: number;
+  discount_pct: number;
+  line_total: number;
+}
+
+interface Customer { id: string; name: string; name_ar: string | null; customer_number: string; price_tier_id?: string | null }
+
+type Step = 'form' | 'confirm' | 'done';
+const qatarDate = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Qatar', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+const escapeHtml = (value: string) => value.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c] ?? c));
+
+export function RepMobileInvoice() {
+  const { lang } = useLang();
+  const { user, employee } = useAuth();
+  const ar = lang === 'ar';
+
+  const [customers, setCustomers] = useState<Customer[]>([]);
+  const [custody, setCustody] = useState<CustodyItem[]>([]);
+  const [employeeId, setEmployeeId] = useState<string | null>(null);
+  const [sessionId, setSessionId] = useState<string | null>(null);
+  const [companyName, setCompanyName] = useState('CARZIX');
+  const [prices, setPrices] = useState<Record<string, number>>({});
+  const [pricingError, setPricingError] = useState('');
+  // Financial posting stays locked until the atomic backend is migrated and verified.
+  const [postingReady,setPostingReady] = useState(false);
+  const [requestId, setRequestId] = useState(() => crypto.randomUUID());
+  const isRepresentative = employee?.roles.includes('sales_rep') ?? false;
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [msg, setMsg] = useState('');
+  const [step, setStep] = useState<Step>('form');
+  const [result, setResult] = useState<{ invoice_id: string; invoice_number: string; total: number; commission: number; paid: boolean } | null>(null);
+
+  const [form, setForm] = useState({
+    customer_id: '',
+    issue_date: qatarDate(),
+    notes: '',
+    payment_method: 'cash' as 'cash' | 'pos' | 'bank_transfer',
+    payment_ref: '',
+  });
+  const [items, setItems] = useState<LineItem[]>([{ variant_id: '', quantity: 1, unit_price: 0, discount_pct: 0, line_total: 0 }]);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      setPostingReady(false);
+      const [catalog, capability] = await Promise.all([supabase.rpc('erp_field_invoice_catalog'),supabase.rpc('erp_field_sales_capabilities')]);
+      if (catalog.error) {
+        console.error('Field invoice catalog request failed',catalog.error);
+        setMsg(catalog.error.code==='42501'
+          ? (ar?'هذه الشاشة مخصصة لمندوب مبيعات نشط. ادخل بحساب المندوب لإصدار فاتورة ميدانية.':'This screen requires an active sales representative account.')
+          : (ar?'تعذر تحميل أصناف عهدة المندوب. يرجى التحديث والتواصل مع مسؤول النظام إذا استمر الخطأ.':'Unable to load rep custody items. Refresh or contact your administrator.'));
+        return;
+      }
+      const d=catalog.data;
+      setEmployeeId(d.employee_id);setSessionId(d.session_id??null);setCustomers(d.customers??[]);
+      setCustody((d.custody??[]).map((r:any)=>({variant_id:r.variant_id,quantity_held:Number(r.quantity_held),product_name:ar?(r.name_ar||r.name||r.sku):(r.name||r.sku),sku:r.sku})));
+      setCompanyName(ar?(d.company?.name_ar||d.company?.name||'CARZIX'):(d.company?.name||'CARZIX'));
+      setForm(p=>({...p,issue_date:d.issue_date||qatarDate()}));
+      setPostingReady(!capability.error&&capability.data?.invoices===true);
+    } finally {
+      setLoading(false);
+    }
+  }, [ar, user?.id]);
+
+  useEffect(() => { load(); }, [load]);
+
+  useEffect(() => {
+    let active=true;setPrices({});setPricingError('');
+    if(!form.customer_id)return;
+    supabase.rpc('erp_field_invoice_catalog',{p_customer_id:form.customer_id}).then(({data,error})=>{
+      if(!active)return;
+      if(error){console.error('Field price catalog request failed',error);setPricingError(ar?'تعذر الحصول على قائمة أسعار معتمدة للعميل. راجع فئة العميل والأسعار المعتمدة.':'Unable to obtain an approved customer price list. Check the customer tier and approved prices.');return;}
+      const next:Record<string,number>={};
+      for(const r of data?.prices??[])next[r.variant_id]=Number(r.unit_price);
+      setPrices(next);
+    });
+    return()=>{active=false;};
+  },[form.customer_id,form.issue_date,ar]);
+  useEffect(() => {
+    setItems(current => current.map(item => {
+      const unit_price = prices[item.variant_id] ?? 0;
+      return {...item, unit_price, discount_pct:0, line_total:Number((item.quantity*unit_price).toFixed(2))};
+    }));
+  }, [prices]);
+
+  const recalcLine = (item: LineItem): LineItem => {
+    const total = item.quantity * item.unit_price * (1 - item.discount_pct / 100);
+    return { ...item, line_total: Math.max(0, parseFloat(total.toFixed(2))) };
+  };
+
+  const updateItem = (idx: number, field: keyof LineItem, val: string | number) => {
+    setItems(prev => {
+      const updated = prev.map((it, i) => {
+        if (i !== idx) return it;
+        const next = { ...it, [field]: field === 'variant_id' ? val : (parseFloat(String(val)) || 0) };
+        // Auto-fill price from custody when product selected
+        if (field === 'variant_id') {
+          next.unit_price = prices[String(val)] ?? 0;
+        }
+        return recalcLine(next);
+      });
+      return updated;
+    });
+  };
+
+  const addItem = () => setItems(p => [...p, { variant_id: '', quantity: 1, unit_price: 0, discount_pct: 0, line_total: 0 }]);
+  const removeItem = (idx: number) => setItems(p => p.filter((_, i) => i !== idx));
+
+  const subtotal = items.reduce((s, i) => s + i.line_total, 0);
+  const vatRate = 0;
+  const vatAmount = parseFloat((subtotal * vatRate).toFixed(2));
+  const total = parseFloat((subtotal + vatAmount).toFixed(2));
+
+  const selectedCustomer = customers.find(c => c.id === form.customer_id);
+
+  const handleSubmit = async () => {
+    if (!postingReady || !isRepresentative) { setMsg(ar ? 'إصدار الفواتير الميدانية متوقف حتى اكتمال التحقق المحاسبي.' : 'Field invoice posting is unavailable pending accounting verification.'); return; }
+    if (!sessionId) { setMsg(ar ? 'ابدأ جلسة العمل أولاً' : 'Start a work session first'); return; }
+    if (items.some(i => !(i.variant_id in prices) || i.unit_price !== prices[i.variant_id] || i.unit_price <= 0)) { setMsg(ar ? 'لا يوجد سعر معتمد لبعض الأصناف' : 'Some items have no approved price'); return; }
+    if (!form.customer_id) { setMsg(ar ? 'اختر العميل' : 'Select a customer'); return; }
+    if (items.some(i => !i.variant_id || i.quantity <= 0)) { setMsg(ar ? 'أضف منتجاً صحيحاً' : 'Add at least one valid item'); return; }
+    if (!employeeId) { setMsg(ar ? 'خطأ في بيانات المندوب' : 'Employee not found'); return; }
+
+    if (new Set(items.map(i => i.variant_id)).size !== items.length) { setMsg(ar ? 'لا تكرر الصنف في الفاتورة' : 'Do not repeat a product'); return; }
+    if (form.payment_method !== 'cash' && !form.payment_ref.trim()) { setMsg(ar ? 'أدخل رقم مرجع التحصيل' : 'Enter payment reference'); return; }
+    // Validate stock
+    for (const item of items) {
+      const c = custody.find(c => c.variant_id === item.variant_id);
+      if (!c || c.quantity_held < item.quantity) {
+        const name = c?.product_name ?? item.variant_id;
+        setMsg(ar ? `مخزون غير كافٍ: ${name}` : `Insufficient stock: ${name}`);
+        return;
+      }
+    }
+
+    setSaving(true);
+    setMsg('');
+    try {
+      const { data: posted, error } = await supabase.rpc('issue_field_invoice', {
+        p_request_id: requestId, p_customer_id: form.customer_id, p_session_id: sessionId,
+        p_items: items.map(i => ({ variant_id: i.variant_id, quantity: i.quantity, expected_price: i.unit_price })),
+        p_method: form.payment_method, p_reference: form.payment_ref.trim() || null, p_notes: form.notes || null,
+      });
+      if (error) throw error;
+      if (!posted?.invoice_id || !posted?.invoice_number) throw new Error('Invalid posting response');
+      setResult({ invoice_id: posted.invoice_id, invoice_number: posted.invoice_number, total: Number(posted.total), commission: Number(posted.commission), paid: posted.paid === true });
+      setStep('done');
+    } catch (e: unknown) {
+      setMsg(e instanceof Error ? e.message : String(e));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const paymentMethodLabel = (method: string): { en: string; ar: string } => {
+    const map: Record<string, { en: string; ar: string }> = {
+      cash:          { en: 'Cash', ar: 'نقدي' },
+      card:          { en: 'Card', ar: 'بطاقة بنكية' },
+      pos:           { en: 'Card (POS)', ar: 'POS بطاقة' },
+      bank_transfer: { en: 'Bank Transfer', ar: 'تحويل بنكي' },
+      credit:        { en: 'Credit (Receivable)', ar: 'آجل (مديونية)' },
+    };
+    return map[method] ?? { en: method, ar: method };
+  };
+
+  const handleShare = async () => {
+    if (!result) return;
+    const customerName = selectedCustomer?.name || '';
+    const customerNameAr = selectedCustomer?.name_ar || selectedCustomer?.name || '';
+    const pmLabel = paymentMethodLabel(form.payment_method);
+
+    // Build a bilingual invoice message — no Vercel/ERP URLs exposed
+    const itemLines = items.map(i => {
+      const c = custody.find(c => c.variant_id === i.variant_id);
+      const name = c?.product_name ?? i.variant_id;
+      const disc = i.discount_pct > 0 ? ` (-${i.discount_pct}%)` : '';
+      return `• ${name}: ${i.quantity} × ${fmtQAR(i.unit_price)}${disc} = ${fmtQAR(i.line_total)}`;
+    }).join('\n');
+
+    const text = [
+      `*${companyName}*`,
+      ar ? 'فاتورة رسمية | Official Invoice' : 'Official Invoice | فاتورة رسمية',
+      '',
+      `${ar ? 'الفاتورة' : 'Invoice'}: ${result.invoice_number}`,
+      `${ar ? 'التاريخ' : 'Date'}: ${form.issue_date}`,
+      `${ar ? 'العميل' : 'Customer'}: ${ar ? customerNameAr : customerName}`,
+      '',
+      ar ? 'المنتجات / Products:' : 'Products / المنتجات:',
+      itemLines,
+      '',
+      `*${ar ? 'الإجمالي' : 'Total'}: ${fmtQAR(result.total)}*`,
+      '',
+      `${ar ? 'طريقة الدفع' : 'Payment'}: ${ar ? pmLabel.ar : pmLabel.en} — ${result.paid ? (ar ? 'مدفوعة' : 'Paid') : (ar ? 'بانتظار التحقق من التحصيل' : 'Collection pending verification')}`,
+    ].join('\n');
+
+    if (navigator.share) {
+      try {
+        await navigator.share({ text, title: `${companyName} — ${result.invoice_number}` });
+        return;
+      } catch { /* fall through to WhatsApp */ }
+    }
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
+  };
+
+  const handlePrint = () => {
+    if (!result) return;
+    const customerName = ar
+      ? (selectedCustomer?.name_ar || selectedCustomer?.name || '')
+      : (selectedCustomer?.name || '');
+    const pmLabel = paymentMethodLabel(form.payment_method);
+    const rows = items.map(i => {
+      const c = custody.find(c => c.variant_id === i.variant_id);
+      const name = c?.product_name ?? '';
+      return `<tr>
+        <td>${escapeHtml(name)}</td>
+        <td style="text-align:center">${i.quantity}</td>
+        <td style="text-align:right">${fmtQAR(i.unit_price)}</td>
+        <td style="text-align:center">${i.discount_pct > 0 ? i.discount_pct + '%' : '—'}</td>
+        <td style="text-align:right"><strong>${fmtQAR(i.line_total)}</strong></td>
+      </tr>`;
+    }).join('');
+
+    const html = `
+      <style>
+        body { font-family: Arial, sans-serif; font-size: 12px; color: #111; margin: 0; padding: 16px; }
+        .header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 2px solid #0F4C75; }
+        .company { font-size: 20px; font-weight: bold; color: #0F4C75; }
+        .invoice-meta { text-align: right; }
+        .invoice-meta .num { font-size: 16px; font-weight: bold; }
+        .section { margin: 12px 0; }
+        .section-title { font-size: 10px; color: #64748B; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 4px; }
+        table { width: 100%; border-collapse: collapse; margin: 12px 0; }
+        th { background: #F5F7FA; color: #64748B; font-size: 10px; text-transform: uppercase; padding: 6px 8px; text-align: left; border-bottom: 1px solid #E2E8F0; }
+        td { padding: 6px 8px; border-bottom: 1px solid #F0F0F0; vertical-align: top; }
+        .totals { margin-top: 8px; border-top: 1px solid #E2E8F0; padding-top: 8px; }
+        .totals-row { display: flex; justify-content: space-between; padding: 2px 0; font-size: 12px; }
+        .totals-row.grand { font-size: 14px; font-weight: bold; color: #0F4C75; border-top: 2px solid #0F4C75; padding-top: 6px; margin-top: 4px; }
+        .footer { margin-top: 24px; padding-top: 12px; border-top: 1px solid #E2E8F0; font-size: 10px; color: #64748B; text-align: center; }
+        .paid-badge { display: inline-block; background: #dcfce7; color: #16a34a; border-radius: 4px; padding: 2px 8px; font-size: 10px; font-weight: bold; margin-top: 4px; }
+      </style>
+      <div class="header">
+        <div>
+          <div class="company">${escapeHtml(companyName)}</div>
+          <div style="font-size:10px;color:#64748B;margin-top:2px">${ar ? 'فاتورة مبيعات' : 'Sales Invoice'}</div>
+        </div>
+        <div class="invoice-meta">
+          <div class="num">${result.invoice_number}</div>
+          <div style="color:#64748B;margin-top:2px">${form.issue_date}</div>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">${ar ? 'معلومات العميل' : 'Customer'}</div>
+        <strong>${escapeHtml(customerName)}</strong>
+        ${selectedCustomer?.customer_number ? `<div style="color:#64748B;font-size:10px">${escapeHtml(selectedCustomer.customer_number)}</div>` : ''}
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th>${ar ? 'المنتج' : 'Product'}</th>
+            <th style="text-align:center">${ar ? 'الكمية' : 'Qty'}</th>
+            <th style="text-align:right">${ar ? 'السعر' : 'Unit Price'}</th>
+            <th style="text-align:center">${ar ? 'الخصم' : 'Disc.'}</th>
+            <th style="text-align:right">${ar ? 'الإجمالي' : 'Total'}</th>
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>
+
+      <div class="totals">
+        <div class="totals-row grand"><span>${ar ? 'الإجمالي' : 'Total'}</span><span>${fmtQAR(result.total)}</span></div>
+      </div>
+
+      <div class="section" style="margin-top:16px">
+        <div class="section-title">${ar ? 'طريقة الدفع' : 'Payment'}</div>
+        <span>${ar ? pmLabel.ar : pmLabel.en}</span>
+        <span class="paid-badge">${result.paid ? (ar ? 'مدفوع' : 'PAID') : (ar ? 'بانتظار التحقق' : 'PENDING VERIFICATION')}</span>
+      </div>
+
+      ${form.notes ? `<div class="section"><div class="section-title">${ar ? 'ملاحظات' : 'Notes'}</div><p style="color:#374151">${escapeHtml(form.notes)}</p></div>` : ''}
+
+      <div class="footer">
+        ${escapeHtml(companyName)} &mdash; ${ar ? 'مُصدرة من نظام CARZIX ERP' : 'Issued via CARZIX ERP'}
+      </div>
+    `;
+    printDocument(html, result.invoice_number);
+  };
+
+  const resetInvoice = () => {
+    setForm({ customer_id: '', issue_date: qatarDate(), notes: '', payment_method: 'cash', payment_ref: '' });
+    setItems([{ variant_id: '', quantity: 1, unit_price: 0, discount_pct: 0, line_total: 0 }]);
+    setResult(null);
+    setRequestId(crypto.randomUUID());
+    setStep('form');
+    setMsg('');
+    load();
+  };
+
+  if (loading) {
+    return (
+      <Shell title={ar ? 'فاتورة ميدانية' : 'Field Invoice'}>
+        <div className="flex items-center justify-center min-h-[60vh]">
+          <Loader2 className="w-8 h-8 animate-spin text-erp-primary" />
+        </div>
+      </Shell>
+    );
+  }
+
+  if (step === 'done' && result) {
+    return (
+      <Shell title={ar ? 'فاتورة ميدانية' : 'Field Invoice'}>
+        <div className="max-w-lg mx-auto space-y-4">
+          <div className="bg-green-50 border border-green-200 rounded-xl p-6 text-center space-y-3">
+            <CheckCircle2 className="w-12 h-12 text-green-500 mx-auto" />
+            <h2 className="text-lg font-bold text-erp-text">
+              {ar ? 'تم إصدار الفاتورة بنجاح' : 'Invoice posted successfully'}
+            </h2>
+            <p className="text-2xl font-bold text-erp-primary">{result.invoice_number}</p>
+            <p className="text-erp-muted text-sm">{fmtQAR(result.total)}</p>
+            <p className="text-amber-800 text-sm">{result.paid ? (ar ? 'مدفوعة' : 'Paid') : (ar ? 'التحصيل بانتظار التحقق' : 'Collection pending verification')}</p>
+            {result.commission > 0 && (
+              <p className="text-sm text-green-700 font-medium">
+                {ar ? `${result.paid?'عمولة مؤهلة للمراجعة':'عمولة تقديرية بانتظار تأكيد التحصيل'}: ${fmtQAR(result.commission)}` : `${result.paid?'Commission eligible for review':'Estimated commission pending verification'}: ${fmtQAR(result.commission)}`}
+              </p>
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <button
+              onClick={handleShare}
+              className="flex items-center justify-center gap-2 bg-green-600 hover:bg-green-700 text-white py-3 rounded-xl font-medium transition-colors"
+            >
+              <Share2 className="w-5 h-5" />
+              {ar ? 'مشاركة عبر واتساب' : 'Share via WhatsApp'}
+            </button>
+            <button
+              onClick={handlePrint}
+              className="flex items-center justify-center gap-2 border border-erp-border hover:bg-gray-50 text-erp-text py-3 rounded-xl font-medium transition-colors"
+            >
+              <Printer className="w-5 h-5" />
+              {ar ? 'طباعة' : 'Print'}
+            </button>
+          </div>
+
+          <button
+            onClick={resetInvoice}
+            className="w-full border border-erp-border hover:bg-gray-50 text-erp-text py-3 rounded-xl font-medium transition-colors"
+          >
+            {ar ? 'فاتورة جديدة' : 'New Invoice'}
+          </button>
+        </div>
+      </Shell>
+    );
+  }
+
+  return (
+    <Shell title={ar ? 'فاتورة ميدانية' : 'Field Invoice'}>
+      <div className="max-w-lg mx-auto space-y-4 pb-8">
+        {msg && (
+          <div className="bg-red-50 border border-red-200 text-red-700 rounded-lg px-4 py-3 text-sm flex items-start gap-2">
+            <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
+            <span>{msg}</span>
+          </div>
+        )}
+
+        {isRepresentative && !postingReady && <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 text-amber-900 p-3 text-sm">{ar ? 'إصدار الفواتير غير متاح لهذا الحساب حاليًا. تحقق من صلاحية المندوب وحالة الربط.' : 'Invoice posting is unavailable for this account. Check representative permissions and release status.'}</p>}
+        {pricingError && <p role="alert" className="text-red-700 text-sm">{pricingError}</p>}
+        {isRepresentative && !sessionId && (
+          <div className="bg-orange-50 border border-orange-200 text-orange-700 rounded-lg px-4 py-3 text-sm">
+            {ar ? 'تنبيه: لم تبدأ جلسة عمل. يُنصح ببدء العمل أولاً.' : 'Note: No active work session. Consider starting your work day first.'}
+          </div>
+        )}
+
+        {/* Customer */}
+        <div className="bg-white rounded-xl border border-erp-border p-4 space-y-3">
+          <h3 className="font-semibold text-erp-text">{ar ? 'بيانات العميل' : 'Customer'}</h3>
+          <FormField as="custom" label={ar ? 'العميل' : 'Customer'} required>
+            <select
+              value={form.customer_id}
+              onChange={e => setForm(p => ({ ...p, customer_id: e.target.value }))}
+              className="w-full border border-erp-border rounded-lg px-3 py-2 text-sm"
+            >
+              <option value="">{ar ? 'اختر العميل' : 'Select customer'}</option>
+              {customers.map(c => (
+                <option key={c.id} value={c.id}>
+                  {ar ? (c.name_ar || c.name) : c.name} ({c.customer_number})
+                </option>
+              ))}
+            </select>
+          </FormField>
+          <div className="grid grid-cols-2 gap-3">
+            <FormField as="custom" label={ar ? 'التاريخ' : 'Date'}>
+            <input
+                type="date"
+                value={form.issue_date}
+                readOnly
+                className="w-full border border-erp-border rounded-lg px-3 py-2 text-sm"
+              />
+            </FormField>
+            <FormField as="custom" label={ar ? 'طريقة الدفع' : 'Payment'}>
+            <select
+                value={form.payment_method}
+                onChange={e => setForm(p => ({ ...p, payment_method: e.target.value as any }))}
+                className="w-full border border-erp-border rounded-lg px-3 py-2 text-sm"
+              >
+                <option value="cash">{ar ? 'نقداً' : 'Cash'}</option>
+                <option value="pos">{ar ? 'بطاقة (POS)' : 'Card (POS)'}</option>
+                <option value="bank_transfer">{ar ? 'تحويل بنكي' : 'Bank Transfer'}</option>
+        
+              </select>
+            </FormField>
+          </div>
+          {(form.payment_method === 'pos' || form.payment_method === 'bank_transfer') && (
+            <FormField as="custom" label={ar ? 'رقم المرجع' : 'Reference #'}>
+            <input
+                type="text"
+                value={form.payment_ref}
+                onChange={e => setForm(p => ({ ...p, payment_ref: e.target.value }))}
+                className="w-full border border-erp-border rounded-lg px-3 py-2 text-sm"
+                placeholder={ar ? 'رقم العملية' : 'Transaction ref'}
+              />
+            </FormField>
+          )}
+        </div>
+
+        {/* Line items */}
+        <div className="bg-white rounded-xl border border-erp-border p-4 space-y-3">
+          <div className="flex items-center justify-between">
+            <h3 className="font-semibold text-erp-text">{ar ? 'الأصناف' : 'Items'}</h3>
+            <button onClick={addItem} className="text-xs text-erp-primary hover:underline flex items-center gap-1">
+              <Plus className="w-3 h-3" />
+              {ar ? 'إضافة صنف' : 'Add item'}
+            </button>
+          </div>
+
+          {custody.length === 0 && (
+            <p className="text-sm text-orange-600">
+              {ar ? 'لا يوجد مخزون في عهدتك. تواصل مع المدير لطلب نقل المخزون.' : 'No stock in your custody. Contact manager to request a stock transfer.'}
+            </p>
+          )}
+
+          {items.map((item, idx) => {
+            const c = custody.find(c => c.variant_id === item.variant_id);
+            const availableQty = c?.quantity_held ?? 0;
+            const qtyExceeded = item.variant_id && item.quantity > availableQty;
+            return (
+              <div key={idx} className="border border-erp-border rounded-lg p-3 space-y-2">
+                <div className="flex items-start gap-2">
+                  <div className="flex-1 min-w-0">
+                    <select
+                      value={item.variant_id}
+                      onChange={e => updateItem(idx, 'variant_id', e.target.value)}
+                      className="w-full border border-erp-border rounded-lg px-2 py-1.5 text-sm"
+                    >
+                      <option value="">{ar ? 'اختر منتجاً' : 'Select product'}</option>
+                      {custody.map(c => (
+                        <option key={c.variant_id} value={c.variant_id}>
+                          {c.product_name} ({c.sku}) — {ar ? 'متاح:' : 'avail:'} {c.quantity_held}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <button
+                    onClick={() => removeItem(idx)}
+                    disabled={items.length === 1}
+                    className="text-red-400 hover:text-red-600 disabled:opacity-30 p-1"
+                  >
+                    <XCircle className="w-4 h-4" />
+                  </button>
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  <div>
+                    <label className="text-xs text-erp-muted block mb-0.5">{ar ? 'الكمية' : 'Qty'}</label>
+                    <input
+                      type="number"
+                      min="1"
+                      value={item.quantity}
+                      onChange={e => updateItem(idx, 'quantity', e.target.value)}
+                      className={`w-full border rounded-lg px-2 py-1.5 text-sm ${qtyExceeded ? 'border-red-400 bg-red-50' : 'border-erp-border'}`}
+                    />
+                    {qtyExceeded && <p className="text-xs text-red-500 mt-0.5">{ar ? `متاح: ${availableQty}` : `Avail: ${availableQty}`}</p>}
+                  </div>
+                  <div>
+                    <label className="text-xs text-erp-muted block mb-0.5">{ar ? 'السعر' : 'Price'}</label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={item.variant_id in prices ? item.unit_price : ''}
+                      placeholder={ar ? 'غير معتمد' : 'No approved price'}
+                      readOnly
+                      aria-readonly="true"
+                      className="w-full border border-erp-border rounded-lg px-2 py-1.5 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs text-erp-muted block mb-0.5">{ar ? 'خصم%' : 'Disc%'}</label>
+                    <input
+                      type="number"
+                      min="0"
+                      max="100"
+                      value={item.discount_pct}
+                      readOnly
+                      aria-readonly="true"
+                      className="w-full border border-erp-border rounded-lg px-2 py-1.5 text-sm"
+                    />
+                  </div>
+                </div>
+                <div className="flex justify-end">
+                  <span className="text-sm font-semibold text-erp-primary">{fmtQAR(item.line_total)}</span>
+                </div>
+              </div>
+            );
+          })}
+
+          {/* Totals */}
+          <div className="border-t border-erp-border pt-3 space-y-1">
+            <div className="flex justify-between text-sm text-erp-muted">
+              <span>{ar ? 'المجموع' : 'Subtotal'}</span>
+              <span>{fmtQAR(subtotal)}</span>
+            </div>
+            <div className="flex justify-between font-bold text-erp-text">
+              <span>{ar ? 'الإجمالي' : 'Total'}</span>
+              <span className="text-erp-primary">{fmtQAR(total)}</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Notes */}
+        <div className="bg-white rounded-xl border border-erp-border p-4">
+          <FormField as="custom" label={ar ? 'ملاحظات' : 'Notes'}>
+            <textarea
+              value={form.notes}
+              onChange={e => setForm(p => ({ ...p, notes: e.target.value }))}
+              className="w-full border border-erp-border rounded-lg px-3 py-2 text-sm"
+              rows={2}
+              placeholder={ar ? 'ملاحظات اختيارية' : 'Optional notes'}
+            />
+          </FormField>
+        </div>
+
+        {/* Submit */}
+        <button
+          onClick={handleSubmit}
+          disabled={saving || !postingReady || !isRepresentative}
+          className="w-full flex items-center justify-center gap-2 bg-erp-primary hover:bg-erp-primary-hover text-white py-4 rounded-xl font-semibold text-base transition-colors disabled:opacity-50"
+        >
+          {saving ? (
+            <><Loader2 className="w-5 h-5 animate-spin" /> {ar ? 'جاري الإصدار...' : 'Posting...'}</>
+          ) : (
+            !isRepresentative ? (ar?'مخصص لمندوب مبيعات نشط':'Active sales representative only') : !postingReady ? (ar ? 'الإصدار غير متاح لهذا الحساب' : 'Posting unavailable for this account') : (ar ? `إصدار الفاتورة — ${fmtQAR(total)}` : `Post Invoice — ${fmtQAR(total)}`)
+          )}
+        </button>
+      </div>
+    </Shell>
+  );
+}

@@ -5,15 +5,41 @@
       "destination": "/index.html"
     }
   ],
+  "headers": [
+    {
+      "source": "/erp/(.*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "erp.carzix.qa"
+        }
+      ],
+      "headers": [
+        {
+          "key": "X-Frame-Options",
+          "value": "SAMEORIGIN"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        }
+      ]
+    }
+  ],
   "redirects": [
     {
-      "source": "/admin/:path*",
-      "destination": "https://erp.carzix.qa/erp",
-      "permanent": false
-    },
-    {
-      "source": "/erp/:path*",
-      "destination": "https://erp.carzix.qa/erp",
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "erp.carzix.qa"
+        }
+      ],
+      "destination": "/erp",
       "permanent": false
     }
   ]

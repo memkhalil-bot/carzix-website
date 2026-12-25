@@ -5,6 +5,7 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import WhatsAppButton from "@/components/WhatsAppButton";
 import TrustStrip from "@/components/TrustStrip";
+import { ErpApp } from "@/erp/ErpApp";
 
 const Home           = lazy(() => import("@/pages/Home"));
 const Products       = lazy(() => import("@/pages/Products"));
@@ -22,8 +23,10 @@ function OpenErp() {
 export default function App() {
   return (
     <Switch>
+      {/* ERP — separate app, its own providers and auth */}
+      <Route path="/erp(.*)" component={ErpApp} />
+
       <Route path="/admin(.*)" component={OpenErp} />
-      <Route path="/erp(.*)" component={OpenErp} />
       <Route>
         <LanguageProvider>
           <div className="min-h-screen flex flex-col bg-black">

@@ -1,0 +1,44 @@
+CREATE SCHEMA auth;
+CREATE SCHEMA erp_field_private;
+DO $$ BEGIN
+ IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='authenticated') THEN CREATE ROLE authenticated NOLOGIN; END IF;
+ IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='anon') THEN CREATE ROLE anon NOLOGIN; END IF;
+ IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='service_role') THEN CREATE ROLE service_role NOLOGIN; END IF;
+END $$;
+CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$SELECT nullif(current_setting('test.uid',true),'')::uuid$$;
+CREATE TYPE public.permission_action AS ENUM ('view','create','edit','delete','approve','export');
+CREATE TABLE employees(id uuid PRIMARY KEY,auth_user_id uuid,employee_number text UNIQUE NOT NULL,status text NOT NULL);
+CREATE TABLE roles(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),name text UNIQUE NOT NULL);
+CREATE TABLE permissions(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),resource text,action permission_action);
+CREATE TABLE role_permissions(role_id uuid REFERENCES roles,permission_id uuid REFERENCES permissions,PRIMARY KEY(role_id,permission_id));
+CREATE TABLE employee_roles(employee_id uuid REFERENCES employees,role_id uuid REFERENCES roles,granted_by uuid,PRIMARY KEY(employee_id,role_id));
+CREATE TABLE employee_permission_overrides(employee_id uuid,resource text,action permission_action,granted boolean,expires_at timestamptz);
+CREATE FUNCTION erp_field_private.actor_id() RETURNS uuid LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO '' AS $$SELECT id FROM public.employees WHERE auth_user_id=auth.uid() AND status='active' LIMIT 1$$;
+CREATE FUNCTION erp_field_private.has_role(p_roles text[]) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO '' AS $$SELECT EXISTS(SELECT 1 FROM public.employee_roles er JOIN public.roles r ON r.id=er.role_id WHERE er.employee_id=erp_field_private.actor_id() AND r.name=ANY(p_roles))$$;
+CREATE FUNCTION public.erp_has_permission(p_resource text,p_action permission_action) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO '' AS $$SELECT coalesce((SELECT granted FROM public.employee_permission_overrides WHERE employee_id=erp_field_private.actor_id() AND resource=p_resource AND action=p_action AND (expires_at IS NULL OR expires_at>now())),EXISTS(SELECT 1 FROM public.employee_roles er JOIN public.role_permissions rp ON rp.role_id=er.role_id JOIN public.permissions p ON p.id=rp.permission_id WHERE er.employee_id=erp_field_private.actor_id() AND p.resource=p_resource AND p.action=p_action))$$;
+CREATE FUNCTION public.erp_my_employee() RETURNS uuid LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO pg_catalog,public,pg_temp AS $$SELECT id FROM employees WHERE auth_user_id=auth.uid() LIMIT 1$$;
+INSERT INTO roles(name) VALUES('owner'),('admin'),('sales_rep'),('warehouse'),('finance'),('sales'),('viewer');
+INSERT INTO permissions(resource,action) SELECT x,y FROM unnest(ARRAY['settings','employees','sales','finance','inventory','procurement','products','reports','customers','website']) x CROSS JOIN unnest(enum_range(NULL::permission_action)) y;
+INSERT INTO role_permissions SELECT r.id,p.id FROM roles r CROSS JOIN permissions p WHERE r.name IN ('owner','admin') OR (r.name='finance' AND p.resource IN ('finance','inventory','reports','settings','employees','sales') AND p.action='view') OR (r.name='warehouse' AND p.resource IN ('inventory','procurement','reports') AND p.action='view');
+INSERT INTO employees VALUES
+('00000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000001','EMP-001','active'),
+('00000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000002','EMP-00000000-0000-0000-0000-000000000002','active');
+INSERT INTO employee_roles SELECT '00000000-0000-0000-0000-000000000001',id,NULL FROM roles WHERE name='owner';
+INSERT INTO employee_roles SELECT '00000000-0000-0000-0000-000000000002',id,NULL FROM roles WHERE name='sales_rep';
+GRANT USAGE ON SCHEMA auth,erp_field_private TO authenticated;
+GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA public TO authenticated;
+ALTER TABLE employees ENABLE ROW LEVEL SECURITY;
+ALTER TABLE employee_roles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE roles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE permissions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE role_permissions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE employee_permission_overrides ENABLE ROW LEVEL SECURITY;
+CREATE POLICY emp_select ON employees FOR SELECT TO authenticated USING (id=erp_field_private.actor_id() OR erp_has_permission('employees','view'));
+CREATE POLICY emp_update ON employees FOR UPDATE TO authenticated USING (erp_has_permission('employees','edit'));
+CREATE POLICY er_select ON employee_roles FOR SELECT TO authenticated USING (employee_id=erp_field_private.actor_id() OR erp_has_permission('employees','view'));
+CREATE POLICY er_write ON employee_roles FOR ALL TO authenticated USING (erp_has_permission('employees','edit')) WITH CHECK (erp_has_permission('employees','edit'));
+CREATE POLICY roles_select ON roles FOR SELECT TO authenticated USING (erp_has_permission('settings','view') OR EXISTS(SELECT 1 FROM employee_roles er WHERE er.employee_id=erp_field_private.actor_id() AND er.role_id=roles.id));
+CREATE POLICY roles_write ON roles FOR ALL TO authenticated USING (erp_has_permission('settings','edit'));
+CREATE POLICY perms_owner ON permissions FOR ALL TO authenticated USING (erp_has_permission('settings','edit'));
+CREATE POLICY rp_owner ON role_permissions FOR ALL TO authenticated USING (erp_has_permission('settings','edit'));
+CREATE POLICY overrides_owner ON employee_permission_overrides FOR ALL TO authenticated USING (erp_has_permission('employees','edit'));
