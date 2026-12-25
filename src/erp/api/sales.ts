@@ -133,7 +133,7 @@ export async function createSalesInvoice(fields: {
   customer_id: string; customer_name: string;
   issue_date: string; due_date: string;
   vat_amount?: number; order_id?: string;
-  items: { variant_id: string; quantity: number; unit_price: number; discount_pct: number; line_total: number; }[];
+  items: { variant_id: string; quantity: number; unit_price: number; discount_pct: number; line_total: number; description?: string; sort_order?: number; }[];
 }) {
   const invNumber = await nextDocNumber('INV');
   const subtotal = fields.items.reduce((s, i) => s + i.line_total, 0);
@@ -152,7 +152,16 @@ export async function createSalesInvoice(fields: {
   if (error) throw error;
   if (fields.items.length > 0) {
     const { error: ie } = await supabase.from('sales_invoice_items').insert(
-      fields.items.map(i => ({ ...i, invoice_id: inv.id }))
+      fields.items.map((i, idx) => ({
+        invoice_id: inv.id,
+        variant_id: i.variant_id,
+        description: i.description ?? '',
+        quantity: i.quantity,
+        unit_price: i.unit_price,
+        discount_pct: i.discount_pct,
+        line_total: i.line_total,
+        sort_order: i.sort_order ?? idx,
+      }))
     );
     if (ie) throw ie;
   }

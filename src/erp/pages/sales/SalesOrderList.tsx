@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Plus, Package } from 'lucide-react';
+import { Plus, Package, FileText } from 'lucide-react';
 import { Shell } from '../../components/layout/Shell';
 import { DataTable, type Column } from '../../components/ui/DataTable';
 import { StatusPill } from '../../components/ui/StatusPill';
@@ -9,7 +9,7 @@ import { FormField } from '../../components/ui/FormField';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { useLang } from '../../contexts/LangContext';
 import { t } from '../../i18n';
-import { fetchSalesOrders, createSalesOrder } from '../../api/sales';
+import { fetchSalesOrders, fetchSalesOrder, createSalesOrder, createSalesInvoice } from '../../api/sales';
 import { reserveStock } from '../../api/inventory';
 import { fetchCustomers } from '../../api/customers';
 import { fetchAllVariants } from '../../api/products';
@@ -35,6 +35,7 @@ export function SalesOrderList() {
   const [form, setForm] = useState({ customer_id: '', order_date: todayISO(), required_date: '', notes: '' });
   const [items, setItems] = useState<LineItem[]>([{ variant_id: '', quantity_ordered: 1, unit_price: 0, discount_pct: 0 }]);
   const [saving, setSaving] = useState(false);
+  const [invoicing, setInvoicing] = useState<string | null>(null);
   const [msg, setMsg] = useState('');
 
   const load = () => {
@@ -89,6 +90,46 @@ export function SalesOrderList() {
     finally { setSaving(false); }
   };
 
+  const handleConvertToInvoice = async (id: string) => {
+    if (invoicing) return;
+    setInvoicing(id);
+    setMsg('');
+    try {
+      const so = await fetchSalesOrder(id);
+      const customerName = (so.customers as any)?.name || (so as any).customer_name || '';
+      const today = new Date().toISOString().slice(0, 10);
+      const due = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+      const items = ((so.sales_order_items ?? []) as any[]).map((i: any, idx: number) => {
+        const v = i.product_variants;
+        const desc = v
+          ? `${isAr ? v.products?.name_ar || v.products?.name : v.products?.name} ${v.size || ''}`.trim()
+          : (i.description || '');
+        const qty = Number(i.quantity_ordered ?? i.quantity ?? 1);
+        const price = Number(i.unit_price ?? 0);
+        const disc = Number(i.discount_pct ?? 0);
+        return {
+          variant_id: i.variant_id,
+          quantity: qty,
+          unit_price: price,
+          discount_pct: disc,
+          line_total: qty * price * (1 - disc / 100),
+          description: desc,
+          sort_order: idx,
+        };
+      });
+      await createSalesInvoice({
+        customer_id: so.customer_id,
+        customer_name: customerName,
+        issue_date: today,
+        due_date: due,
+        order_id: id,
+        items,
+      });
+      load();
+    } catch (e: any) { setMsg(e.message); }
+    finally { setInvoicing(null); }
+  };
+
   const columns: Column<SalesOrder>[] = [
     { key: 'id', header: lang === 'ar' ? 'رقم الطلب' : 'Order #', sortable: false, render: r => r.order_number || '—' },
     { key: 'customer_id', header: t('sales.customer', lang), render: r => { const c = r.customers as any; return isAr ? c?.name_ar || c?.name || '—' : c?.name || '—'; } },
@@ -96,11 +137,26 @@ export function SalesOrderList() {
     { key: 'order_date', header: lang === 'ar' ? 'تاريخ التسليم' : 'Required', render: r => { const rr = r as any; return rr.requested_date ? fmtDate(rr.requested_date) : '—'; } },
     { key: 'status', header: t('common.status', lang), render: r => <StatusPill status={r.status} label={r.status} /> },
     { key: 'total_amount', header: t('common.total', lang), align: 'right', render: r => fmtQAR(r.total_amount || 0) },
-    { key: 'id', header: t('common.actions', lang), render: r => r.status === 'confirmed' ? (
-      <button onClick={e => { e.stopPropagation(); setReserveTarget(r); }} className="inline-flex items-center gap-1 text-xs text-orange-600 hover:underline">
-        <Package size={12} />{lang === 'ar' ? 'حجز المخزون' : 'Reserve Stock'}
-      </button>
-    ) : null },
+    { key: 'id', header: t('common.actions', lang), render: r => (
+      <div className="flex items-center gap-2">
+        {r.status === 'confirmed' && (
+          <button onClick={e => { e.stopPropagation(); setReserveTarget(r); }} className="inline-flex items-center gap-1 text-xs text-orange-600 hover:underline">
+            <Package size={12} />{isAr ? 'حجز مخزون' : 'Reserve Stock'}
+          </button>
+        )}
+        {!(r as any).invoice_id && (
+          <button type="button" onClick={e => { e.stopPropagation(); void handleConvertToInvoice(r.id); }}
+            disabled={invoicing === r.id}
+            className="inline-flex items-center gap-1 text-xs text-erp-primary hover:underline disabled:opacity-50"
+            title={isAr ? 'تحويل لفاتورة' : 'Create Invoice'}>
+            {invoicing === r.id
+              ? <span className="w-3 h-3 border-2 border-erp-primary border-t-transparent rounded-full animate-spin" />
+              : <FileText size={12} />}
+            {isAr ? 'فاتورة' : 'Invoice'}
+          </button>
+        )}
+      </div>
+    ) },
   ];
 
   return (
