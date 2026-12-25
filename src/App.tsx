@@ -1,4 +1,4 @@
-import { Suspense, lazy } from "react";
+import { Suspense, lazy, useEffect } from "react";
 import { Switch, Route } from "wouter";
 import { LanguageProvider } from "@/contexts/LanguageContext";
 import Navbar from "@/components/Navbar";
@@ -15,25 +15,18 @@ const Partners       = lazy(() => import("@/pages/Partners"));
 const Contact        = lazy(() => import("@/pages/Contact"));
 const PrivacyPolicy  = lazy(() => import("@/pages/PrivacyPolicy"));
 const Terms          = lazy(() => import("@/pages/Terms"));
-const AdminLogin     = lazy(() => import("@/pages/admin/Login"));
-const AdminDashboard = lazy(() => import("@/pages/admin/Dashboard"));
 
+function OpenErp() {
+  useEffect(()=>{window.location.replace("https://erp.carzix.qa/erp");},[]);
+  return <a href="https://erp.carzix.qa/erp">CARZIX ERP</a>;
+}
 export default function App() {
   return (
     <Switch>
       {/* ERP — separate app, its own providers and auth */}
       <Route path="/erp(.*)" component={ErpApp} />
 
-      <Route path="/admin/login">
-        <Suspense fallback={<div className="min-h-screen" style={{ background: "#0A0A0A" }} />}>
-          <AdminLogin />
-        </Suspense>
-      </Route>
-      <Route path="/admin/dashboard">
-        <Suspense fallback={<div className="min-h-screen" style={{ background: "#0A0A0A" }} />}>
-          <AdminDashboard />
-        </Suspense>
-      </Route>
+      <Route path="/admin(.*)" component={OpenErp} />
       <Route>
         <LanguageProvider>
           <div className="min-h-screen flex flex-col bg-black">

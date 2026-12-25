@@ -50,7 +50,7 @@ export async function fetchVariantPrices(variantId?: string): Promise<VariantPri
   return data ?? [];
 }
 
-export async function fetchAllPrices(): Promise<(VariantPrice & { product_variants: ProductVariant & { products: { name: string; name_ar: string | null } } })[]> {
+export async function fetchAllPrices(): Promise<(VariantPrice & { effective_from: string; effective_to: string | null; product_variants: ProductVariant & { products: { name: string; name_ar: string | null } } })[]> {
   const { data, error } = await supabase
     .from('variant_prices')
     .select('*, price_tiers(id,name,is_default), product_variants(id,size,sku,product_id,products(name,name_ar))')
@@ -115,4 +115,36 @@ export async function approvePrice(id: string, employeeId: string): Promise<void
 export async function createPriceTier(name: string, name_ar: string): Promise<void> {
   const { error } = await supabase.from('price_tiers').insert({ name: name.trim(), name_ar: name_ar.trim() || null, is_default: false, is_active: true }).select('id').single();
   if (error) throw error;
+}
+
+export async function deleteProducts(ids:string[]):Promise<void>{
+  if(!ids.length)return;
+  const {data,error}=await supabase.from('products').delete().in('id',ids).select('id');
+  if(error)throw error;
+  if(data?.length!==ids.length)throw new Error('Some products could not be deleted. Refresh the list.');
+}
+
+/** Save the matrix in one statement; an authorized manager can publish immediately. */
+export async function savePriceMatrix(rows: { variant_id: string; price_tier_id: string; unit_price: number; effective_from: string }[], approvedBy?: string): Promise<void> {
+  if (!rows.length || rows.some(r => !Number.isFinite(r.unit_price) || r.unit_price <= 0 || Math.abs(r.unit_price*1000-Math.round(r.unit_price*1000))>0.00001)) throw new Error('Invalid price rows');
+  const { data, error } = await supabase.from('variant_prices').upsert(
+    rows.map(r => ({ ...r, currency:'QAR', effective_to:null, is_approved:!!approvedBy, approved_by:approvedBy??null, approved_at:approvedBy?new Date().toISOString():null })),
+    { onConflict:'variant_id,price_tier_id,effective_from' }
+  ).select('id');
+  if (error) throw error;
+  if (data?.length !== rows.length) throw new Error('Not all prices were saved.');
+}
+
+/** Deletes only the listed price records; documents retain their stored unit prices. */
+export async function deletePriceRecords(ids: string[]): Promise<void> {
+  if(!ids.length)return;
+  const { data,error }=await supabase.from('variant_prices').delete().eq('currency','QAR').in('id',ids).select('id');
+  if(error)throw error;
+  if(data?.length!==ids.length)throw new Error('Not all prices could be deleted. Refresh and try again.');
+}
+
+export async function updateCartonSize(id: string, units: number | null): Promise<void> {
+  if (units!==null&&(!Number.isInteger(units)||units<1||units>10000)) throw new Error('Invalid carton size');
+  const {error}=await supabase.from('product_variants').update({units_per_carton:units}).eq('id',id).select('id').single();
+  if(error)throw error;
 }

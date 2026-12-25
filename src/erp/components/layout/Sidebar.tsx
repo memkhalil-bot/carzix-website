@@ -13,6 +13,7 @@ import { useState } from 'react';
 import { Link, useRoute, useLocation } from 'wouter';
 import { useLang } from '../../contexts/LangContext';
 import { useAuth } from '../../contexts/AuthContext';
+import { canAccessPath, roleLabel } from '../../lib/roleAccess';
 import { t } from '../../i18n';
 
 interface NavChild { labelKey: string; path: string; icon: React.ElementType; }
@@ -41,6 +42,7 @@ const NAV: NavGroup[] = [
     key: 'sales', labelKey: 'nav.sales', icon: ShoppingCart,
     children: [
       { labelKey: 'nav.quotations',    path: '/erp/sales/quotations',     icon: FileText },
+      { labelKey: 'nav.discountPolicies', path: '/erp/sales/discount-policies', icon: Percent },
       { labelKey: 'nav.salesOrders',   path: '/erp/sales/orders',         icon: Layers },
       { labelKey: 'nav.salesInvoices', path: '/erp/sales/invoices',       icon: Receipt },
       { labelKey: 'nav.deliveryNotes', path: '/erp/sales/delivery-notes', icon: Boxes },
@@ -189,7 +191,15 @@ interface Props { open: boolean; onClose: () => void; }
 
 export function Sidebar({ open, onClose }: Props) {
   const { lang, isAr } = useLang();
-  const { employee, signOut } = useAuth();
+  const { employee, signOut, hasPermission } = useAuth();
+  const roles = employee?.roles ?? [];
+  const nav = NAV.flatMap(group => {
+    if (group.children) {
+      const children = group.children.filter(item => canAccessPath(item.path,roles,hasPermission));
+      return children.length ? [{...group,children}] : [];
+    }
+    return group.path && canAccessPath(group.path,roles,hasPermission) ? [group] : [];
+  });
 
   return (
     <>
@@ -216,7 +226,7 @@ export function Sidebar({ open, onClose }: Props) {
 
         {/* Nav */}
         <nav className="flex-1 overflow-y-auto px-3 py-3 space-y-0.5">
-          {NAV.map(group => <NavSection key={group.key} group={group} onClose={onClose} />)}
+          {nav.map(group => <NavSection key={group.key} group={group} onClose={onClose} />)}
         </nav>
 
         {/* User / Sign out */}
@@ -230,7 +240,7 @@ export function Sidebar({ open, onClose }: Props) {
                 <p className="text-sm font-medium text-white truncate">
                   {isAr ? (employee.full_name_ar || employee.full_name) : employee.full_name}
                 </p>
-                <p className="text-xs text-white/50 truncate">{employee.roles?.[0] ?? '—'}</p>
+                <p className="text-xs text-white/50 truncate">{employee.roles.map(r => roleLabel(r,isAr)).join('، ') || '—'}</p>
               </div>
             </div>
             <button

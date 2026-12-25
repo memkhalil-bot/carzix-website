@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { useLocation } from 'wouter';
 import { KeyRound, CheckCircle2, AlertCircle } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { useLang } from '../../contexts/LangContext';
@@ -8,7 +7,6 @@ import { t } from '../../i18n';
 type Status = 'waiting' | 'ready' | 'submitting' | 'done' | 'error';
 
 export function ErpInviteAccept() {
-  const [, navigate] = useLocation();
   const { lang } = useLang();
   const ar = lang === 'ar';
 
@@ -19,31 +17,30 @@ export function ErpInviteAccept() {
   const [fieldError, setFieldError] = useState('');
 
   useEffect(() => {
-    // detectSessionInUrl: true in the client processes the hash on page load.
-    // We just need to wait for the session to be established.
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (session) {
-        setStatus('ready');
-        return;
-      }
-
-      // Session not yet established — listen for it (hash may still be processing)
-      const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-        if (session) {
-          setStatus('ready');
-          subscription.unsubscribe();
-        }
-      });
-
-      // Timeout: invite link is invalid or expired
-      const timer = setTimeout(() => {
-        setStatus('error');
-        setErrorMsg(t('auth.invalidInvite', lang));
-        subscription.unsubscribe();
-      }, 8000);
-
-      return () => { clearTimeout(timer); subscription.unsubscribe(); };
+    let cancelled = false;
+    let resolved = false;
+    const ready = () => {
+      if (cancelled || resolved) return;
+      resolved = true;
+      clearTimeout(timer);
+      setStatus('ready');
+    };
+    const timer = setTimeout(() => {
+      if (cancelled || resolved) return;
+      setStatus('error');
+      setErrorMsg(t('auth.invalidInvite', lang));
+    }, 8000);
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (session) ready();
     });
+    void supabase.auth.getSession().then(({ data: { session } }) => {
+      if (session) ready();
+    });
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      subscription.unsubscribe();
+    };
   }, [lang]);
 
   const handleSubmit = async () => {
@@ -70,12 +67,13 @@ export function ErpInviteAccept() {
     // Activate the employee record (sets status = 'active', auth_user_id = auth.uid())
     const { error: activateError } = await supabase.rpc('activate_invited_employee');
     if (activateError) {
-      // Log but don't block — might already be active or the RPC might not exist yet
-      console.warn('[invite-accept] activate_invited_employee:', activateError.message);
+      setStatus('error');
+      setErrorMsg(activateError.message);
+      return;
     }
 
     setStatus('done');
-    setTimeout(() => navigate('/erp'), 2500);
+    setTimeout(() => { window.location.assign('/erp'); }, 1500);
   };
 
   const cardClass = 'min-h-screen bg-gray-50 dark:bg-gray-950 flex items-center justify-center p-4';

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Plus, FlaskConical, List, Archive } from 'lucide-react';
+import { Plus, FlaskConical, List, Trash2 } from 'lucide-react';
 import { Shell } from '../../components/layout/Shell';
 import { DataTable, type Column } from '../../components/ui/DataTable';
 
@@ -10,16 +10,16 @@ import { useAuth } from '../../contexts/AuthContext';
 import { FormField } from '../../components/ui/FormField';
 import { useLang } from '../../contexts/LangContext';
 import { t } from '../../i18n';
-import { fetchProducts, fetchCategories, upsertProduct, togglePublished, archiveProducts } from '../../api/products';
+import { fetchProducts, fetchCategories, upsertProduct, togglePublished, deleteProducts } from '../../api/products';
 import type { Product, Category } from '../../api/types';
 import { Link } from 'wouter';
 
 export function ProductList() {
   const { lang, isAr } = useLang();
   const { hasPermission } = useAuth();
-  const canArchive = hasPermission('products', 'edit');
+  const canDelete = hasPermission('products', 'delete');
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [archiveIds, setArchiveIds] = useState<string[]>([]);
+  const [deleteIds, setDeleteIds] = useState<string[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
@@ -73,10 +73,10 @@ export function ProductList() {
     }
   };
 
-  const handleArchive = async () => {
+  const handleDelete = async () => {
     setSaving(true);
-    try { await archiveProducts(archiveIds); setArchiveIds([]); setSelected(new Set()); load(); }
-    catch (e: any) { setMsg(e.message); }
+    try { await deleteProducts(deleteIds); setDeleteIds([]); setSelected(new Set()); load(); }
+    catch (e: any) { setMsg(e?.code==='23503'?(isAr?'لا يمكن حذف منتج مرتبط بسجل مخزني أو مالي.':'A product linked to stock or financial history cannot be deleted.'):e.message); }
     finally { setSaving(false); }
   };
 
@@ -105,7 +105,7 @@ export function ProductList() {
       render: p => (
         <button disabled={p.status === 'discontinued'} onClick={e => { e.stopPropagation(); handleToggle(p); }}
           className={`text-xs px-2 py-0.5 rounded-full font-medium transition-colors ${p.is_published ? 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-200' : 'bg-gray-100 text-gray-500 dark:bg-gray-700'}`}>
-          {p.status === 'discontinued' ? (isAr ? 'مؤرشف' : 'Archived') : p.is_published ? t('products.published', lang) : t('products.draft', lang)}
+          {p.status === 'discontinued' ? (isAr ? 'موقوف' : 'Discontinued') : p.is_published ? t('products.published', lang) : t('products.draft', lang)}
         </button>
       ),
     },
@@ -122,7 +122,7 @@ export function ProductList() {
         <div className="flex gap-2 items-center"><button onClick={e => { e.stopPropagation(); openEdit(p); }}
           className="text-xs text-erp-primary hover:underline">
           {t('common.edit', lang)}
-        </button>{canArchive && p.status !== 'discontinued' && <button title={isAr ? 'أرشفة' : 'Archive'} onClick={e => { e.stopPropagation(); setArchiveIds([p.id]); }} className="text-red-600"><Archive size={15} /></button>}</div>
+        </button>{canDelete && <button title={isAr ? 'حذف' : 'Delete'} onClick={e => { e.stopPropagation(); setDeleteIds([p.id]); }} className="text-red-600"><Trash2 size={15} /></button>}</div>
       ),
     },
   ];
@@ -161,11 +161,11 @@ export function ProductList() {
         </div>
         <DataTable data={filtered as any[]} columns={columns as any} keyField="id" loading={loading}
           emptyMessage={t('common.noData', lang)} onRowClick={p => openEdit(p as unknown as Product)} stickyHeader
-          defaultPageSize={25} exportFilename="products" lang={lang} selectable={canArchive} selectedKeys={selected} onSelectionChange={setSelected}
-          renderBulkActions={keys => <button className="text-red-600 text-sm font-medium" onClick={() => setArchiveIds([...keys])}>{isAr ? 'أرشفة المحدد' : 'Archive selected'}</button>} />
+          defaultPageSize={25} exportFilename="products" lang={lang} selectable={canDelete} selectedKeys={selected} onSelectionChange={setSelected}
+          renderBulkActions={keys => <button className="text-red-600 text-sm font-medium" onClick={() => setDeleteIds([...keys])}>{isAr ? 'حذف المحدد' : 'Delete selected'}</button>} />
       </div>
 
-      <ConfirmDialog open={archiveIds.length > 0} onClose={() => setArchiveIds([])} onConfirm={handleArchive} loading={saving} title={isAr ? 'أرشفة المنتجات' : 'Archive products'} message={isAr ? 'سيتم إيقاف نشر المنتجات مع الحفاظ على السجلات السابقة.' : 'Unpublish products while preserving historical records.'} />
+      <ConfirmDialog open={deleteIds.length > 0} onClose={() => setDeleteIds([])} onConfirm={handleDelete} loading={saving} title={isAr ? 'حذف المنتجات' : 'Delete products'} message={isAr ? 'سيتم حذف المنتجات غير المرتبطة نهائيًا. لن يسمح النظام بحذف منتج مرتبط بمخزون أو سعر أو فاتورة أو عهدة.' : 'Unused products will be permanently deleted. Products with stock, prices, invoices or custody records are protected.'} />
       <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)}
         title={editing?.id ? t('common.edit', lang) : t('products.addProduct', lang)}
         footer={

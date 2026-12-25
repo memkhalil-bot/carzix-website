@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { Shell } from '../../components/layout/Shell';
-import { type Column } from '../../components/ui/DataTable';
+import { DataTable, type Column } from '../../components/ui/DataTable';
 import { SearchBar } from '../../components/ui/SearchBar';
 import { useLang } from '../../contexts/LangContext';
 import { t } from '../../i18n';
@@ -55,67 +55,25 @@ export function JournalList() {
 
         <SearchBar value={search} onChange={setSearch} />
 
-        <div className="bg-white dark:bg-gray-900 rounded-xl border border-erp-border dark:border-gray-700 overflow-hidden">
-          {loading ? (
-            <div className="p-8 text-center text-sm text-gray-500">{t('common.loading', lang)}</div>
-          ) : filtered.length === 0 ? (
-            <div className="p-8 text-center text-sm text-gray-500">{t('common.noData', lang)}</div>
-          ) : (
-            <table className="w-full text-sm">
-              <thead className="bg-gray-50 dark:bg-gray-800 text-xs text-gray-600 dark:text-gray-400 uppercase tracking-wide">
-                <tr>
-                  <th className="w-8 px-4 py-3" />
-                  {columns.slice(1).map(c => (
-                    <th key={c.key as string} className={`px-4 py-3 font-medium text-start ${c.align === 'right' ? 'text-end' : ''}`}>{c.header}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
-                {filtered.map(row => (
-                  <>
-                    <tr key={row.id} className="hover:bg-gray-50 dark:hover:bg-gray-800/50">
-                      <td className="px-4 py-3 text-center">
-                        <button onClick={() => setExpanded(expanded === row.id ? null : row.id)} className="text-gray-400 hover:text-gray-600">
-                          {expanded === row.id ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-                        </button>
-                      </td>
-                      <td className="px-4 py-3 font-mono text-xs text-blue-600">{row.entry_number}</td>
-                      <td className="px-4 py-3">{fmtDate(row.entry_date)}</td>
-                      <td className="px-4 py-3 text-gray-700 dark:text-gray-300">{row.description}</td>
-                      <td className="px-4 py-3 text-gray-500">{row.reference || '—'}</td>
-                      <td className="px-4 py-3 text-right font-mono">{fmtQAR(row.total_debit || 0)}</td>
-                      <td className="px-4 py-3 text-gray-500">{(row.employees as any)?.full_name || '—'}</td>
-                    </tr>
-                    {expanded === row.id && (
-                      <tr key={`${row.id}-lines`} className="bg-blue-50/30 dark:bg-blue-900/10">
-                        <td colSpan={7} className="px-8 py-3">
-                          <table className="w-full text-xs">
+        <DataTable data={filtered} columns={columns} keyField="id" loading={loading} stickyHeader />
+        {expanded && filtered.filter(row=>row.id===expanded).map(row=><section key={row.id} className="rounded-xl border border-erp-border bg-white dark:bg-gray-900 p-4"><h2 className="font-semibold mb-3">{row.entry_number}</h2><table className="w-full text-xs">
                             <thead>
                               <tr className="text-gray-500">
                                 <th className="text-start pb-1">{lang === 'ar' ? 'الحساب' : 'Account'}</th>
-                                <th className="text-right pb-1">{lang === 'ar' ? 'مدين' : 'Debit'}</th>
-                                <th className="text-right pb-1">{lang === 'ar' ? 'دائن' : 'Credit'}</th>
+                                <th className="text-end pb-1">{lang === 'ar' ? 'مدين' : 'Debit'}</th>
+                                <th className="text-end pb-1">{lang === 'ar' ? 'دائن' : 'Credit'}</th>
                               </tr>
                             </thead>
                             <tbody>
                               {((row.journal_lines as any[]) || []).map((line: any, i: number) => (
                                 <tr key={i} className="border-t border-gray-200/50">
                                   <td className="py-1 text-gray-700 dark:text-gray-300">{line.chart_of_accounts?.account_name || line.account_id}</td>
-                                  <td className="py-1 text-right font-mono text-green-700">{line.debit_qar > 0 ? fmtQAR(line.debit_qar) : ''}</td>
-                                  <td className="py-1 text-right font-mono text-red-700">{line.credit_qar > 0 ? fmtQAR(line.credit_qar) : ''}</td>
+                                  <td className="py-1 text-end font-mono text-green-700">{line.debit_qar > 0 ? fmtQAR(line.debit_qar) : ''}</td>
+                                  <td className="py-1 text-end font-mono text-red-700">{line.credit_qar > 0 ? fmtQAR(line.credit_qar) : ''}</td>
                                 </tr>
                               ))}
                             </tbody>
-                          </table>
-                        </td>
-                      </tr>
-                    )}
-                  </>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </div>
+                          </table></section>)}
       </div>
     </Shell>
   );

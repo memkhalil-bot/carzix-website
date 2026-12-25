@@ -21,6 +21,7 @@ const dict: Dict = {
   'nav.pricelist':      { en: 'Price List',          ar: 'قائمة الأسعار' },
   'nav.dilution':       { en: 'Dilution Calc',       ar: 'حساب التخفيف' },
   'nav.quotations':     { en: 'Quotations',          ar: 'عروض الأسعار' },
+  'nav.discountPolicies': { en: 'Discount Policies', ar: 'سياسات الخصومات' },
   'nav.salesOrders':    { en: 'Sales Orders',        ar: 'أوامر البيع' },
   'nav.salesInvoices':  { en: 'Sales Invoices',      ar: 'فواتير المبيعات' },
   'nav.deliveryNotes':  { en: 'Delivery Notes',      ar: 'إذونات التسليم' },

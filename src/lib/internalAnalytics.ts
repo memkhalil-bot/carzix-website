@@ -1,4 +1,4 @@
-import { supabase } from "@/lib/supabase";
+import { websiteSupabase as supabase } from "@/lib/supabase";
 
 // Internal CARZIX commercial-event analytics — stored in Supabase, never personal data.
 // Complements (does not replace) Vercel Web Analytics in @/lib/analytics.
@@ -24,13 +24,10 @@ export function trackEvent(eventName: InternalAnalyticsEvent, payload: InternalE
     void (async () => {
       try {
         const { error } = await supabase.from("analytics_events").insert({
-          event_name: eventName,
-          pathname: pathname ?? (typeof window !== "undefined" ? window.location.pathname : null),
+          event_type: eventName,
+          page: pathname ?? (typeof window !== "undefined" ? window.location.pathname : null),
           product_id: product_id ?? null,
-          product_name: product_name ?? null,
-          category: category ?? null,
-          source: source ?? null,
-          metadata: metadata ?? null,
+          metadata: { ...(metadata ?? {}), product_name: product_name ?? null, category: category ?? null, source: source ?? null },
         });
         if (error) console.warn("[InternalAnalytics] insert failed (ignored):", error.message);
       } catch (err) {

@@ -10,6 +10,7 @@ import { SearchBar } from '../../components/ui/SearchBar';
 import { Drawer } from '../../components/ui/Drawer';
 import { FormField } from '../../components/ui/FormField';
 import { EmptyState } from '../../components/ui/EmptyState';
+import { useAuth } from '../../contexts/AuthContext';
 import { useLang } from '../../contexts/LangContext';
 import { supabase } from '../../lib/supabase';
 import { fmtDate } from '../../lib/format';
@@ -38,6 +39,11 @@ interface Customer { id: string; name: string; name_ar: string | null; phone: st
 export function CustomerVisits() {
   const { lang } = useLang();
   const ar = lang === 'ar';
+  const { employee } = useAuth();
+  const isManager = employee?.roles.some(role => role === 'owner' || role === 'admin') ?? false;
+  const isRep = employee?.roles.includes('sales_rep') ?? false;
+  const [visitReady,setVisitReady] = useState(false);
+  const [requestId,setRequestId] = useState(()=>crypto.randomUUID());
 
   const [rows, setRows]           = useState<Visit[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -73,7 +79,7 @@ export function CustomerVisits() {
 
   // New customer registration form
   const [newCust, setNewCust] = useState({
-    name: '', name_ar: '', phone: '', whatsapp: '', city: '', address: '',
+    name: '', name_ar: '', phone: '', whatsapp: '', city: '', address: '', contact_name: '',
   });
 
   const load = useCallback(async () => {
@@ -85,7 +91,7 @@ export function CustomerVisits() {
           id, visit_number, employee_id, customer_name,
           visit_date, purpose, outcome,
           notes, lat, lng, address_snapshot, next_visit_date,
-          employees(full_name, full_name_ar),
+          employees!customer_visits_employee_id_fkey(full_name, full_name_ar),
           visit_photos(id)
         `)
         .order('visit_time', { ascending: false })
@@ -101,14 +107,17 @@ export function CustomerVisits() {
     } finally {
       setLoading(false);
     }
-    supabase
-      .from('customers')
-      .select('id, name, name_ar, phone')
-      .eq('is_active', true)
-      .order('name')
-      .limit(500)
-      .then(({ data }) => setCustomers((data ?? []) as Customer[]));
-  }, [ar]);
+    if(isManager){
+      const [catalog,capability]=await Promise.all([supabase.from('customers').select('id,name,name_ar,phone').eq('is_active',true).order('name'),supabase.rpc('erp_field_sales_capabilities')]);
+      setCustomers(catalog.data??[]);
+      setVisitReady(!capability.error&&capability.data?.visits===true&&!catalog.error);
+      if(catalog.error||capability.error) setMsg(ar?'تعذر تحميل صلاحية تسجيل الزيارة أو العملاء.':'Could not load visit permissions or customers.');
+    } else if(isRep){
+      const [catalog,capability]=await Promise.all([supabase.rpc('erp_field_invoice_catalog'),supabase.rpc('erp_field_sales_capabilities')]);
+      setCustomers(catalog.data?.customers??[]);
+      setVisitReady(!capability.error&&capability.data?.visits===true&&!catalog.error);
+    } else setVisitReady(false);
+  }, [ar,isRep,isManager]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -162,111 +171,31 @@ export function CustomerVisits() {
     );
   };
 
-  const registerNewCustomer = async (): Promise<string | null> => {
-    if (!newCust.name) {
-      setMsg(ar ? 'اسم العميل مطلوب' : 'Customer name is required');
-      return null;
-    }
-    // Generate customer number
-    const { data: numRow } = await supabase.rpc('next_doc_number', { p_prefix: 'CUS' });
-    const { data: c, error } = await supabase
-      .from('customers')
-      .insert({
-        customer_number: numRow ?? `CUS-${Date.now()}`,
-        name: newCust.name,
-        name_ar: newCust.name_ar || null,
-        phone: newCust.phone || null,
-        city: newCust.city || null,
-        address_line1: newCust.address || null,
-        notes: newCust.whatsapp ? `WhatsApp: ${newCust.whatsapp}` : null,
-        is_active: true,
-      })
-      .select('id')
-      .single();
-    if (error) { setMsg(error.message); return null; }
-    return c.id;
-  };
-
   const handleCreate = async () => {
-    setMsg('');
-    setSaving(true);
+    if(!visitReady || saving) return;
+    if(registerNew&&(!newCust.name.trim()||!newCust.phone.trim())) {setMsg(ar?'اسم العميل ورقم الهاتف مطلوبان':'Customer name and phone required');return;}
+    if(!registerNew&&!form.customer_id){setMsg(ar?'اختر العميل':'Select customer');return;}
+    setMsg('');setSaving(true);
     try {
-      let customerId = form.customer_id;
-
-      // Register new customer inline if needed
-      if (registerNew) {
-        const newId = await registerNewCustomer();
-        if (!newId) return;
-        customerId = newId;
-      }
-
-      if (!customerId) { setMsg(ar ? 'اختر العميل' : 'Select a customer'); return; }
-
-      const cust = registerNew
-        ? { name: newCust.name }
-        : customers.find(c => c.id === customerId);
-
-      const visitNumber = `VIS-${Date.now().toString(36).toUpperCase()}`;
-      const { data: visitRow, error } = await supabase
-        .from('customer_visits')
-        .insert({
-          visit_number: visitNumber,
-          customer_id: customerId,
-          customer_name: cust?.name ?? '',
-          purpose: form.purpose,
-          notes: buildNotes(),
-          outcome: form.outcome || null,
-          next_visit_date: form.next_visit_date || null,
-          lat: form.lat ? parseFloat(form.lat) : null,
-          lng: form.lng ? parseFloat(form.lng) : null,
-          address_snapshot: form.address_snapshot || null,
-        })
-        .select('id')
-        .single();
-      if (error) throw error;
-
-      // Upload photo if captured
-      if (photoFile && visitRow) {
+      const {data:visitId,error}=await supabase.rpc('record_field_visit',{
+        p_request_id:requestId,p_customer_id:registerNew?null:form.customer_id,p_new_customer:registerNew?newCust:null,
+        p_purpose:form.purpose,p_outcome:form.outcome||null,p_notes:buildNotes(),p_next_date:form.next_visit_date||null,
+        p_lat:form.lat?Number(form.lat):null,p_lng:form.lng?Number(form.lng):null,p_address:form.address_snapshot||null,
+        p_competitor:form.competitor_name||null,p_competitor_notes:form.competitor_notes||null,
+      });
+      if(error)throw error;
+      if(photoFile&&visitId){
         setUploadingPhoto(true);
-        try {
-          const ext = photoFile.name.split('.').pop() ?? 'jpg';
-          const path = `visits/${visitRow.id}/${Date.now()}.${ext}`;
-          const { error: upErr } = await supabase.storage
-            .from('erp-visit-photos')
-            .upload(path, photoFile, { upsert: false });
-          if (!upErr) {
-            await supabase.from('visit_photos').insert({
-              visit_id: visitRow.id,
-              storage_path: path,
-              caption: ar ? 'صورة واجهة' : 'Storefront photo',
-            });
-          }
-        } finally {
-          setUploadingPhoto(false);
-        }
+        try{
+          const ext=({'image/jpeg':'jpg','image/jpg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif','image/heic':'heic'} as Record<string,string>)[photoFile.type]||'jpg';
+          const path='visits/'+visitId+'/'+requestId+'.'+ext;
+          const {error:uploadError}=await supabase.storage.from('erp-visit-photos').upload(path,photoFile,{upsert:false});
+          const {error:attachError}=await supabase.rpc('attach_field_visit_photo',{p_visit_id:visitId,p_path:path,p_caption:ar?'صورة واجهة':'Storefront photo'});
+          if(attachError)throw new Error((ar?'تم حفظ الزيارة، تعذر إرفاق الصورة. أعد المحاولة بنفس البيانات: ':'Visit saved, photo not attached. Retry with same details: ')+(uploadError?.message||attachError.message));
+        }finally{setUploadingPhoto(false);}
       }
-
-      // Record competitor observation if provided
-      if (form.competitor_name && visitRow) {
-        await supabase.from('competitor_records').insert({
-          visit_id: visitRow.id,
-          employee_id: null, // will be set via RLS default
-          competitor_name: form.competitor_name,
-          notes: form.competitor_notes || null,
-          observed_date: new Date().toISOString().slice(0, 10),
-        });
-      }
-
-      setMsg(ar ? 'تم تسجيل الزيارة بنجاح' : 'Visit recorded successfully');
-      setDrawerOpen(false);
-      setCreating(false);
-      resetForm();
-      load();
-    } catch (e: unknown) {
-      setMsg(e instanceof Error ? e.message : String(e));
-    } finally {
-      setSaving(false);
-    }
+      setMsg(ar?'تم تسجيل الزيارة بنجاح':'Visit recorded successfully');setDrawerOpen(false);setCreating(false);resetForm();load();
+    }catch(e:any){setMsg(e.message??String(e));}finally{setSaving(false);}
   };
 
   const buildNotes = () => {
@@ -280,7 +209,8 @@ export function CustomerVisits() {
 
   const resetForm = () => {
     setForm({ customer_id: '', purpose: 'sales', notes: '', outcome: '', next_visit_date: '', lat: '', lng: '', address_snapshot: '', purchase_requirements: '', competitor_name: '', competitor_notes: '' });
-    setNewCust({ name: '', name_ar: '', phone: '', whatsapp: '', city: '', address: '' });
+    setNewCust({ name: '', name_ar: '', phone: '', whatsapp: '', city: '', address: '', contact_name: '' });
+    setRequestId(crypto.randomUUID());
     setRegisterNew(false);
     setPhotoFile(null);
     setPhotoError('');
@@ -303,9 +233,9 @@ export function CustomerVisits() {
   };
 
   const filtered = rows.filter(r =>
-    r.customer_name.toLowerCase().includes(search.toLowerCase()) ||
+    (r.customer_name??'').toLowerCase().includes(search.toLowerCase()) ||
     r.rep_name.toLowerCase().includes(search.toLowerCase()) ||
-    r.visit_number.toLowerCase().includes(search.toLowerCase())
+    (r.visit_number??'').toLowerCase().includes(search.toLowerCase())
   );
 
   const columns: Column<Visit>[] = [
@@ -358,8 +288,9 @@ export function CustomerVisits() {
         <div className="flex items-center justify-between flex-wrap gap-3">
           <h1 className="text-xl font-bold text-erp-text">{ar ? 'زيارات العملاء' : 'Customer Visits'}</h1>
           <button
+            disabled={!visitReady}
             onClick={() => { resetForm(); setDetailVisit(null); setCreating(true); setDrawerOpen(true); }}
-            className="flex items-center gap-2 bg-erp-primary hover:bg-erp-primary-hover text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors"
+            className="flex items-center gap-2 bg-erp-primary hover:bg-erp-primary-hover text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors disabled:opacity-50"
           >
             <Plus className="w-4 h-4" />
             {ar ? 'تسجيل زيارة' : 'Log Visit'}
@@ -381,7 +312,8 @@ export function CustomerVisits() {
               description={ar ? 'سجّل أول زيارة للعملاء' : 'Log the first customer visit'}
               action={
                 <button
-                  onClick={() => { resetForm(); setCreating(true); setDrawerOpen(true); }}
+                  disabled={!visitReady}
+            onClick={() => { resetForm(); setCreating(true); setDrawerOpen(true); }}
                   className="bg-erp-primary hover:bg-erp-primary-hover text-white px-3 py-1.5 rounded-lg text-sm"
                 >
                   {ar ? 'تسجيل زيارة' : 'Log Visit'}
@@ -433,7 +365,7 @@ export function CustomerVisits() {
             </button>
             <button
               onClick={handleCreate}
-              disabled={saving || uploadingPhoto}
+              disabled={!visitReady || saving || uploadingPhoto}
               className="px-4 py-2 bg-erp-primary hover:bg-erp-primary-hover text-white rounded-lg text-sm font-medium disabled:opacity-50"
             >
               {saving ? (ar ? 'جارٍ الحفظ...' : 'Saving...') : (ar ? 'تسجيل الزيارة' : 'Log Visit')}
@@ -483,6 +415,7 @@ export function CustomerVisits() {
                       />
                     </FormField>
                   </div>
+                  <FormField as="custom" label={ar ? 'الشخص المسؤول' : 'Contact person'}><input value={newCust.contact_name} onChange={e=>setNewCust(p=>({...p,contact_name:e.target.value}))} className="w-full border border-erp-border rounded-lg px-2 py-1.5 text-sm" /></FormField>
                   <div className="grid grid-cols-2 gap-2">
                     <FormField as="custom" label={ar ? 'هاتف' : 'Phone'}>
             <input

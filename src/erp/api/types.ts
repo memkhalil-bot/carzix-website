@@ -3,7 +3,7 @@
 export type DocumentStatus = 'draft' | 'confirmed' | 'cancelled' | 'archived';
 export type ApprovalStatus = 'draft' | 'pending' | 'approved' | 'rejected' | 'cancelled';
 export type PaymentSubStatus = 'pending' | 'verified' | 'approved' | 'rejected' | 'voided';
-export type PaymentMethod = 'bank_transfer' | 'cheque' | 'cash' | 'card';
+export type PaymentMethod = 'bank_transfer' | 'cheque' | 'cash' | 'card' | 'pos';
 export type CurrencyCode = 'QAR' | 'USD' | 'EUR' | 'GBP';
 export type InventoryTxnType = 'purchase' | 'sale' | 'adjustment' | 'return' | 'opening_balance' | 'transfer';
 export type CreditNoteReasonCode = 'return' | 'price_correction' | 'damaged_goods' | 'billing_error' | 'discount_adjustment' | 'other';
@@ -22,6 +22,7 @@ export interface Product {
 export interface ProductVariant {
   id: string; product_id: string; size: string;
   sku: string;
+  units_per_carton?: number | null;
   products?: Product;
 }
 
@@ -173,11 +174,13 @@ export interface CreditNote {
 }
 
 export interface PaymentSubmission {
-  id: string;
+  id: string; reference_number?: string;
   invoice_id: string | null; si_id: string | null;
   amount: number; currency: CurrencyCode; exchange_rate: number;
   method: PaymentMethod; payment_date: string;
   bank_reference: string | null; evidence_url: string | null;
+  bank_name?: string | null; cheque_date?: string | null; payment_rail?: string | null; request_id?: string | null;
+  posted_payment_id?: string | null; rejection_reason?: string | null;
   notes: string | null; status: PaymentSubStatus;
   submitted_by: string; verified_by: string | null; verified_at: string | null;
   approved_by: string | null; approved_at: string | null;
@@ -237,6 +240,9 @@ export interface Employee {
 export interface ProductRequest {
   id: string; requester_name: string | null; requester_email: string | null;
   product_name: string | null; notes: string | null;
+  request_number: string; requester_phone: string | null; requester_whatsapp: string | null;
+  quantity: number | null; company: string | null; city: string | null; business_type: string | null;
+  converted_to_quotation_id: string | null;
   status: string; created_at: string;
 }
 
