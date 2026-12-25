@@ -30,12 +30,21 @@ export async function deleteQuotation(id: string): Promise<void> {
 export async function convertQuotationToOrder(quotationId: string): Promise<string> {
   const q = await fetchQuotation(quotationId);
   if (!q) throw new Error('Quotation not found');
-  const items = (q.quotation_items ?? []).map((i: any) => ({
-    variant_id: i.variant_id,
-    quantity_ordered: i.quantity,
-    unit_price: i.unit_price,
-    discount_pct: i.discount_pct ?? 0,
-  }));
+  const items = (q.quotation_items ?? []).map((i: any) => {
+    const pv = i.product_variants ?? {};
+    const prod = pv.products ?? {};
+    const description = `${prod.name ?? ''} ${pv.size ?? ''}`.trim();
+    const lineTotal = i.quantity * i.unit_price * (1 - (i.discount_pct ?? 0) / 100);
+    return {
+      variant_id: i.variant_id,
+      description,
+      quantity_ordered: i.quantity,
+      unit_price: i.unit_price,
+      discount_pct: i.discount_pct ?? 0,
+      line_total: lineTotal,
+      sort_order: i.sort_order ?? 0,
+    };
+  });
   if (!items.length) throw new Error('Quotation has no items');
   const so = await createSalesOrder({
     customer_id: q.customer_id,
@@ -50,9 +59,12 @@ export async function convertQuotationToOrder(quotationId: string): Promise<stri
 export async function convertOrderToInvoice(orderId: string, dueDate: string): Promise<string> {
   const so = await fetchSalesOrder(orderId);
   if (!so) throw new Error('Sales order not found');
-  const items = (so.sales_order_items ?? []).map((i: any) => {
+  const items = (so.sales_order_items ?? []).map((i: any, idx: number) => {
+    const pv = i.product_variants ?? {};
+    const prod = pv.products ?? {};
+    const description = i.description || `${prod.name ?? ''} ${pv.size ?? ''}`.trim();
     const lineTotal = i.quantity_ordered * i.unit_price * (1 - (i.discount_pct ?? 0) / 100);
-    return { variant_id: i.variant_id, quantity: i.quantity_ordered, unit_price: i.unit_price, discount_pct: i.discount_pct ?? 0, line_total: lineTotal };
+    return { variant_id: i.variant_id, description, quantity: i.quantity_ordered, unit_price: i.unit_price, discount_pct: i.discount_pct ?? 0, line_total: lineTotal, sort_order: i.sort_order ?? idx };
   });
   if (!items.length) throw new Error('Sales order has no items');
   const c = so.customers as any;
@@ -104,14 +116,17 @@ export async function fetchSalesOrder(id: string) {
 export async function createSalesOrder(fields: {
   customer_id: string; expected_delivery?: string;
   notes?: string; quotation_id?: string;
-  items: { variant_id: string; quantity_ordered: number; unit_price: number; discount_pct: number; }[];
+  items: { variant_id: string; description?: string; quantity_ordered: number; unit_price: number; discount_pct: number; line_total?: number; sort_order?: number; }[];
 }) {
   const soNumber = await nextDocNumber('SO');
   const total = fields.items.reduce((s, i) => s + i.quantity_ordered * i.unit_price * (1 - i.discount_pct / 100), 0);
+  // Fetch customer name (required NOT NULL column)
+  const { data: cust } = await supabase.from('customers').select('name').eq('id', fields.customer_id).single();
+  const customerName = (cust as any)?.name ?? '';
   const { data: so, error } = await supabase
     .from('sales_orders')
     .insert({
-      order_number: soNumber, customer_id: fields.customer_id,
+      order_number: soNumber, customer_id: fields.customer_id, customer_name: customerName,
       expected_delivery: fields.expected_delivery ?? null,
       notes: fields.notes ?? null, quotation_id: fields.quotation_id ?? null,
       status: 'draft', subtotal: total, total_amount: total,
@@ -121,10 +136,17 @@ export async function createSalesOrder(fields: {
   if (error) throw error;
   if (fields.items.length > 0) {
     const { error: ie } = await supabase.from('sales_order_items').insert(
-      fields.items.map(i => ({
-        variant_id: i.variant_id, quantity_ordered: i.quantity_ordered,
-        unit_price: i.unit_price, discount_pct: i.discount_pct,
-        order_id: so.id, quantity_reserved: 0, quantity_delivered: 0,
+      fields.items.map((i, idx) => ({
+        order_id: so.id,
+        variant_id: i.variant_id,
+        description: i.description ?? '',
+        quantity_ordered: i.quantity_ordered,
+        unit_price: i.unit_price,
+        discount_pct: i.discount_pct,
+        line_total: i.line_total ?? i.quantity_ordered * i.unit_price * (1 - i.discount_pct / 100),
+        sort_order: i.sort_order ?? idx,
+        quantity_reserved: 0,
+        quantity_delivered: 0,
       }))
     );
     if (ie) throw ie;
@@ -156,7 +178,7 @@ export async function createSalesInvoice(fields: {
   customer_id: string; customer_name: string;
   issue_date: string; due_date: string;
   vat_amount?: number; order_id?: string;
-  items: { variant_id: string; quantity: number; unit_price: number; discount_pct: number; line_total: number; }[];
+  items: { variant_id: string; description?: string; quantity: number; unit_price: number; discount_pct: number; line_total: number; sort_order?: number; }[];
 }) {
   const invNumber = await nextDocNumber('INV');
   const subtotal = fields.items.reduce((s, i) => s + i.line_total, 0);
@@ -175,7 +197,16 @@ export async function createSalesInvoice(fields: {
   if (error) throw error;
   if (fields.items.length > 0) {
     const { error: ie } = await supabase.from('sales_invoice_items').insert(
-      fields.items.map(i => ({ ...i, invoice_id: inv.id }))
+      fields.items.map((i, idx) => ({
+        invoice_id: inv.id,
+        variant_id: i.variant_id,
+        description: i.description ?? '',
+        quantity: i.quantity,
+        unit_price: i.unit_price,
+        discount_pct: i.discount_pct,
+        line_total: i.line_total,
+        sort_order: i.sort_order ?? idx,
+      }))
     );
     if (ie) throw ie;
   }
