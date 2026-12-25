@@ -11,6 +11,21 @@ export async function fetchQuotations(): Promise<Quotation[]> {
   return (data ?? []) as any;
 }
 
+export async function fetchQuotation(id: string) {
+  const { data, error } = await supabase
+    .from('quotations')
+    .select('*, customers(*), quotation_items(*, product_variants(size,sku,products(name,name_ar)))')
+    .eq('id', id)
+    .single();
+  if (error) throw error;
+  return data as any;
+}
+
+export async function deleteQuotation(id: string): Promise<void> {
+  const { error } = await supabase.from('quotations').delete().eq('id', id).eq('status', 'draft');
+  if (error) throw error;
+}
+
 export async function createQuotation(fields: {
   customer_id: string; expiry_date?: string; notes?: string; quantityPolicy?: boolean; requestId?: string;
   items: { variant_id: string; quantity: number; unit_price: number; discount_pct: number }[];

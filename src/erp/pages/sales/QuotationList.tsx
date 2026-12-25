@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Plus } from 'lucide-react';
+import { Plus, Printer, Trash2 } from 'lucide-react';
 import { useSearch, useLocation, Link } from 'wouter';
 import { useAuth } from '../../contexts/AuthContext';
 import { fetchProductRequests } from '../../api/website';
@@ -11,10 +11,13 @@ import { StatusPill } from '../../components/ui/StatusPill';
 import { SearchBar } from '../../components/ui/SearchBar';
 import { Drawer } from '../../components/ui/Drawer';
 import { FormField } from '../../components/ui/FormField';
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { useLang } from '../../contexts/LangContext';
 import { t } from '../../i18n';
-import { fetchQuotations, createQuotation } from '../../api/sales';
+import { fetchQuotations, fetchQuotation, createQuotation, deleteQuotation } from '../../api/sales';
 import { fetchCustomers, upsertCustomer } from '../../api/customers';
+import { supabase } from '../../lib/supabase';
+import { buildQuotationPrintHtml } from '../../lib/quotationPrint';
 import { fetchAllVariants, fetchAllPrices, fetchPriceTiers } from '../../api/products';
 import type { Quotation, ProductRequest } from '../../api/types';
 import { customerPriceTier, effectiveQarPrice, validSaleLine } from '../../lib/salesPricing';
@@ -24,8 +27,9 @@ interface LineItem { variant_id: string; quantity: number; unit_price: number; d
 
 export function QuotationList() {
   const { lang, isAr } = useLang();
-  const {hasPermission}=useAuth();
+  const {hasPermission,employee}=useAuth();
   const canCreate=hasPermission('sales','create')&&hasPermission('sales','edit');
+  const canDelete=!!employee?.roles.some(r=>r==='owner'||r==='admin')&&hasPermission('sales','delete');
   const canCreateCustomer=hasPermission('customers','create');
   const queryString=useSearch();
   const [,navigate]=useLocation();
@@ -55,6 +59,9 @@ export function QuotationList() {
   const [quantityPolicy,setQuantityPolicy]=useState(false);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState('');
+  const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [printing, setPrinting] = useState<string | null>(null);
 
   const load = () => {
     setLoading(true);
@@ -137,6 +144,36 @@ export function QuotationList() {
     finally { setSaving(false); }
   };
 
+  const handleDelete = async () => {
+    if (!deleteId || deleting) return;
+    setDeleting(true);
+    try {
+      await deleteQuotation(deleteId);
+      setDeleteId(null);
+      load();
+    } catch (e: any) {
+      setMsg(e.message);
+      setDeleteId(null);
+    } finally { setDeleting(false); }
+  };
+
+  const handlePrint = async (id: string) => {
+    if (printing) return;
+    setPrinting(id);
+    try {
+      const [quotationData, settingsRes] = await Promise.all([
+        fetchQuotation(id),
+        supabase.from('company_settings').select('company_name,company_name_ar,cr_number,phone,email,website,letterhead_url,stamp_url,signature_url').single(),
+      ]);
+      const company = settingsRes.data ?? null;
+      const html = buildQuotationPrintHtml({ quotation: quotationData, company, lang });
+      const win = window.open('', '_blank');
+      if (win) { win.document.write(html); win.document.close(); }
+    } catch (e: any) {
+      setMsg(e.message);
+    } finally { setPrinting(null); }
+  };
+
   const columns: Column<Quotation>[] = [
     { key: 'id', header: t('sales.quotationNumber', lang), sortable: false, render: r => (r as any).quotation_number || '—' },
     { key: 'customer_id', header: t('sales.customer', lang), render: r => { const c = r.customers as any; return isAr ? c?.name_ar || c?.name || '—' : c?.name || '—'; } },
@@ -144,6 +181,25 @@ export function QuotationList() {
     { key: 'expiry_date', header: lang === 'ar' ? 'تاريخ الانتهاء' : 'Expiry', render: r => (r as any).valid_until ? fmtDate((r as any).valid_until) : '—' },
     { key: 'status', header: t('common.status', lang), render: r => <StatusPill status={r.status} label={r.status} /> },
     { key: 'total_amount', header: t('common.total', lang), align: 'right', render: r => fmtQAR(r.total_amount || 0) },
+    { key: 'id', header: t('common.actions', lang), hideable: false, render: r => (
+      <div className="flex items-center gap-2">
+        <button type="button" onClick={e => { e.stopPropagation(); void handlePrint(r.id); }}
+          disabled={printing === r.id}
+          className="inline-flex items-center gap-1 text-erp-primary text-xs disabled:opacity-50"
+          title={isAr ? 'طباعة' : 'Print'}>
+          {printing === r.id
+            ? <span className="w-3 h-3 border-2 border-erp-primary border-t-transparent rounded-full animate-spin" />
+            : <Printer size={14} />}
+          {isAr ? 'طباعة' : 'Print'}
+        </button>
+        {canDelete && r.status === 'draft' && (
+          <button type="button" onClick={e => { e.stopPropagation(); setDeleteId(r.id); }}
+            className="inline-flex items-center gap-1 text-red-700 text-xs">
+            <Trash2 size={14} />{isAr ? 'حذف' : 'Delete'}
+          </button>
+        )}
+      </div>
+    )},
   ];
 
   return (
@@ -179,6 +235,10 @@ export function QuotationList() {
         </div>
         <DataTable data={filtered as any[]} columns={columns as any} keyField="id" loading={loading} emptyMessage={t('common.noData', lang)} stickyHeader defaultPageSize={25} exportFilename="quotations" lang={lang} />
       </div>
+
+      <ConfirmDialog open={!!deleteId} onClose={() => setDeleteId(null)} onConfirm={handleDelete} loading={deleting}
+        title={isAr ? 'حذف عرض السعر' : 'Delete Quotation'}
+        message={isAr ? 'هل تريد حذف عرض السعر هذا؟ لا يمكن التراجع عن هذا الإجراء.' : 'Delete this quotation? This cannot be undone.'} />
 
       <Drawer open={drawerOpen} onClose={closeDrawer} title={lang === 'ar' ? 'عرض سعر جديد' : 'New Quotation'} width="w-[600px]"
         footer={<>

@@ -23,7 +23,7 @@ export async function upsertCustomer(customer: Partial<Customer>): Promise<Custo
   const payload = { name, name_ar, type, cr_number, vat_number, phone, email, address_line1, address_line2, city, country, credit_limit, payment_terms, price_tier_id, is_active, notes };
   const query = id
     ? supabase.from('customers').update(payload).eq('id', id)
-    : supabase.from('customers').insert({ ...payload, customer_number: 'CUS-' + crypto.randomUUID().replace(/-/g, '').slice(0, 16).toUpperCase() });
+    : supabase.from('customers').insert({ ...payload, customer_number: 'CUS-' + crypto.randomUUID().replace(/-/g, '').slice(0, 6).toUpperCase() });
   const { data, error } = await query.select().single();
   if (error) throw error;
   return data;
