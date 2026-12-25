@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Plus, Package } from 'lucide-react';
+import { Plus, Package, FileText } from 'lucide-react';
 import { Shell } from '../../components/layout/Shell';
 import { DataTable, type Column } from '../../components/ui/DataTable';
 import { StatusPill } from '../../components/ui/StatusPill';
@@ -9,12 +9,13 @@ import { FormField } from '../../components/ui/FormField';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { useLang } from '../../contexts/LangContext';
 import { t } from '../../i18n';
-import { fetchSalesOrders, createSalesOrder } from '../../api/sales';
+import { fetchSalesOrders, createSalesOrder, convertOrderToInvoice } from '../../api/sales';
 import { reserveStock } from '../../api/inventory';
 import { fetchCustomers } from '../../api/customers';
 import { fetchAllVariants } from '../../api/products';
 import type { SalesOrder } from '../../api/types';
 import { fmtQAR, fmtDate, todayISO } from '../../lib/format';
+import { useLocation } from 'wouter';
 
 interface LineItem { variant_id: string; quantity_ordered: number; unit_price: number; discount_pct: number; }
 
@@ -22,6 +23,7 @@ const DEFAULT_WAREHOUSE = '00000000-0000-0000-0001-000000000001';
 
 export function SalesOrderList() {
   const { lang, isAr } = useLang();
+  const [, navigate] = useLocation();
   const [rows, setRows] = useState<SalesOrder[]>([]);
   const [customers, setCustomers] = useState<any[]>([]);
   const [variants, setVariants] = useState<any[]>([]);
@@ -36,6 +38,7 @@ export function SalesOrderList() {
   const [items, setItems] = useState<LineItem[]>([{ variant_id: '', quantity_ordered: 1, unit_price: 0, discount_pct: 0 }]);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState('');
+  const [converting, setConverting] = useState<string | null>(null);
 
   const load = () => {
     setLoading(true);
@@ -89,18 +92,50 @@ export function SalesOrderList() {
     finally { setSaving(false); }
   };
 
+  const handleConvertToInvoice = async (id: string) => {
+    if (converting) return;
+    setConverting(id);
+    // Default due date = 30 days from today
+    const due = new Date(); due.setDate(due.getDate() + 30);
+    const dueDate = due.toISOString().slice(0, 10);
+    try {
+      await convertOrderToInvoice(id, dueDate);
+      load();
+      navigate('/erp/sales/invoices');
+    } catch (e: any) {
+      setMsg(e.message);
+    } finally {
+      setConverting(null);
+    }
+  };
+
   const columns: Column<SalesOrder>[] = [
     { key: 'id', header: lang === 'ar' ? 'رقم الطلب' : 'Order #', sortable: false, render: r => r.order_number || '—' },
     { key: 'customer_id', header: t('sales.customer', lang), render: r => { const c = r.customers as any; return isAr ? c?.name_ar || c?.name || '—' : c?.name || '—'; } },
     { key: 'order_date', header: lang === 'ar' ? 'تاريخ الطلب' : 'Order Date', render: r => fmtDate(r.order_date) },
     { key: 'order_date', header: lang === 'ar' ? 'تاريخ التسليم' : 'Required', render: r => { const rr = r as any; return rr.requested_date ? fmtDate(rr.requested_date) : '—'; } },
-    { key: 'status', header: t('common.status', lang), render: r => <StatusPill status={r.status} label={r.status} /> },
+    { key: 'status', header: t('common.status', lang), render: r => <StatusPill status={r.status} lang={lang} /> },
     { key: 'total_amount', header: t('common.total', lang), align: 'right', render: r => fmtQAR(r.total_amount || 0) },
-    { key: 'id', header: t('common.actions', lang), render: r => r.status === 'confirmed' ? (
-      <button onClick={e => { e.stopPropagation(); setReserveTarget(r); }} className="inline-flex items-center gap-1 text-xs text-orange-600 hover:underline">
-        <Package size={12} />{lang === 'ar' ? 'حجز المخزون' : 'Reserve Stock'}
-      </button>
-    ) : null },
+    { key: 'id', header: t('common.actions', lang), render: r => (
+      <div className="flex items-center gap-2">
+        {r.status === 'confirmed' && (
+          <button onClick={e => { e.stopPropagation(); setReserveTarget(r); }}
+            className="inline-flex items-center gap-1 text-xs text-orange-600 hover:underline">
+            <Package size={12} />{lang === 'ar' ? 'حجز' : 'Reserve'}
+          </button>
+        )}
+        {(r.status === 'draft' || r.status === 'confirmed') && (
+          <button onClick={e => { e.stopPropagation(); void handleConvertToInvoice(r.id); }}
+            disabled={converting === r.id}
+            className="inline-flex items-center gap-1 text-xs text-erp-primary hover:underline disabled:opacity-50">
+            {converting === r.id
+              ? <span className="w-3 h-3 border-2 border-erp-primary border-t-transparent rounded-full animate-spin" />
+              : <FileText size={12} />}
+            {lang === 'ar' ? 'فاتورة' : 'Invoice'}
+          </button>
+        )}
+      </div>
+    )},
   ];
 
   return (

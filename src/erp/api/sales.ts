@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabase';
+import { todayISO } from '../lib/format';
 import type { SalesInvoice, SalesOrder, DeliveryNote, Quotation, PaymentMethod, CurrencyCode } from './types';
 
 // Quotations
@@ -24,6 +25,47 @@ export async function fetchQuotation(id: string) {
 export async function deleteQuotation(id: string): Promise<void> {
   const { error } = await supabase.from('quotations').delete().eq('id', id).eq('status', 'draft');
   if (error) throw error;
+}
+
+export async function convertQuotationToOrder(quotationId: string): Promise<string> {
+  const q = await fetchQuotation(quotationId);
+  if (!q) throw new Error('Quotation not found');
+  const items = (q.quotation_items ?? []).map((i: any) => ({
+    variant_id: i.variant_id,
+    quantity_ordered: i.quantity,
+    unit_price: i.unit_price,
+    discount_pct: i.discount_pct ?? 0,
+  }));
+  if (!items.length) throw new Error('Quotation has no items');
+  const so = await createSalesOrder({
+    customer_id: q.customer_id,
+    notes: q.notes ?? undefined,
+    quotation_id: quotationId,
+    items,
+  });
+  await supabase.from('quotations').update({ status: 'accepted' }).eq('id', quotationId).neq('status', 'accepted');
+  return so.id as string;
+}
+
+export async function convertOrderToInvoice(orderId: string, dueDate: string): Promise<string> {
+  const so = await fetchSalesOrder(orderId);
+  if (!so) throw new Error('Sales order not found');
+  const items = (so.sales_order_items ?? []).map((i: any) => {
+    const lineTotal = i.quantity_ordered * i.unit_price * (1 - (i.discount_pct ?? 0) / 100);
+    return { variant_id: i.variant_id, quantity: i.quantity_ordered, unit_price: i.unit_price, discount_pct: i.discount_pct ?? 0, line_total: lineTotal };
+  });
+  if (!items.length) throw new Error('Sales order has no items');
+  const c = so.customers as any;
+  const inv = await createSalesInvoice({
+    customer_id: so.customer_id,
+    customer_name: c?.name ?? '',
+    issue_date: todayISO(),
+    due_date: dueDate,
+    order_id: orderId,
+    items,
+  });
+  await supabase.from('sales_orders').update({ status: 'confirmed' }).eq('id', orderId).eq('status', 'draft');
+  return inv.id as string;
 }
 
 export async function createQuotation(fields: {
