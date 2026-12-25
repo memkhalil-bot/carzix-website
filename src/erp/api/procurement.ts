@@ -64,13 +64,13 @@ export async function confirmGrn(params: {
 }
 
 export async function createGoodsReceipt(fields: {
-  po_id?: string; warehouse_id: string; receipt_date: string; notes?: string;
+  po_id?: string; supplier_id?: string; warehouse_id: string; receipt_date: string; notes?: string;
   items: { po_item_id?: string; variant_id: string; quantity_received: number; unit_cost_usd: number }[];
 }) {
   const { data: num } = await supabase.rpc('next_document_number', { p_type: 'GRN' });
   const { data: grn, error } = await supabase
     .from('goods_receipts')
-    .insert({ grn_number: num, po_id: fields.po_id ?? null, warehouse_id: fields.warehouse_id, receipt_date: fields.receipt_date, notes: fields.notes ?? null })
+    .insert({ grn_number: num, po_id: fields.po_id ?? null, supplier_id: fields.supplier_id ?? null, warehouse_id: fields.warehouse_id, receipt_date: fields.receipt_date, notes: fields.notes ?? null })
     .select()
     .single();
   if (error) throw error;

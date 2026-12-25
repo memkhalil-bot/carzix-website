@@ -10,6 +10,7 @@ import { Modal } from '../../components/ui/Modal';
 import { useLang } from '../../contexts/LangContext';
 import { t } from '../../i18n';
 import { fetchGoodsReceipts, fetchPurchaseOrders, createGoodsReceipt, confirmGrn } from '../../api/procurement';
+import { fetchSuppliers } from '../../api/suppliers';
 import { fetchAllVariants } from '../../api/products';
 import type { GoodsReceipt } from '../../api/types';
 import { fmtDate, todayISO } from '../../lib/format';
@@ -20,6 +21,7 @@ export function GoodsReceiptList() {
   const { lang, isAr } = useLang();
   const [rows, setRows] = useState<GoodsReceipt[]>([]);
   const [pos, setPos] = useState<any[]>([]);
+  const [suppliers, setSuppliers] = useState<any[]>([]);
   const [variants, setVariants] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -28,15 +30,15 @@ export function GoodsReceiptList() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [confirmModal, setConfirmModal] = useState<any>(null);
   const [confirmForm, setConfirmForm] = useState({ supplier_name: '', invoice_date: todayISO(), due_date: '' });
-  const [form, setForm] = useState({ po_id: '', warehouse_id: '00000000-0000-0000-0001-000000000001', receipt_date: todayISO(), notes: '' });
+  const [form, setForm] = useState({ po_id: '', supplier_id: '', warehouse_id: '00000000-0000-0000-0001-000000000001', receipt_date: todayISO(), notes: '' });
   const [items, setItems] = useState<LineItem[]>([{ variant_id: '', quantity_received: 1, unit_cost_usd: 0 }]);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState('');
 
   const load = () => {
     setLoading(true);
-    Promise.all([fetchGoodsReceipts(), fetchPurchaseOrders(), fetchAllVariants()])
-      .then(([grn, po, vars]) => { setRows(grn); setPos(po); setVariants(vars); })
+    Promise.all([fetchGoodsReceipts(), fetchPurchaseOrders(), fetchSuppliers(), fetchAllVariants()])
+      .then(([grn, po, sups, vars]) => { setRows(grn); setPos(po); setSuppliers(sups as any[]); setVariants(vars); })
       .catch(e => setMsg(e.message))
       .finally(() => setLoading(false));
   };
@@ -77,7 +79,7 @@ export function GoodsReceiptList() {
     if (validItems.length === 0) return;
     setSaving(true);
     try {
-      await createGoodsReceipt({ ...form, po_id: form.po_id || undefined, items: validItems });
+      await createGoodsReceipt({ ...form, po_id: form.po_id || undefined, supplier_id: form.supplier_id || undefined, items: validItems });
       setDrawerOpen(false);
       load();
     } catch (e: any) {
@@ -124,7 +126,7 @@ export function GoodsReceiptList() {
               title={isAr ? 'إلى تاريخ' : 'To date'}
               className="rounded-lg border border-erp-border dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-erp-text dark:text-white focus:outline-none focus:ring-2 focus:ring-erp-primary" />
           </div>
-          <button onClick={() => { setForm({ po_id: '', warehouse_id: '00000000-0000-0000-0001-000000000001', receipt_date: todayISO(), notes: '' }); setItems([{ variant_id: '', quantity_received: 1, unit_cost_usd: 0 }]); setDrawerOpen(true); }}
+          <button onClick={() => { setForm({ po_id: '', supplier_id: '', warehouse_id: '00000000-0000-0000-0001-000000000001', receipt_date: todayISO(), notes: '' }); setItems([{ variant_id: '', quantity_received: 1, unit_cost_usd: 0 }]); setDrawerOpen(true); }}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-erp-primary hover:bg-erp-primary-hover text-white text-sm font-medium">
             <Plus size={15} /> {t('procurement.addGRN', lang)}
           </button>
@@ -170,6 +172,11 @@ export function GoodsReceiptList() {
           </>
         }>
         <div className="space-y-4">
+          <FormField as="select" label={t('procurement.supplier', lang)} value={form.supplier_id}
+            onChange={e => setForm(p => ({ ...p, supplier_id: e.target.value }))}>
+            <option value="">— {isAr ? 'اختر المورد' : 'Select Supplier'} —</option>
+            {suppliers.map(s => <option key={s.id} value={s.id}>{isAr ? s.name_ar || s.name : s.name}</option>)}
+          </FormField>
           <FormField as="select" label={t('procurement.poNumber', lang)} value={form.po_id}
             onChange={e => setForm(p => ({ ...p, po_id: e.target.value }))}>
             <option value="">— {lang === 'ar' ? 'بدون أمر شراء' : 'Without PO'} —</option>
