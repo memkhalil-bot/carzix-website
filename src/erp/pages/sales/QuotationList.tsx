@@ -176,10 +176,23 @@ export function QuotationList() {
 
   const columns: Column<Quotation>[] = [
     { key: 'id', header: t('sales.quotationNumber', lang), sortable: false, render: r => (r as any).quotation_number || '—' },
-    { key: 'customer_id', header: t('sales.customer', lang), render: r => { const c = r.customers as any; return isAr ? c?.name_ar || c?.name || '—' : c?.name || '—'; } },
+    {
+      key: 'customer_id', header: t('sales.customer', lang),
+      render: r => {
+        const c = r.customers as any;
+        const name = isAr ? c?.name_ar || c?.name || '—' : c?.name || '—';
+        const inactive = c && c.is_active === false;
+        return (
+          <span className="flex items-center gap-1.5">
+            {name}
+            {inactive && <StatusPill status="inactive" lang={lang} />}
+          </span>
+        );
+      },
+    },
     { key: 'issue_date', header: t('sales.issueDate', lang), render: r => fmtDate((r as any).created_at) },
     { key: 'expiry_date', header: lang === 'ar' ? 'تاريخ الانتهاء' : 'Expiry', render: r => (r as any).valid_until ? fmtDate((r as any).valid_until) : '—' },
-    { key: 'status', header: t('common.status', lang), render: r => <StatusPill status={r.status} label={r.status} /> },
+    { key: 'status', header: t('common.status', lang), render: r => <StatusPill status={r.status} lang={lang} /> },
     { key: 'total_amount', header: t('common.total', lang), align: 'right', render: r => fmtQAR(r.total_amount || 0) },
     { key: 'id', header: t('common.actions', lang), hideable: false, render: r => (
       <div className="flex items-center gap-2">

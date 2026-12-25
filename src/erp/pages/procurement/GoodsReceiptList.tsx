@@ -100,7 +100,7 @@ export function GoodsReceiptList() {
       render: r => (r.purchase_orders as any)?.po_number ?? '—',
     },
     { key: 'receipt_date', header: t('procurement.receivedDate', lang), render: r => fmtDate(r.receipt_date) },
-    { key: 'status', header: t('common.status', lang), render: r => <StatusPill status={(r as any).status ?? 'draft'} label={(r as any).status ?? 'draft'} /> },
+    { key: 'status', header: t('common.status', lang), render: r => <StatusPill status={(r as any).status ?? 'draft'} lang={lang} /> },
     {
       key: 'id', header: t('common.actions', lang),
       render: r => (r as any).status === 'draft' ? (
@@ -206,7 +206,7 @@ export function GoodsReceiptList() {
                   <input type="number" min="1" value={item.quantity_received} onChange={e => updateLine(i, 'quantity_received', parseInt(e.target.value) || 1)}
                     className="rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-xs text-center" />
                   <input type="number" min="0" step="0.01" value={item.unit_cost_usd} onChange={e => updateLine(i, 'unit_cost_usd', parseFloat(e.target.value) || 0)}
-                    className="rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-xs text-right" />
+                    className="rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-xs text-end" />
                   <button onClick={() => removeLine(i)} className="text-gray-400 hover:text-red-500 text-xs">×</button>
                 </div>
               ))}
