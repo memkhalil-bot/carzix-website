@@ -124,7 +124,7 @@ export function DeliveryNoteList() {
                   sku: i.product_variants?.sku || '—',
                   name: isAr ? i.product_variants?.products?.name_ar || i.product_variants?.products?.name || '—'
                              : i.product_variants?.products?.name || '—',
-                  size: i.product_variants?.size ?? '—',
+                  size: i.product_variants?.size ?? '',
                   quantity: i.quantity_dispatched,
                   unit: lang === 'ar' ? 'وحدة' : 'pcs',
                 })),

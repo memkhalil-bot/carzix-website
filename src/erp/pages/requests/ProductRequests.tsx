@@ -36,7 +36,7 @@ export function ProductRequests() {
 
   const filtered = rows.filter(r => {
     const q = search.toLowerCase();
-    return !q || r.product_name?.toLowerCase().includes(q) || r.requester_name?.toLowerCase().includes(q) || r.requester_email?.toLowerCase().includes(q) || r.requester_phone?.includes(q) || r.requester_whatsapp?.includes(q) || r.company?.toLowerCase().includes(q) || r.request_number.toLowerCase().includes(q);
+    return !q || r.product_name?.toLowerCase().includes(q) || r.requester_name?.toLowerCase().includes(q) || r.requester_email?.toLowerCase().includes(q) || r.requester_phone?.includes(q) || r.requester_whatsapp?.includes(q) || r.company?.toLowerCase().includes(q) || r.request_number?.toLowerCase().includes(q);
   });
 
   const handleStatus = async (id: string, status: string) => {

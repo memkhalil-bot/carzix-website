@@ -5,7 +5,7 @@ export async function fetchInventory(): Promise<Inventory[]> {
   const { data, error } = await supabase
     .from('inventory')
     .select('*, product_variants(id,size,sku,product_id,products(name,name_ar,sku)), warehouses(id,name,code)')
-    .order('variant_id');
+    .order('product_variants(products(name))');
   if (error) throw error;
   return (data ?? []) as any;
 }
@@ -14,7 +14,7 @@ export async function fetchStockMovements(variantId?: string) {
   let q = supabase
     .from('inventory_transactions')
     .select('*, product_variants(id,size,sku,products(name,sku)), warehouses(name)')
-    .order('performed_at', { ascending: false })
+    .order('created_at', { ascending: false })
     .limit(200);
   if (variantId) q = q.eq('variant_id', variantId);
   const { data, error } = await q;

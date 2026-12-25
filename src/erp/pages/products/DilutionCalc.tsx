@@ -8,32 +8,25 @@ import { fetchInventory } from '../../api/inventory';
 import type { Inventory } from '../../api/types';
 import { fmtUSD, fmtQAR } from '../../lib/format';
 
-function sizeToMl(size: string | undefined): number | null {
-  const match = size?.trim().match(/^(\d+(?:\.\d+)?)\s*(ml|millilit(?:er|re)s?|l|lit(?:er|re)s?)$/i);
-  if (!match) return null;
-  const amount = Number(match[1]);
-  return amount > 0 && Number.isFinite(amount) ? amount * (/^m/i.test(match[2]) ? 1 : 1000) : null;
-}
-
 export function DilutionCalc() {
   const { lang, isAr } = useLang();
   const [inventory, setInventory] = useState<Inventory[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
   const [variantId, setVariantId] = useState('');
   const [dilutionRatio, setDilutionRatio] = useState('10');
   const [usdRate, setUsdRate] = useState('3.64');
 
   useEffect(() => {
-    fetchInventory().then(setInventory).catch(e => setError(e.message)).finally(() => setLoading(false));
+    fetchInventory().then(inv => { setInventory(inv); setLoading(false); });
   }, []);
 
   const selected = inventory.find(i => i.variant_id === variantId);
   const ratio = parseFloat(dilutionRatio) || 1;
   const rate = parseFloat(usdRate) || 3.64;
-  const sizeMl = sizeToMl(selected?.product_variants?.size);
+  const sizeStr: string = (selected?.product_variants as any)?.size ?? '0';
+  const sizeMl = parseFloat(sizeStr) || 0;
   const costUsd = selected?.average_cost_usd ?? 0;
-  const dilutedLitersMade = ((sizeMl ?? 0) / 1000) * ratio;
+  const dilutedLitersMade = (sizeMl / 1000) * ratio;
   const costPerDilutedLiterUsd = dilutedLitersMade > 0 ? costUsd / dilutedLitersMade : 0;
   const costPerDilutedLiterQar = costPerDilutedLiterUsd * rate;
 
@@ -46,7 +39,6 @@ export function DilutionCalc() {
             <h2 className="text-base font-semibold text-gray-900 dark:text-white">{t('products.dilutionCalc', lang)}</h2>
           </div>
 
-          {error && <p role="alert" className="text-red-600 text-sm">{error}</p>}
           {loading ? (
             <p className="text-sm text-gray-400">{t('common.loading', lang)}</p>
           ) : (
@@ -69,8 +61,7 @@ export function DilutionCalc() {
             value={usdRate} onChange={e => setUsdRate(e.target.value)} />
         </div>
 
-        {selected && sizeMl === null && <p role="alert">{isAr ? 'حجم العبوة غير صالح للحساب' : 'Invalid package size for calculation'}</p>}
-        {selected && sizeMl !== null && (
+        {selected && (
           <div className="rounded-xl border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/30 p-6 space-y-3">
             <h3 className="text-sm font-semibold text-blue-800 dark:text-blue-300">
               {lang === 'ar' ? 'النتائج' : 'Results'}

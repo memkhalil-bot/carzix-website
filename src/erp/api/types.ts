@@ -3,7 +3,7 @@
 export type DocumentStatus = 'draft' | 'confirmed' | 'cancelled' | 'archived';
 export type ApprovalStatus = 'draft' | 'pending' | 'approved' | 'rejected' | 'cancelled';
 export type PaymentSubStatus = 'pending' | 'verified' | 'approved' | 'rejected' | 'voided';
-export type PaymentMethod = 'bank_transfer' | 'cheque' | 'cash' | 'card' | 'pos';
+export type PaymentMethod = 'bank_transfer' | 'cheque' | 'cash' | 'card';
 export type CurrencyCode = 'QAR' | 'USD' | 'EUR' | 'GBP';
 export type InventoryTxnType = 'purchase' | 'sale' | 'adjustment' | 'return' | 'opening_balance' | 'transfer';
 export type CreditNoteReasonCode = 'return' | 'price_correction' | 'damaged_goods' | 'billing_error' | 'discount_adjustment' | 'other';
@@ -12,16 +12,14 @@ export interface Category { id: string; name: string; name_ar: string | null; }
 
 export interface Product {
   id: string; sku: string; name: string; name_ar: string | null;
-  image_url?: string | null;
   features: string[]; is_published: boolean; category_id: string | null;
-  status: string; created_at: string;
+  status: string; image_url?: string | null; created_at: string;
   product_categories?: Category;
   product_variants?: ProductVariant[];
 }
 
 export interface ProductVariant {
-  id: string; product_id: string; size: string;
-  sku: string;
+  id: string; product_id: string; size: string; sku: string;
   units_per_carton?: number | null;
   products?: Product;
 }
@@ -35,6 +33,7 @@ export interface PriceTier { id: string; name: string; name_ar?: string | null; 
 export interface VariantPrice {
   id: string; variant_id: string; price_tier_id: string;
   unit_price: number; currency: CurrencyCode; is_approved: boolean;
+  effective_from: string; effective_to: string | null;
   price_tiers?: PriceTier;
 }
 
@@ -47,18 +46,15 @@ export interface Inventory {
 }
 
 export interface Customer {
-  customer_contacts?: { id: string; full_name: string; phone: string | null; email: string | null; is_primary: boolean }[];
   id: string; customer_number: string; name: string; name_ar: string | null;
   type: string;
   cr_number: string | null; vat_number: string | null;
   phone: string | null; email: string | null;
   address_line1: string | null; address_line2: string | null;
   city: string | null; country: string | null;
-  credit_limit: number;
-  payment_terms: number;
+  credit_limit: number; payment_terms: number;
   price_tier_id: string | null;
-  is_active: boolean;
-  notes: string | null;
+  is_active: boolean; notes: string | null;
   created_at: string;
 }
 
@@ -67,8 +63,7 @@ export interface Supplier {
   country: string | null; contact_name: string | null;
   phone: string | null; email: string | null;
   payment_terms: number; currency: CurrencyCode;
-  is_active: boolean;
-  notes: string | null;
+  is_active: boolean; notes: string | null;
   created_at: string;
 }
 
@@ -174,13 +169,11 @@ export interface CreditNote {
 }
 
 export interface PaymentSubmission {
-  id: string; reference_number?: string;
+  id: string;
   invoice_id: string | null; si_id: string | null;
   amount: number; currency: CurrencyCode; exchange_rate: number;
   method: PaymentMethod; payment_date: string;
   bank_reference: string | null; evidence_url: string | null;
-  bank_name?: string | null; cheque_date?: string | null; payment_rail?: string | null; request_id?: string | null;
-  posted_payment_id?: string | null; rejection_reason?: string | null;
   notes: string | null; status: PaymentSubStatus;
   submitted_by: string; verified_by: string | null; verified_at: string | null;
   approved_by: string | null; approved_at: string | null;
@@ -238,12 +231,13 @@ export interface Employee {
 }
 
 export interface ProductRequest {
-  id: string; requester_name: string | null; requester_email: string | null;
-  product_name: string | null; notes: string | null;
-  request_number: string; requester_phone: string | null; requester_whatsapp: string | null;
-  quantity: number | null; company: string | null; city: string | null; business_type: string | null;
-  converted_to_quotation_id: string | null;
-  status: string; created_at: string;
+  id: string; request_number: string | null;
+  requester_name: string | null; requester_email: string | null;
+  requester_phone: string | null; requester_whatsapp?: string | null;
+  company: string | null; product_name: string | null; notes: string | null;
+  quantity: number | null; city: string | null;
+  status: string; converted_to_quotation_id: string | null;
+  created_at: string;
 }
 
 export interface ContactMessage {
