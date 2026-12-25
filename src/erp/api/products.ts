@@ -30,7 +30,7 @@ export async function fetchAllVariants(): Promise<(ProductVariant & { products: 
   const { data, error } = await supabase
     .from('product_variants')
     .select('*, products(name,name_ar,sku)')
-    .order('products(name)');
+    .order('product_id');
   if (error) throw error;
   return (data ?? []) as any;
 }
@@ -53,7 +53,7 @@ export async function fetchAllPrices(): Promise<(VariantPrice & { product_varian
   const { data, error } = await supabase
     .from('variant_prices')
     .select('*, price_tiers(id,name,name_ar,is_default), product_variants(id,size,sku,product_id,products(name,name_ar))')
-    .order('product_variants(products(name))');
+    .order('created_at', { ascending: false });
   if (error) throw error;
   return (data ?? []) as any;
 }
