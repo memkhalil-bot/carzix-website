@@ -60,7 +60,7 @@ export async function fetchSalesOrder(id: string) {
 }
 
 export async function createSalesOrder(fields: {
-  customer_id: string; order_date: string; expected_delivery?: string;
+  customer_id: string; expected_delivery?: string;
   notes?: string; quotation_id?: string;
   items: { variant_id: string; quantity_ordered: number; unit_price: number; discount_pct: number; }[];
 }) {
@@ -70,7 +70,7 @@ export async function createSalesOrder(fields: {
     .from('sales_orders')
     .insert({
       order_number: soNumber, customer_id: fields.customer_id,
-      order_date: fields.order_date, expected_delivery: fields.expected_delivery ?? null,
+      expected_delivery: fields.expected_delivery ?? null,
       notes: fields.notes ?? null, quotation_id: fields.quotation_id ?? null,
       status: 'draft', subtotal: total, total_amount: total,
     })
@@ -158,8 +158,7 @@ export async function fetchDeliveryNotes(): Promise<DeliveryNote[]> {
 export async function createDeliveryNote(fields: {
   customer_id: string; customer_name: string;
   order_id?: string; warehouse_id: string;
-  dispatch_date: string; shipping_address?: string;
-  driver_name?: string; vehicle_ref?: string; notes?: string;
+  dispatch_date: string; notes?: string;
   items: { variant_id: string; description: string; quantity_ordered: number; quantity_dispatched: number }[];
 }) {
   const dnNumber = await nextDocNumber('DN');
@@ -169,9 +168,7 @@ export async function createDeliveryNote(fields: {
       dn_number: dnNumber, customer_id: fields.customer_id,
       customer_name: fields.customer_name, order_id: fields.order_id ?? null,
       warehouse_id: fields.warehouse_id, dispatch_date: fields.dispatch_date,
-      shipping_address: fields.shipping_address ?? null, status: 'draft',
-      driver_name: fields.driver_name ?? null, vehicle_ref: fields.vehicle_ref ?? null,
-      notes: fields.notes ?? null,
+      status: 'draft', notes: fields.notes ?? null,
     })
     .select()
     .single();

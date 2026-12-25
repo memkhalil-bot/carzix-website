@@ -28,7 +28,7 @@ export function DeliveryNoteList() {
   const [search, setSearch] = useState('');
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [dispatchTarget, setDispatchTarget] = useState<DeliveryNote | null>(null);
-  const [form, setForm] = useState({ customer_id: '', delivery_date: todayISO(), shipping_address: '', notes: '' });
+  const [form, setForm] = useState({ customer_id: '', delivery_date: todayISO(), notes: '' });
   const [items, setItems] = useState<{ variant_id: string; quantity: number }[]>([{ variant_id: '', quantity: 1 }]);
   const [statusFilter, setStatusFilter] = useState('');
   const [dateFrom, setDateFrom] = useState('');
@@ -68,7 +68,6 @@ export function DeliveryNoteList() {
         customer_name: customerName,
         dispatch_date: form.delivery_date,
         warehouse_id: DEFAULT_WAREHOUSE,
-        shipping_address: form.shipping_address || undefined,
         notes: form.notes || undefined,
         items: validItems.map(i => {
           const v = variants.find(vr => vr.id === i.variant_id);
@@ -165,7 +164,7 @@ export function DeliveryNoteList() {
               title={isAr ? 'إلى تاريخ' : 'To date'}
               className="rounded-lg border border-erp-border dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-erp-text dark:text-white focus:outline-none focus:ring-2 focus:ring-erp-primary" />
           </div>
-          <button onClick={() => { setForm({ customer_id: '', delivery_date: todayISO(), shipping_address: '', notes: '' }); setItems([{ variant_id: '', quantity: 1 }]); setDrawerOpen(true); }}
+          <button onClick={() => { setForm({ customer_id: '', delivery_date: todayISO(), notes: '' }); setItems([{ variant_id: '', quantity: 1 }]); setDrawerOpen(true); }}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-erp-primary hover:bg-erp-primary-hover text-white text-sm font-medium">
             <Plus size={15} /> {lang === 'ar' ? 'مذكرة تسليم جديدة' : 'New Delivery Note'}
           </button>
@@ -188,7 +187,6 @@ export function DeliveryNoteList() {
             {customers.map(c => <option key={c.id} value={c.id}>{isAr ? c.name_ar || c.name : c.name}</option>)}
           </FormField>
           <FormField label={lang === 'ar' ? 'تاريخ التسليم' : 'Delivery Date'} type="date" value={form.delivery_date} onChange={e => setForm(p => ({ ...p, delivery_date: e.target.value }))} />
-          <FormField label={lang === 'ar' ? 'عنوان التسليم' : 'Shipping Address'} as="textarea" value={form.shipping_address} onChange={e => setForm(p => ({ ...p, shipping_address: e.target.value }))} rows={2} />
           <div>
             <div className="flex items-center justify-between mb-2">
               <p className="text-sm font-medium text-gray-700 dark:text-gray-300">{lang === 'ar' ? 'الأصناف' : 'Items'}</p>
