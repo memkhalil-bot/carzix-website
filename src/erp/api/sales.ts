@@ -59,17 +59,34 @@ export async function fetchSalesOrder(id: string) {
   return data as any;
 }
 
+async function nextSONumber(): Promise<string> {
+  // Try DB counter first (requires migration 20261225000005); fall back to count-based number
+  try {
+    return await nextDocNumber('SO');
+  } catch {
+    const { count } = await supabase.from('sales_orders').select('id', { count: 'exact', head: true });
+    const year = new Date().getFullYear();
+    return `SO-${year}-${String((count ?? 0) + 1).padStart(4, '0')}`;
+  }
+}
+
 export async function createSalesOrder(fields: {
-  customer_id: string; expected_delivery?: string;
+  customer_id: string; customer_name?: string; expected_delivery?: string;
   notes?: string; quotation_id?: string;
-  items: { variant_id: string; quantity_ordered: number; unit_price: number; discount_pct: number; }[];
+  items: { variant_id: string; quantity_ordered: number; unit_price: number; discount_pct: number; description?: string; }[];
 }) {
-  const soNumber = await nextDocNumber('SO');
+  // Resolve customer_name if not provided (required NOT NULL column)
+  let customerName = fields.customer_name ?? '';
+  if (!customerName) {
+    const { data: c } = await supabase.from('customers').select('name').eq('id', fields.customer_id).single();
+    customerName = (c as any)?.name ?? '';
+  }
+  const soNumber = await nextSONumber();
   const total = fields.items.reduce((s, i) => s + i.quantity_ordered * i.unit_price * (1 - i.discount_pct / 100), 0);
   const { data: so, error } = await supabase
     .from('sales_orders')
     .insert({
-      order_number: soNumber, customer_id: fields.customer_id,
+      order_number: soNumber, customer_id: fields.customer_id, customer_name: customerName,
       expected_delivery: fields.expected_delivery ?? null,
       notes: fields.notes ?? null, quotation_id: fields.quotation_id ?? null,
       status: 'draft', subtotal: total, total_amount: total,
@@ -79,9 +96,11 @@ export async function createSalesOrder(fields: {
   if (error) throw error;
   if (fields.items.length > 0) {
     const { error: ie } = await supabase.from('sales_order_items').insert(
-      fields.items.map(i => ({
+      fields.items.map((i, idx) => ({
         variant_id: i.variant_id, quantity_ordered: i.quantity_ordered,
         unit_price: i.unit_price, discount_pct: i.discount_pct,
+        description: i.description ?? '', sort_order: idx,
+        line_total: i.quantity_ordered * i.unit_price * (1 - i.discount_pct / 100),
         order_id: so.id, quantity_reserved: 0, quantity_delivered: 0,
       }))
     );

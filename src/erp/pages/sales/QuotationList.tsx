@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Plus, Printer, Trash2 } from 'lucide-react';
+import { Plus, Printer, Trash2, ShoppingCart } from 'lucide-react';
 import { useSearch, useLocation, Link } from 'wouter';
 import { useAuth } from '../../contexts/AuthContext';
 import { fetchProductRequests } from '../../api/website';
@@ -14,7 +14,7 @@ import { FormField } from '../../components/ui/FormField';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { useLang } from '../../contexts/LangContext';
 import { t } from '../../i18n';
-import { fetchQuotations, fetchQuotation, createQuotation, deleteQuotation } from '../../api/sales';
+import { fetchQuotations, fetchQuotation, createQuotation, deleteQuotation, createSalesOrder } from '../../api/sales';
 import { fetchCustomers, upsertCustomer } from '../../api/customers';
 import { supabase } from '../../lib/supabase';
 import { buildQuotationPrintHtml } from '../../lib/quotationPrint';
@@ -62,6 +62,7 @@ export function QuotationList() {
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [printing, setPrinting] = useState<string | null>(null);
+  const [converting, setConverting] = useState<string | null>(null);
 
   const load = () => {
     setLoading(true);
@@ -174,6 +175,33 @@ export function QuotationList() {
     } finally { setPrinting(null); }
   };
 
+  const handleConvertToOrder = async (id: string) => {
+    if (converting) return;
+    setConverting(id);
+    setMsg('');
+    try {
+      const q = await fetchQuotation(id);
+      const items = (q.quotation_items ?? []).map((i: any) => {
+        const v = i.product_variants;
+        const desc = v ? `${isAr ? v.products?.name_ar || v.products?.name : v.products?.name} ${v.size || ''}`.trim() : (i.description || '');
+        return {
+          variant_id: i.variant_id,
+          quantity_ordered: Number(i.quantity),
+          unit_price: Number(i.unit_price),
+          discount_pct: Number(i.discount_pct ?? 0),
+          description: desc,
+        };
+      });
+      const customerName = (q.customers as any)?.name || q.customer_name || '';
+      await createSalesOrder({ customer_id: q.customer_id, customer_name: customerName, notes: q.notes ?? undefined, quotation_id: id, items });
+      navigate('/erp/sales/orders');
+    } catch (e: any) {
+      setMsg(e.message);
+    } finally {
+      setConverting(null);
+    }
+  };
+
   const columns: Column<Quotation>[] = [
     { key: 'id', header: t('sales.quotationNumber', lang), sortable: false, render: r => (r as any).quotation_number || '—' },
     {
@@ -205,6 +233,17 @@ export function QuotationList() {
             : <Printer size={14} />}
           {isAr ? 'طباعة' : 'Print'}
         </button>
+        {canCreate && !((r as any).converted_to_invoice_id) && (
+          <button type="button" onClick={e => { e.stopPropagation(); void handleConvertToOrder(r.id); }}
+            disabled={converting === r.id}
+            className="inline-flex items-center gap-1 text-green-700 text-xs disabled:opacity-50"
+            title={isAr ? 'تحويل لأمر بيع' : 'Convert to Sales Order'}>
+            {converting === r.id
+              ? <span className="w-3 h-3 border-2 border-green-700 border-t-transparent rounded-full animate-spin" />
+              : <ShoppingCart size={14} />}
+            {isAr ? 'أمر بيع' : 'To Order'}
+          </button>
+        )}
         {canDelete && r.status === 'draft' && (
           <button type="button" onClick={e => { e.stopPropagation(); setDeleteId(r.id); }}
             className="inline-flex items-center gap-1 text-red-700 text-xs">
