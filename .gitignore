@@ -114,3 +114,4 @@ test-results/
 
 # Manus version file (auto-generated, not part of source)
 client/public/__manus__/version.json
+supabase/.temp/
