@@ -59,9 +59,9 @@ export function ExecutiveDashboard() {
         { data: lowStock },
         { data: expData },
       ] = await Promise.all([
-        supabase.from('inventory').select('quantity_on_hand, average_cost_usd'),
+        supabase.from('inventory').select('quantity_on_hand, quantity_reserved, average_cost_usd'),
         supabase.from('customers').select('id').eq('is_active', true),
-        supabase.from('sales_invoices').select('status, total_amount, amount_due, due_date').in('status', ['confirmed', 'draft']),
+        supabase.from('sales_invoices').select('status, total_amount, amount_due, due_date').eq('status', 'confirmed'),
         (async () => { try { return await supabase.rpc('erp_top_products', { p_limit: 5 }); } catch { return { data: null }; } })(),
         supabase.from('inventory').select('product_variants(size, products(name)), quantity_on_hand, quantity_reserved').lt('quantity_on_hand', 10).limit(5),
         supabase.from('expenses').select('amount_qar, expense_date'),
@@ -72,7 +72,7 @@ export function ExecutiveDashboard() {
       const yearStart = new Date(now.getFullYear(), 0, 1).toISOString();
 
       const confirmedInvoices = invStatus || [];
-      const overdueInvoices = confirmedInvoices.filter((i: any) => i.due_date && new Date(i.due_date) < now && i.amount_due > 0);
+      const overdueInvoices = confirmedInvoices.filter(i => i.due_date && new Date(i.due_date) < now && (i.amount_due ?? 0) > 0);
 
       const expenses = expData || [];
       const expMtd = expenses.filter(e => e.expense_date >= monthStart).reduce((s: number, e: any) => s + e.amount_qar, 0);
@@ -81,7 +81,7 @@ export function ExecutiveDashboard() {
       const inv = invData || [];
       const invValueUSD = inv.reduce((s: number, i: any) => s + i.quantity_on_hand * (i.average_cost_usd || 0), 0);
 
-      const activeCust = (custData || []).length;
+      const totalCust = custData?.length ?? 0;
 
       setData({
         revenue_mtd: overview?.revenue_mtd || 0,
@@ -93,12 +93,16 @@ export function ExecutiveDashboard() {
         outstanding_payables: overview?.outstanding_payables || 0,
         inventory_value_usd: invValueUSD,
         inventory_value_qar: invValueUSD * 3.64,
-        total_customers: activeCust,
-        active_customers_30d: activeCust,
-        pending_invoices: confirmedInvoices.filter((i: any) => i.amount_due > 0).length,
+        total_customers: totalCust,
+        active_customers_30d: totalCust,
+        pending_invoices: confirmedInvoices.filter((i: any) => (i.amount_due ?? 0) > 0).length,
         overdue_invoices: overdueInvoices.length,
         top_products: topProds || [],
-        low_stock_items: (lowStock || []).map((i: any) => ({ name: i.product_variants?.products?.name || '—', size: i.product_variants?.size || '', qty_available: Math.max(0, (i.quantity_on_hand || 0) - (i.quantity_reserved || 0)) })),
+        low_stock_items: (lowStock || []).map((i: any) => ({
+          name: i.product_variants?.products?.name || '—',
+          size: i.product_variants?.size || '',
+          qty_available: Math.max(0, (i.quantity_on_hand || 0) - (i.quantity_reserved || 0)),
+        })),
         expenses_mtd: expMtd,
         expenses_ytd: expYtd,
       });

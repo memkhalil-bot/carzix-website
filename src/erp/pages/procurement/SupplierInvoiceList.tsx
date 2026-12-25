@@ -12,7 +12,7 @@ import { t } from '../../i18n';
 import { fetchSupplierInvoices, createSupplierInvoice, fetchGoodsReceipts, recordSupplierPayment } from '../../api/procurement';
 import { fetchSuppliers } from '../../api/suppliers';
 import type { SupplierInvoice } from '../../api/types';
-import { fmtQAR, fmtUSD, fmtDate, todayISO, uuid } from '../../lib/format';
+import { fmtQAR, fmtDate, todayISO, uuid } from '../../lib/format';
 import { printPaymentVoucher } from '../../lib/vouchers';
 import { getCompanyDisplayName } from '../../api/settings';
 
@@ -25,8 +25,8 @@ export function SupplierInvoiceList() {
   const [search, setSearch] = useState('');
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [payModal, setPayModal] = useState<SupplierInvoice | null>(null);
-  const [form, setForm] = useState({ supplier_id: '', grn_id: '', invoice_date: todayISO(), due_date: '', amount_usd: '', amount_qar: '', exchange_rate: '3.64', notes: '' });
-  const [payForm, setPayForm] = useState({ amount_qar: '', amount_usd: '', exchange_rate: '3.64', method: 'bank_transfer', payment_date: todayISO(), bank_reference: '' });
+  const [form, setForm] = useState({ supplier_id: '', grn_id: '', invoice_date: todayISO(), due_date: '', amount_qar: '', exchange_rate: '3.64', notes: '' });
+  const [payForm, setPayForm] = useState({ amount_qar: '', method: 'bank_transfer', payment_date: todayISO(), bank_reference: '' });
   const [statusFilter, setStatusFilter] = useState('');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
@@ -52,14 +52,15 @@ export function SupplierInvoiceList() {
   });
 
   const handleCreate = async () => {
-    if (!form.supplier_id || !form.amount_usd) return;
+    if (!form.supplier_id || !form.amount_qar) return;
     setSaving(true);
     try {
       await createSupplierInvoice({
-        ...form, grn_id: form.grn_id || undefined,
-        amount_usd: parseFloat(form.amount_usd), amount_qar: parseFloat(form.amount_qar) || parseFloat(form.amount_usd) * parseFloat(form.exchange_rate),
+        supplier_id: form.supplier_id, grn_id: form.grn_id || undefined,
+        invoice_date: form.invoice_date, due_date: form.due_date || undefined,
+        total_qar: parseFloat(form.amount_qar),
         exchange_rate: parseFloat(form.exchange_rate) || 3.64,
-        items: [],
+        notes: form.notes || undefined,
       });
       setDrawerOpen(false);
       load();
@@ -73,9 +74,7 @@ export function SupplierInvoiceList() {
     try {
       await recordSupplierPayment({
         si_id: payModal.id,
-        amount_qar: parseFloat(payForm.amount_qar),
-        amount_usd: parseFloat(payForm.amount_usd) || parseFloat(payForm.amount_qar) / parseFloat(payForm.exchange_rate),
-        exchange_rate: parseFloat(payForm.exchange_rate) || 3.64,
+        amount: parseFloat(payForm.amount_qar),
         method: payForm.method as any,
         payment_date: payForm.payment_date,
         bank_reference: payForm.bank_reference || undefined,
@@ -92,12 +91,12 @@ export function SupplierInvoiceList() {
     { key: 'supplier_id', header: t('procurement.supplier', lang), render: r => { const s = r.suppliers as any; return isAr ? s?.name_ar || s?.name || '—' : s?.name || '—'; } },
     { key: 'invoice_date', header: lang === 'ar' ? 'تاريخ الفاتورة' : 'Invoice Date', render: r => fmtDate(r.invoice_date) },
     { key: 'status', header: t('common.status', lang), render: r => <StatusPill status={r.status} label={r.status} /> },
-    { key: 'amount_usd', header: t('procurement.amountUSD', lang), align: 'right', render: r => fmtUSD(r.amount_usd) },
-    { key: 'amount_qar', header: t('procurement.amountQAR', lang), align: 'right', render: r => fmtQAR(r.amount_qar) },
+    { key: 'total_amount', header: t('procurement.amountQAR', lang), align: 'right', render: r => fmtQAR((r as any).total_amount) },
+    { key: 'amount_paid', header: isAr ? 'المدفوع' : 'Paid', align: 'right', render: r => fmtQAR((r as any).amount_paid) },
     { key: 'id', header: t('common.actions', lang), render: r => (
       <div className="flex gap-2 items-center">
         {r.status !== 'paid' && (
-          <button onClick={e => { e.stopPropagation(); setPayModal(r); setPayForm({ amount_qar: String(r.amount_qar), amount_usd: String(r.amount_usd), exchange_rate: String(r.exchange_rate), method: 'bank_transfer', payment_date: todayISO(), bank_reference: '' }); }}
+          <button onClick={e => { e.stopPropagation(); setPayModal(r); setPayForm({ amount_qar: String((r as any).total_amount - (r as any).amount_paid), method: 'bank_transfer', payment_date: todayISO(), bank_reference: '' }); }}
             className="inline-flex items-center gap-1 text-xs text-erp-primary hover:underline">
             <CreditCard size={12} /> {lang === 'ar' ? 'دفع' : 'Pay'}
           </button>
@@ -147,7 +146,7 @@ export function SupplierInvoiceList() {
               title={isAr ? 'إلى تاريخ' : 'To date'}
               className="rounded-lg border border-erp-border dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-erp-text dark:text-white focus:outline-none focus:ring-2 focus:ring-erp-primary" />
           </div>
-          <button onClick={() => { setForm({ supplier_id: '', grn_id: '', invoice_date: todayISO(), due_date: '', amount_usd: '', amount_qar: '', exchange_rate: '3.64', notes: '' }); setDrawerOpen(true); }}
+          <button onClick={() => { setForm({ supplier_id: '', grn_id: '', invoice_date: todayISO(), due_date: '', amount_qar: '', exchange_rate: '3.64', notes: '' }); setDrawerOpen(true); }}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-erp-primary hover:bg-erp-primary-hover text-white text-sm font-medium">
             <Plus size={15} /> {t('procurement.addSI', lang)}
           </button>
@@ -173,10 +172,9 @@ export function SupplierInvoiceList() {
             <FormField label={lang === 'ar' ? 'تاريخ الفاتورة' : 'Invoice Date'} type="date" value={form.invoice_date} onChange={e => setForm(p => ({ ...p, invoice_date: e.target.value }))} />
             <FormField label={t('sales.dueDate', lang)} type="date" value={form.due_date} onChange={e => setForm(p => ({ ...p, due_date: e.target.value }))} />
           </div>
-          <div className="grid grid-cols-3 gap-3">
-            <FormField label={t('procurement.amountUSD', lang)} type="number" min="0" step="0.01" value={form.amount_usd} onChange={e => setForm(p => ({ ...p, amount_usd: e.target.value, amount_qar: String(parseFloat(e.target.value || '0') * parseFloat(p.exchange_rate)) }))} />
-            <FormField label={t('common.exchangeRate', lang)} type="number" min="1" step="0.01" value={form.exchange_rate} onChange={e => setForm(p => ({ ...p, exchange_rate: e.target.value, amount_qar: String(parseFloat(p.amount_usd || '0') * parseFloat(e.target.value)) }))} />
-            <FormField label={t('procurement.amountQAR', lang)} type="number" min="0" step="0.01" value={form.amount_qar} onChange={e => setForm(p => ({ ...p, amount_qar: e.target.value }))} />
+          <div className="grid grid-cols-2 gap-3">
+            <FormField label={t('procurement.amountQAR', lang)} type="number" min="0" step="0.01" value={form.amount_qar} onChange={e => setForm(p => ({ ...p, amount_qar: e.target.value }))} required />
+            <FormField label={t('common.exchangeRate', lang)} type="number" min="1" step="0.01" value={form.exchange_rate} onChange={e => setForm(p => ({ ...p, exchange_rate: e.target.value }))} />
           </div>
           <FormField as="textarea" label={t('common.notes', lang)} value={form.notes} onChange={e => setForm(p => ({ ...p, notes: e.target.value }))} />
         </div>
@@ -188,13 +186,13 @@ export function SupplierInvoiceList() {
           <button onClick={handlePay} disabled={saving} className="px-4 py-2 text-sm bg-erp-primary hover:bg-erp-primary-hover text-white rounded-lg font-medium disabled:opacity-50">{saving ? t('common.loading', lang) : t('common.confirm', lang)}</button>
         </>}>
         <div className="space-y-3">
-          <FormField label={t('procurement.amountQAR', lang)} type="number" min="0" step="0.01" value={payForm.amount_qar} onChange={e => setPayForm(p => ({ ...p, amount_qar: e.target.value }))} />
+          <FormField label={`${t('procurement.amountQAR', lang)} (${isAr ? 'ر.ق' : 'QAR'})`} type="number" min="0" step="0.01" value={payForm.amount_qar} onChange={e => setPayForm(p => ({ ...p, amount_qar: e.target.value }))} required />
           <FormField as="select" label={t('common.method', lang)} value={payForm.method} onChange={e => setPayForm(p => ({ ...p, method: e.target.value }))}>
             <option value="bank_transfer">{t('common.bank_transfer', lang)}</option>
             <option value="cheque">{t('common.cheque', lang)}</option>
             <option value="cash">{t('common.cash', lang)}</option>
           </FormField>
-          <FormField label={t('sales.issueDate', lang)} type="date" value={payForm.payment_date} onChange={e => setPayForm(p => ({ ...p, payment_date: e.target.value }))} />
+          <FormField label={isAr ? 'تاريخ الدفع' : 'Payment Date'} type="date" value={payForm.payment_date} onChange={e => setPayForm(p => ({ ...p, payment_date: e.target.value }))} />
           <FormField label={t('common.reference', lang)} value={payForm.bank_reference} onChange={e => setPayForm(p => ({ ...p, bank_reference: e.target.value }))} />
         </div>
       </Modal>
