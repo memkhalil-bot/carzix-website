@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react';
-import { Plus } from 'lucide-react';
+import { Plus, CheckCircle } from 'lucide-react';
 import { Shell } from '../../components/layout/Shell';
 import { DataTable, type Column } from '../../components/ui/DataTable';
+import { StatusPill } from '../../components/ui/StatusPill';
 import { SearchBar } from '../../components/ui/SearchBar';
 import { Drawer } from '../../components/ui/Drawer';
 import { FormField } from '../../components/ui/FormField';
+import { Modal } from '../../components/ui/Modal';
 import { useLang } from '../../contexts/LangContext';
 import { t } from '../../i18n';
-import { fetchGoodsReceipts, fetchPurchaseOrders, createGoodsReceipt } from '../../api/procurement';
+import { fetchGoodsReceipts, fetchPurchaseOrders, createGoodsReceipt, confirmGrn } from '../../api/procurement';
 import { fetchAllVariants } from '../../api/products';
 import type { GoodsReceipt } from '../../api/types';
 import { fmtDate, todayISO } from '../../lib/format';
@@ -24,6 +26,8 @@ export function GoodsReceiptList() {
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [confirmModal, setConfirmModal] = useState<any>(null);
+  const [confirmForm, setConfirmForm] = useState({ supplier_name: '', invoice_date: todayISO(), due_date: '' });
   const [form, setForm] = useState({ po_id: '', warehouse_id: '00000000-0000-0000-0001-000000000001', receipt_date: todayISO(), notes: '' });
   const [items, setItems] = useState<LineItem[]>([{ variant_id: '', quantity_received: 1, unit_cost_usd: 0 }]);
   const [saving, setSaving] = useState(false);
@@ -45,6 +49,23 @@ export function GoodsReceiptList() {
     if (dateTo && r.receipt_date > dateTo) return false;
     return true;
   });
+
+  const handleConfirmGrn = async () => {
+    if (!confirmModal) return;
+    setSaving(true);
+    try {
+      const supplierName = (confirmModal.suppliers as any)?.name || confirmForm.supplier_name;
+      await confirmGrn({
+        grn_id: confirmModal.id,
+        supplier_name: supplierName || confirmForm.supplier_name || undefined,
+        invoice_date: confirmForm.invoice_date || undefined,
+        due_date: confirmForm.due_date || undefined,
+      });
+      setConfirmModal(null);
+      load();
+    } catch (e: any) { setMsg(e.message); }
+    finally { setSaving(false); }
+  };
 
   const addLine = () => setItems(prev => [...prev, { variant_id: '', quantity_received: 1, unit_cost_usd: 0 }]);
   const updateLine = (i: number, key: keyof LineItem, val: string | number) =>
@@ -69,11 +90,24 @@ export function GoodsReceiptList() {
   const columns: Column<GoodsReceipt>[] = [
     { key: 'grn_number', header: t('procurement.grnNumber', lang), sortable: true },
     {
+      key: 'supplier_id', header: t('procurement.supplier', lang),
+      render: r => { const s = (r as any).suppliers; return isAr ? s?.name_ar || s?.name || '—' : s?.name || '—'; },
+    },
+    {
       key: 'po_id', header: t('procurement.poNumber', lang),
       render: r => (r.purchase_orders as any)?.po_number ?? '—',
     },
     { key: 'receipt_date', header: t('procurement.receivedDate', lang), render: r => fmtDate(r.receipt_date) },
-    { key: 'notes', header: t('common.notes', lang), render: r => r.notes ?? '—' },
+    { key: 'status', header: t('common.status', lang), render: r => <StatusPill status={(r as any).status ?? 'draft'} label={(r as any).status ?? 'draft'} /> },
+    {
+      key: 'id', header: t('common.actions', lang),
+      render: r => (r as any).status === 'draft' ? (
+        <button onClick={e => { e.stopPropagation(); setConfirmModal(r); setConfirmForm({ supplier_name: (r as any).suppliers?.name || '', invoice_date: todayISO(), due_date: '' }); }}
+          className="inline-flex items-center gap-1 text-xs text-erp-primary hover:underline font-medium">
+          <CheckCircle size={12} /> {isAr ? 'تأكيد' : 'Confirm'}
+        </button>
+      ) : <span className="text-xs text-erp-muted">{isAr ? 'مؤكد' : 'Confirmed'}</span>,
+    },
   ];
 
   return (
@@ -97,6 +131,33 @@ export function GoodsReceiptList() {
         </div>
         <DataTable data={filtered as any[]} columns={columns as any} keyField="id" loading={loading} emptyMessage={t('common.noData', lang)} stickyHeader defaultPageSize={25} exportFilename="goods-receipts" lang={lang} />
       </div>
+
+      <Modal open={!!confirmModal} onClose={() => setConfirmModal(null)}
+        title={isAr ? 'تأكيد استلام البضاعة' : 'Confirm Goods Receipt'}
+        footer={<>
+          <button onClick={() => setConfirmModal(null)} className="px-4 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg text-gray-700 dark:text-gray-300">{t('common.cancel', lang)}</button>
+          <button onClick={handleConfirmGrn} disabled={saving} className="px-4 py-2 text-sm bg-erp-primary hover:bg-erp-primary-hover text-white rounded-lg font-medium disabled:opacity-50">
+            {saving ? t('common.loading', lang) : (isAr ? 'تأكيد وتسجيل' : 'Confirm & Post')}
+          </button>
+        </>}>
+        <div className="space-y-3 text-sm">
+          <p className="text-erp-muted text-xs">
+            {isAr
+              ? 'سيتم تحديث المخزون وإنشاء فاتورة مورد وقيد محاسبي تلقائياً.'
+              : 'This will update inventory, create a supplier invoice, and post a journal entry.'}
+          </p>
+          {!(confirmModal as any)?.suppliers?.name && (
+            <FormField label={isAr ? 'اسم المورد' : 'Supplier Name'} required value={confirmForm.supplier_name}
+              onChange={e => setConfirmForm(p => ({ ...p, supplier_name: e.target.value }))} />
+          )}
+          <div className="grid grid-cols-2 gap-3">
+            <FormField label={isAr ? 'تاريخ الفاتورة' : 'Invoice Date'} type="date" value={confirmForm.invoice_date}
+              onChange={e => setConfirmForm(p => ({ ...p, invoice_date: e.target.value }))} />
+            <FormField label={isAr ? 'تاريخ الاستحقاق' : 'Due Date'} type="date" value={confirmForm.due_date}
+              onChange={e => setConfirmForm(p => ({ ...p, due_date: e.target.value }))} />
+          </div>
+        </div>
+      </Modal>
 
       <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)} title={t('procurement.addGRN', lang)} width="w-[560px]"
         footer={
