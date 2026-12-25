@@ -5,7 +5,7 @@ export async function fetchInventory(): Promise<Inventory[]> {
   const { data, error } = await supabase
     .from('inventory')
     .select('*, product_variants(id,size,sku,product_id,products(name,name_ar,sku)), warehouses(id,name,code)')
-    .order('product_variants(products(name))');
+    .order('updated_at', { ascending: false });
   if (error) throw error;
   return (data ?? []) as any;
 }
