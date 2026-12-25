@@ -129,7 +129,7 @@ export function CreditNoteList() {
           <p className="text-xs text-gray-500">{lang === 'ar' ? 'الرصيد المتاح:' : 'Available balance:'} <strong>{fmtQAR(applyTarget?.amount_remaining || 0)}</strong></p>
           <FormField as="select" label={lang === 'ar' ? 'الفاتورة' : 'Invoice'} required value={applyForm.invoice_id} onChange={e => setApplyForm(p => ({ ...p, invoice_id: e.target.value }))}>
             <option value="">—</option>
-            {invoices.filter(i => i.amount_due_qar > 0).map(i => <option key={i.id} value={i.id}>{i.invoice_number} — {fmtQAR(i.amount_due_qar)}</option>)}
+            {invoices.filter(i => i.amount_due > 0).map(i => <option key={i.id} value={i.id}>{i.invoice_number} — {fmtQAR(i.amount_due)}</option>)}
           </FormField>
           <FormField label={lang === 'ar' ? 'المبلغ (ريال)' : 'Amount (QAR)'} type="number" min="0.01" step="0.01" value={applyForm.amount} onChange={e => setApplyForm(p => ({ ...p, amount: e.target.value }))} />
         </div>

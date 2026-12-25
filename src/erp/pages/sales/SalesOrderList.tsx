@@ -49,7 +49,7 @@ export function SalesOrderList() {
   const filtered = rows.filter(r => {
     const q = search.toLowerCase();
     const rr = r as any;
-    if (q && !rr.so_number?.toLowerCase().includes(q) && !(r.customers as any)?.name?.toLowerCase().includes(q)) return false;
+    if (q && !rr.order_number?.toLowerCase().includes(q) && !(r.customers as any)?.name?.toLowerCase().includes(q)) return false;
     if (statusFilter && r.status !== statusFilter) return false;
     if (dateFrom && r.order_date < dateFrom) return false;
     if (dateTo && r.order_date > dateTo) return false;
@@ -90,7 +90,7 @@ export function SalesOrderList() {
   };
 
   const columns: Column<SalesOrder>[] = [
-    { key: 'id', header: lang === 'ar' ? 'رقم الطلب' : 'Order #', sortable: false, render: r => (r as any).so_number || '—' },
+    { key: 'id', header: lang === 'ar' ? 'رقم الطلب' : 'Order #', sortable: false, render: r => r.order_number || '—' },
     { key: 'customer_id', header: t('sales.customer', lang), render: r => { const c = r.customers as any; return isAr ? c?.name_ar || c?.name || '—' : c?.name || '—'; } },
     { key: 'order_date', header: lang === 'ar' ? 'تاريخ الطلب' : 'Order Date', render: r => fmtDate(r.order_date) },
     { key: 'order_date', header: lang === 'ar' ? 'تاريخ التسليم' : 'Required', render: r => { const rr = r as any; return rr.requested_date ? fmtDate(rr.requested_date) : '—'; } },
@@ -162,7 +162,7 @@ export function SalesOrderList() {
                 <select value={item.variant_id} onChange={e => updateLine(i, { variant_id: e.target.value })}
                   className="rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5">
                   <option value="">—</option>
-                  {variants.map(v => { const name = isAr ? v.products?.name_ar || v.products?.name : v.products?.name; return <option key={v.id} value={v.id}>{name} {v.size_ml}mL</option>; })}
+                  {variants.map(v => { const name = isAr ? v.products?.name_ar || v.products?.name : v.products?.name; return <option key={v.id} value={v.id}>{name} {v.size}</option>; })}
                 </select>
                 <input type="number" min="1" value={item.quantity_ordered} onChange={e => updateLine(i, { quantity_ordered: parseInt(e.target.value) || 1 })} className="rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-center" />
                 <input type="number" min="0" step="0.01" value={item.unit_price} onChange={e => updateLine(i, { unit_price: parseFloat(e.target.value) || 0 })} className="rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-right" />

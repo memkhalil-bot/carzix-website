@@ -17,7 +17,13 @@ export async function submitPayment(params: {
   payment_date: string; bank_reference?: string;
   evidence_url?: string; notes?: string;
   idempotency_key?: string;
+  bank_name?: string; cheque_date?: string; payment_rail?: 'fawran' | 'standard';
 }): Promise<string> {
+  if (params.invoice_id && !params.si_id) {
+    const {data,error}=await supabase.rpc('submit_erp_sales_payment',{p_request_id:params.idempotency_key,p_invoice_id:params.invoice_id,p_amount:params.amount,p_method:params.method,p_payment_date:params.payment_date,p_reference:params.bank_reference??null,p_bank_name:params.bank_name??null,p_cheque_date:params.cheque_date??null,p_rail:params.payment_rail??'standard',p_notes:params.notes??null});
+    if(error)throw error;
+    return data as string;
+  }
   const { data, error } = await supabase.rpc('submit_payment', {
     p_amount: params.amount,
     p_method: params.method,
@@ -42,10 +48,13 @@ export async function verifyPaymentSubmission(submissionId: string, note?: strin
   if (error) throw error;
 }
 
-export async function approvePaymentSubmission(submissionId: string, note?: string): Promise<void> {
+export async function approvePaymentSubmission(submissionId: string, _note?: string): Promise<void> {
   const { error } = await supabase.rpc('approve_payment_submission', {
     p_submission_id: submissionId,
-    p_note: note ?? null,
   });
   if (error) throw error;
+}
+
+export async function rejectSalesPaymentSubmission(id:string,reason:string):Promise<void>{
+ const {error}=await supabase.rpc('reject_erp_sales_payment',{p_submission_id:id,p_reason:reason});if(error)throw error;
 }

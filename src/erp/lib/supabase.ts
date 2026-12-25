@@ -1,21 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
-
-// These point to the NEW carzix-erp project (populated once project is created)
-const SUPABASE_URL = import.meta.env.VITE_ERP_SUPABASE_URL as string;
-const SUPABASE_ANON = import.meta.env.VITE_ERP_SUPABASE_ANON_KEY as string;
-
-if (!SUPABASE_URL || !SUPABASE_ANON) {
-  console.warn('[ERP] VITE_ERP_SUPABASE_URL / VITE_ERP_SUPABASE_ANON_KEY not set — running in demo mode');
-}
-
-export const supabase = createClient(
-  SUPABASE_URL || 'https://placeholder.supabase.co',
-  SUPABASE_ANON || 'placeholder-anon-key',
-  {
-    auth: {
-      persistSession: true,
-      autoRefreshToken: true,
-      detectSessionInUrl: true,
-    },
-  }
-);
+const url=import.meta.env.VITE_ERP_SUPABASE_URL as string|undefined;
+const key=import.meta.env.VITE_ERP_SUPABASE_ANON_KEY as string|undefined;
+const expectedOrigin='https://bmhzbdmnjmukldfxjkkq.supabase.co';
+const configured=!!url&&!!key&&(!import.meta.env.PROD||url.replace(/\/$/,'')===expectedOrigin);
+if(!configured)console.error('[ERP] Dedicated ERP database configuration is missing or invalid');
+export const supabase=createClient(configured?url!:'https://placeholder.supabase.co',configured?key!:'placeholder-anon-key',{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});

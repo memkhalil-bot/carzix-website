@@ -1,0 +1,80 @@
+name: Field sales PostgreSQL candidate tests
+on:
+  push:
+    branches:
+      - 'claude/integration-2026-12-13'
+    paths:
+      - 'supabase/tests/field_sales/**'
+      - '.github/workflows/field-sales-postgres.yml'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'supabase/tests/field_sales/**'
+      - '.github/workflows/field-sales-postgres.yml'
+permissions:
+  contents: read
+jobs:
+  isolated-postgres:
+    name: Isolated PostgreSQL authorization tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: fixture-only
+          POSTGRES_DB: field_sales_fixture
+        options: >-
+          --health-cmd "pg_isready -U postgres -d field_sales_fixture"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Load synthetic legacy schema
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d field_sales_fixture -v ON_ERROR_STOP=1 < supabase/tests/field_sales/fixture.sql
+      - name: Apply phase 1 candidate to disposable database
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d field_sales_fixture -v ON_ERROR_STOP=1 < supabase/tests/field_sales/phase1_candidate.sql
+      - name: Reapply candidate to test idempotency
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d field_sales_fixture -v ON_ERROR_STOP=1 < supabase/tests/field_sales/phase1_candidate.sql
+      - name: Run authorization and session tests
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d field_sales_fixture -v ON_ERROR_STOP=1 < supabase/tests/field_sales/phase1_assertions.sql
+      - name: Load synthetic warehouse and custody fixture
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d field_sales_fixture -v ON_ERROR_STOP=1 < supabase/tests/field_sales/phase2_fixture.sql
+      - name: Apply transfer candidate
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d field_sales_fixture -v ON_ERROR_STOP=1 < supabase/tests/field_sales/phase2_candidate.sql
+      - name: Validate atomic transfers, idempotency and inventory value
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d field_sales_fixture -v ON_ERROR_STOP=1 < supabase/tests/field_sales/phase2_assertions.sql
+      - name: Load synthetic accounting fixture
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d field_sales_fixture -v ON_ERROR_STOP=1 < supabase/tests/field_sales/phase3_fixture.sql
+      - name: Apply atomic invoice and collection candidate
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d field_sales_fixture -v ON_ERROR_STOP=1 < supabase/tests/field_sales/phase3_candidate.sql
+      - name: Test invoice, journal, commission and verified collection
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d field_sales_fixture -v ON_ERROR_STOP=1 < supabase/tests/field_sales/phase3_assertions.sql
+      - name: Apply management and reporting candidate
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d field_sales_fixture -v ON_ERROR_STOP=1 < supabase/tests/field_sales/phase4_candidate.sql
+      - name: Test approvals, reporting and reference reuse
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d field_sales_fixture -v ON_ERROR_STOP=1 < supabase/tests/field_sales/phase4_assertions.sql
+      - name: Load closing schema fixture
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d field_sales_fixture -v ON_ERROR_STOP=1 < supabase/tests/field_sales/phase5_fixture.sql
+      - name: Apply full return and closing candidate
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d field_sales_fixture -v ON_ERROR_STOP=1 < supabase/tests/field_sales/phase5_candidate.sql
+      - name: Test reversals and daily reconciliation
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d field_sales_fixture -v ON_ERROR_STOP=1 < supabase/tests/field_sales/phase5_assertions.sql
+      - name: Prepare API and storage metadata fixtures
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d field_sales_fixture -v ON_ERROR_STOP=1 < supabase/tests/field_sales/phase6_fixture.sql
+      - name: Apply release switch and field catalog candidate
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d field_sales_fixture -v ON_ERROR_STOP=1 < supabase/tests/field_sales/phase6_candidate.sql
+      - name: Test release switch, catalog, visits and photo policies
+        run: docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d field_sales_fixture -v ON_ERROR_STOP=1 < supabase/tests/field_sales/phase6_assertions.sql
+      - name: Start local PostgREST and test signed JWT API calls
+        run: |
+          network=$(docker inspect --format '{{range $k,$v := .NetworkSettings.Networks}}{{$k}}{{end}}' ${{ job.services.postgres.id }})
+          docker run -d --rm --name field-postgrest --network "$network" -p 127.0.0.1:3000:3000 -e PGRST_DB_URI=postgres://authenticator:fixture-postgrest-only@postgres:5432/field_sales_fixture -e PGRST_DB_SCHEMAS=public -e PGRST_DB_ANON_ROLE=anon -e PGRST_JWT_SECRET=fixture-only-postgrest-jwt-secret-12345678901234567890 postgrest/postgrest:v12.2.3
+          for i in $(seq 1 30); do if curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/ | grep -qE '^(200|401|403)$'; then break; fi; sleep 2; done
+          python3 supabase/tests/field_sales/phase6_http.py
+        timeout-minutes: 3
+      - name: Clean up local API
+        if: always()
+        run: docker rm -f field-postgrest || true

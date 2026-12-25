@@ -1,18 +1,26 @@
 import { supabase } from '../lib/supabase';
 import type { ProductRequest, ContactMessage } from './types';
 
-export async function fetchProductRequests(): Promise<ProductRequest[]> {
-  const { data, error } = await supabase
+export async function fetchProductRequests(id?: string): Promise<ProductRequest[]> {
+  let query = supabase
     .from('product_requests')
-    .select('*, website_clients(id,name,email,phone), product_variants(id,size_ml,sku_suffix,products(name,name_ar))')
+    .select('*, product_variants(id,size,sku,products(name,name_ar))')
     .order('created_at', { ascending: false });
+  if (id) query = query.eq('id', id);
+  const { data, error } = await query;
   if (error) throw error;
   return ((data ?? []) as any).map((r: any) => ({
     ...r,
-    requester_name: r.website_clients?.name ?? null,
-    requester_email: r.website_clients?.email ?? null,
+    requester_name: r.client_name ?? null,
+    requester_email: r.client_email ?? null,
+    requester_phone: r.client_phone ?? null,
+    requester_whatsapp: r.client_whatsapp ?? null,
+    company: r.client_company ?? null,
+    city: r.client_city ?? null,
+    quantity: r.requested_quantity ?? null,
+    notes: r.message ?? null,
     product_name: r.product_variants?.products?.name
-      ? `${r.product_variants.products.name_en} ${r.product_variants.size_ml}mL`
+      ? `${r.product_variants.products.name} ${r.product_variants.size}`
       : null,
   }));
 }

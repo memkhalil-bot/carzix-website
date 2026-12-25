@@ -4,7 +4,7 @@ import type { PurchaseOrder, GoodsReceipt, SupplierInvoice, PaymentMethod } from
 export async function fetchPurchaseOrders(): Promise<PurchaseOrder[]> {
   const { data, error } = await supabase
     .from('purchase_orders')
-    .select('*, suppliers(id,name,name_ar,code,currency)')
+    .select('*, suppliers(id,name,name_ar,supplier_number,currency)')
     .order('created_at', { ascending: false });
   if (error) throw error;
   return (data ?? []) as any;
@@ -13,7 +13,7 @@ export async function fetchPurchaseOrders(): Promise<PurchaseOrder[]> {
 export async function fetchPurchaseOrder(id: string) {
   const { data, error } = await supabase
     .from('purchase_orders')
-    .select('*, suppliers(*), purchase_order_items(*, product_variants(size_ml,sku_suffix,products(name,name_ar)))')
+    .select('*, suppliers(*), purchase_order_items(*, product_variants(size,sku,products(name,name_ar)))')
     .eq('id', id)
     .single();
   if (error) throw error;
@@ -44,20 +44,33 @@ export async function createPurchaseOrder(fields: {
 export async function fetchGoodsReceipts(): Promise<GoodsReceipt[]> {
   const { data, error } = await supabase
     .from('goods_receipts')
-    .select('*, purchase_orders(id,po_number,suppliers(name,name_ar))')
+    .select('*, purchase_orders(id,po_number), suppliers(id,name,name_ar)')
     .order('created_at', { ascending: false });
   if (error) throw error;
   return (data ?? []) as any;
 }
 
+export async function confirmGrn(params: {
+  grn_id: string; supplier_name?: string; invoice_date?: string; due_date?: string;
+}): Promise<string> {
+  const { data, error } = await supabase.rpc('confirm_grn', {
+    p_grn_id: params.grn_id,
+    p_supplier_name: params.supplier_name ?? null,
+    p_invoice_date: params.invoice_date ?? null,
+    p_due_date: params.due_date ?? null,
+  });
+  if (error) throw error;
+  return data as string;
+}
+
 export async function createGoodsReceipt(fields: {
-  po_id?: string; warehouse_id: string; receipt_date: string; notes?: string;
+  po_id?: string; supplier_id?: string; warehouse_id: string; receipt_date: string; notes?: string;
   items: { po_item_id?: string; variant_id: string; quantity_received: number; unit_cost_usd: number }[];
 }) {
   const { data: num } = await supabase.rpc('next_document_number', { p_type: 'GRN' });
   const { data: grn, error } = await supabase
     .from('goods_receipts')
-    .insert({ grn_number: num, po_id: fields.po_id ?? null, warehouse_id: fields.warehouse_id, receipt_date: fields.receipt_date, notes: fields.notes ?? null })
+    .insert({ grn_number: num, po_id: fields.po_id ?? null, supplier_id: fields.supplier_id ?? null, warehouse_id: fields.warehouse_id, receipt_date: fields.receipt_date, notes: fields.notes ?? null })
     .select()
     .single();
   if (error) throw error;
@@ -73,7 +86,7 @@ export async function createGoodsReceipt(fields: {
 export async function fetchSupplierInvoices(): Promise<SupplierInvoice[]> {
   const { data, error } = await supabase
     .from('supplier_invoices')
-    .select('*, suppliers(id,name,name_ar,code)')
+    .select('*, suppliers(id,name,name_ar,supplier_number)')
     .order('created_at', { ascending: false });
   if (error) throw error;
   return (data ?? []) as any;
@@ -82,38 +95,39 @@ export async function fetchSupplierInvoices(): Promise<SupplierInvoice[]> {
 export async function createSupplierInvoice(fields: {
   supplier_id: string; grn_id?: string; po_id?: string;
   invoice_date: string; due_date?: string;
-  amount_usd: number; amount_qar: number; exchange_rate: number; notes?: string;
-  items: { variant_id: string; quantity: number; unit_cost_usd: number; line_total_usd: number }[];
+  total_qar: number; exchange_rate: number; notes?: string;
 }) {
   const { data: num } = await supabase.rpc('next_document_number', { p_type: 'SI' });
   const { data: si, error } = await supabase
     .from('supplier_invoices')
-    .insert({ si_number: num, supplier_id: fields.supplier_id, grn_id: fields.grn_id ?? null, po_id: fields.po_id ?? null, invoice_date: fields.invoice_date, due_date: fields.due_date ?? null, amount_usd: fields.amount_usd, amount_qar: fields.amount_qar, exchange_rate: fields.exchange_rate, notes: fields.notes ?? null, status: 'draft' })
+    .insert({
+      si_number: num, supplier_id: fields.supplier_id,
+      grn_id: fields.grn_id ?? null, po_id: fields.po_id ?? null,
+      invoice_date: fields.invoice_date, due_date: fields.due_date ?? null,
+      subtotal: fields.total_qar, freight_cost: 0, other_costs: 0,
+      total_amount: fields.total_qar, amount_paid: 0,
+      currency: 'QAR', exchange_rate: fields.exchange_rate,
+      notes: fields.notes ?? null, status: 'draft',
+    })
     .select()
     .single();
   if (error) throw error;
-  if (fields.items.length > 0) {
-    const { error: ie } = await supabase.from('supplier_invoice_items').insert(
-      fields.items.map(i => ({ ...i, si_id: si.id }))
-    );
-    if (ie) throw ie;
-  }
   return si;
 }
 
 export async function recordSupplierPayment(params: {
-  si_id: string; amount_qar: number; amount_usd: number; exchange_rate: number;
+  si_id: string; amount: number;
   method: PaymentMethod; payment_date: string; bank_reference?: string; idempotency_key: string;
 }): Promise<void> {
   const { error } = await supabase.rpc('record_supplier_payment', {
+    p_idempotency_key: params.idempotency_key,
     p_si_id: params.si_id,
-    p_amount_qar: params.amount_qar,
-    p_amount_usd: params.amount_usd,
-    p_exchange_rate: params.exchange_rate,
+    p_amount: params.amount,
+    p_currency: 'QAR',
+    p_exchange_rate: 1,
     p_method: params.method,
     p_payment_date: params.payment_date,
     p_bank_reference: params.bank_reference ?? null,
-    p_idempotency_key: params.idempotency_key,
   });
   if (error) throw error;
 }

@@ -13,14 +13,14 @@ export interface Category { id: string; name: string; name_ar: string | null; }
 export interface Product {
   id: string; sku: string; name: string; name_ar: string | null;
   features: string[]; is_published: boolean; category_id: string | null;
-  status: string; created_at: string;
+  status: string; image_url?: string | null; created_at: string;
   product_categories?: Category;
   product_variants?: ProductVariant[];
 }
 
 export interface ProductVariant {
-  id: string; product_id: string; size_ml: number;
-  sku_suffix: string; barcode: string | null;
+  id: string; product_id: string; size: string; sku: string;
+  units_per_carton?: number | null;
   products?: Product;
 }
 
@@ -28,11 +28,12 @@ export interface ProductImage {
   id: string; product_id: string; url: string; is_primary: boolean; sort_order: number;
 }
 
-export interface PriceTier { id: string; name: string; is_default: boolean; }
+export interface PriceTier { id: string; name: string; name_ar?: string | null; is_default: boolean; is_active?: boolean; }
 
 export interface VariantPrice {
-  id: string; variant_id: string; tier_id: string;
-  price_qar: number; is_approved: boolean;
+  id: string; variant_id: string; price_tier_id: string;
+  unit_price: number; currency: CurrencyCode; is_approved: boolean;
+  effective_from: string; effective_to: string | null;
   price_tiers?: PriceTier;
 }
 
@@ -46,17 +47,23 @@ export interface Inventory {
 
 export interface Customer {
   id: string; customer_number: string; name: string; name_ar: string | null;
+  type: string;
+  cr_number: string | null; vat_number: string | null;
   phone: string | null; email: string | null;
-  address: string | null; city: string | null;
-  credit_limit_qar: number; balance_qar: number;
-  last_purchase_date: string | null;
+  address_line1: string | null; address_line2: string | null;
+  city: string | null; country: string | null;
+  credit_limit: number; payment_terms: number;
+  price_tier_id: string | null;
+  is_active: boolean; notes: string | null;
   created_at: string;
 }
 
 export interface Supplier {
-  id: string; code: string; name: string; name_ar: string | null;
+  id: string; supplier_number: string; name: string; name_ar: string | null;
+  country: string | null; contact_name: string | null;
   phone: string | null; email: string | null;
-  payment_terms_days: number; currency: CurrencyCode; default_lead_days: number;
+  payment_terms: number; currency: CurrencyCode;
+  is_active: boolean; notes: string | null;
   created_at: string;
 }
 
@@ -135,7 +142,7 @@ export interface SupplierInvoice {
   grn_id: string | null; po_id: string | null; status: string;
   invoice_date: string; due_date: string | null;
   amount_usd: number; amount_qar: number; exchange_rate: number;
-  amount_paid_qar: number; amount_due_qar: number;
+  amount_paid: number; amount_due: number;
   notes: string | null; created_at: string;
   suppliers?: Supplier;
 }
@@ -224,9 +231,13 @@ export interface Employee {
 }
 
 export interface ProductRequest {
-  id: string; requester_name: string | null; requester_email: string | null;
-  product_name: string | null; notes: string | null;
-  status: string; created_at: string;
+  id: string; request_number: string | null;
+  requester_name: string | null; requester_email: string | null;
+  requester_phone: string | null; requester_whatsapp?: string | null;
+  company: string | null; product_name: string | null; notes: string | null;
+  quantity: number | null; city: string | null;
+  status: string; converted_to_quotation_id: string | null;
+  created_at: string;
 }
 
 export interface ContactMessage {

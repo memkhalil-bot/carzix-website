@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Mail, PauseCircle, PlayCircle } from 'lucide-react';
+import { Mail, PauseCircle, PlayCircle, UserCog } from 'lucide-react';
 import { Shell } from '../../components/layout/Shell';
 import { DataTable, type Column } from '../../components/ui/DataTable';
 import { StatusPill } from '../../components/ui/StatusPill';
@@ -9,6 +9,7 @@ import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { supabase } from '../../lib/supabase';
 import { useLang } from '../../contexts/LangContext';
 import { useAuth } from '../../contexts/AuthContext';
+import { ROLE_OPTIONS, roleLabel, isFullAccess } from '../../lib/roleAccess';
 import { t } from '../../i18n';
 
 interface Employee {
@@ -27,6 +28,11 @@ export function EmployeeList() {
   const { lang, isAr } = useLang();
   const ar = lang === 'ar';
   const { employee: currentEmployee } = useAuth();
+  const ownRoles = currentEmployee?.roles ?? [];
+  const canManage = isFullAccess(ownRoles);
+  const roleOptions = ROLE_OPTIONS.filter(r => r.value !== 'admin' || ownRoles.includes('owner'));
+  const [editing, setEditing] = useState<Employee|null>(null);
+  const [editRoles, setEditRoles] = useState<string[]>([]);
 
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [loading, setLoading] = useState(true);
@@ -44,15 +50,17 @@ export function EmployeeList() {
     full_name_ar: '',
     email: '',
     job_title: '',
+    roles: ['sales_rep'] as string[],
   });
 
   const load = () => {
     setLoading(true);
     supabase
       .from('employees')
-      .select('id, employee_number, full_name, full_name_ar, email, job_title, status, hire_date, employee_roles(roles(name))')
+      .select('id, employee_number, full_name, full_name_ar, email, job_title, status, hire_date, employee_roles!employee_roles_employee_id_fkey(roles(name))')
       .order('full_name')
-      .then(({ data }) => {
+      .then(({ data, error }) => {
+        if (error) setMsg(error.message);
         if (data) {
           setEmployees(data.map((e: any) => ({
             ...e,
@@ -66,8 +74,8 @@ export function EmployeeList() {
 
   const handleInvite = async () => {
     setMsg('');
-    if (!inviteForm.full_name.trim() || !inviteForm.email.trim()) {
-      setMsg(ar ? 'الاسم والبريد الإلكتروني مطلوبان' : 'Full name and email are required');
+    if (!inviteForm.full_name.trim() || !inviteForm.email.trim() || !inviteForm.roles.length) {
+      setMsg(ar ? 'الاسم والبريد الإلكتروني ودور واحد على الأقل مطلوبون' : 'Name, email and at least one role are required');
       return;
     }
     setSaving(true);
@@ -78,6 +86,7 @@ export function EmployeeList() {
           full_name_ar: inviteForm.full_name_ar.trim() || null,
           email: inviteForm.email.trim().toLowerCase(),
           job_title: inviteForm.job_title.trim() || null,
+          roles: inviteForm.roles,
         },
       });
 
@@ -96,7 +105,7 @@ export function EmployeeList() {
       if (data?.error) throw new Error(data.error);
 
       setInviteOpen(false);
-      setInviteForm({ full_name: '', full_name_ar: '', email: '', job_title: '' });
+      setInviteForm({ full_name: '', full_name_ar: '', email: '', job_title: '', roles: ['sales_rep'] });
       setSuccessMsg(t('auth.inviteSent', lang));
       setTimeout(() => setSuccessMsg(''), 6000);
       load();
@@ -131,8 +140,28 @@ export function EmployeeList() {
     }
   };
 
+  const saveRoles = async () => {
+    if (!editing || !editRoles.length) return;
+    setSaving(true); setMsg('');
+    try {
+      const { error } = await supabase.rpc('erp_set_employee_roles',{p_employee_id:editing.id,p_roles:editRoles});
+      if (error) throw error;
+      setEditing(null); setSuccessMsg(ar?'تم حفظ الأدوار':'Roles saved'); load();
+    } catch (e) { setMsg(e instanceof Error ? e.message : String((e as {message?:string})?.message ?? e)); }
+    finally { setSaving(false); }
+  };
+  const rolePicker = (values: string[], onChange: (v:string[])=>void) => (
+    <fieldset className="space-y-2 border border-erp-border rounded-lg p-3">
+      <legend className="font-medium text-sm px-1">{ar?'الأدوار والصلاحيات (يمكن اختيار أكثر من دور)':'Roles (select one or more)'}</legend>
+      {roleOptions.map(role=><label key={role.value} className="flex items-center gap-2 text-sm">
+        <input type="checkbox" checked={values.includes(role.value)} onChange={e=>onChange(e.target.checked?[...values,role.value]:values.filter(v=>v!==role.value))}/>
+        {ar?role.ar:role.en}
+      </label>)}
+    </fieldset>
+  );
+
   const columns: Column<Employee>[] = [
-    { key: 'employee_number', header: '#', sortable: true, className: 'w-24' },
+    { key: 'employee_number', header: ar ? 'كود الموظف' : 'Employee code', sortable: true, className: 'w-24' },
     {
       key: 'full_name',
       header: t('employees.name', lang),
@@ -151,7 +180,7 @@ export function EmployeeList() {
       render: e => e.roles?.length ? (
         <div className="flex flex-wrap gap-1">
           {e.roles.map((r: string) => (
-            <span key={r} className="text-xs bg-gray-100 dark:bg-gray-700 px-2 py-0.5 rounded">{r}</span>
+            <span key={r} className="text-xs bg-gray-100 dark:bg-gray-700 px-2 py-0.5 rounded">{roleLabel(r,ar)}</span>
           ))}
         </div>
       ) : '—',
@@ -169,9 +198,9 @@ export function EmployeeList() {
         const isSelf = e.id === currentEmployee?.id;
         const isOwner = e.roles?.includes('owner');
         // Don't allow self-suspension or owner lockout
-        if (isSelf || isOwner) return null;
+        if (!canManage || isSelf || isOwner || (e.roles?.includes('admin') && !ownRoles.includes('owner'))) return null;
 
-        return e.status === 'active' ? (
+        return <div className="flex flex-wrap gap-3 items-center"><button disabled={saving} onClick={()=>{setMsg('');setEditing(e);setEditRoles(e.roles??[])}} className="flex items-center gap-1 text-xs text-erp-primary"><UserCog size={14}/>{ar?'تعديل الأدوار':'Edit roles'}</button>{e.status === 'active' ? (
           <button
             onClick={() => confirmStatusChange(e, 'suspended')}
             disabled={saving}
@@ -191,7 +220,7 @@ export function EmployeeList() {
             <PlayCircle size={14} />
             {t('employees.reactivate', lang)}
           </button>
-        ) : null;
+        ) : null}</div>;
       },
     },
   ];
@@ -241,6 +270,9 @@ export function EmployeeList() {
         />
       </div>
 
+      <Drawer open={!!editing} onClose={()=>{if(!saving)setEditing(null)}} title={ar?'تعديل أدوار الموظف':'Edit employee roles'}>
+        <div className="space-y-4"><p className="font-medium">{editing?.full_name}</p>{rolePicker(editRoles,setEditRoles)}{msg&&<p className="text-red-700 text-sm">{msg}</p>}<button disabled={saving||!editRoles.length} onClick={saveRoles} className="w-full bg-erp-primary text-white rounded-lg py-2 disabled:opacity-50">{ar?'حفظ الأدوار':'Save roles'}</button></div>
+      </Drawer>
       {/* Invite drawer */}
       <Drawer
         open={inviteOpen}
@@ -248,46 +280,36 @@ export function EmployeeList() {
         title={t('employees.invite', lang)}
       >
         <div className="flex flex-col gap-4">
-          <FormField label={ar ? 'الاسم الكامل (إنجليزي)' : 'Full Name (English)'}>
-            <input
+          <FormField label={ar ? 'الاسم الكامل (إنجليزي)' : 'Full Name (English)'}
               type="text"
               value={inviteForm.full_name}
               onChange={e => setInviteForm(f => ({ ...f, full_name: e.target.value }))}
-              className="w-full border rounded px-3 py-2 text-sm"
               placeholder={ar ? 'الاسم بالإنجليزية' : 'Full name in English'}
             />
-          </FormField>
 
-          <FormField label={ar ? 'الاسم الكامل (عربي)' : 'Full Name (Arabic)'}>
-            <input
+          <FormField label={ar ? 'الاسم الكامل (عربي)' : 'Full Name (Arabic)'}
               type="text"
               dir="rtl"
               value={inviteForm.full_name_ar}
               onChange={e => setInviteForm(f => ({ ...f, full_name_ar: e.target.value }))}
-              className="w-full border rounded px-3 py-2 text-sm"
               placeholder="الاسم بالعربية (اختياري)"
             />
-          </FormField>
 
-          <FormField label={ar ? 'البريد الإلكتروني' : 'Email'}>
-            <input
+          <FormField label={ar ? 'البريد الإلكتروني' : 'Email'}
               type="email"
               value={inviteForm.email}
               onChange={e => setInviteForm(f => ({ ...f, email: e.target.value }))}
-              className="w-full border rounded px-3 py-2 text-sm"
               placeholder="employee@company.com"
             />
-          </FormField>
 
-          <FormField label={ar ? 'المسمى الوظيفي' : 'Job Title'}>
-            <input
+          <FormField label={ar ? 'المسمى الوظيفي' : 'Job Title'}
               type="text"
               value={inviteForm.job_title}
               onChange={e => setInviteForm(f => ({ ...f, job_title: e.target.value }))}
-              className="w-full border rounded px-3 py-2 text-sm"
               placeholder={ar ? 'اختياري' : 'Optional'}
             />
-          </FormField>
+
+          {rolePicker(inviteForm.roles, roles=>setInviteForm(f=>({...f,roles})))}
 
           {msg && <p className="text-sm text-red-600 dark:text-red-400">{msg}</p>}
 

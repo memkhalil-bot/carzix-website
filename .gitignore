@@ -100,6 +100,12 @@ jspm_packages/
 tmp/
 temp/
 
+# Supabase CLI temp files
+supabase/.temp/
+
+# Session scratch files
+business_tests.sql
+
 # Playwright test output
 playwright-report/
 test-results/
@@ -114,4 +120,9 @@ test-results/
 
 # Manus version file (auto-generated, not part of source)
 client/public/__manus__/version.json
+
+# Supabase CLI temp files
 supabase/.temp/
+
+# Local SQL scratch files
+business_tests.sql

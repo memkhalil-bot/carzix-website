@@ -10,7 +10,7 @@ export async function fetchCategories(): Promise<Category[]> {
 export async function fetchProducts(): Promise<Product[]> {
   const { data, error } = await supabase
     .from('products')
-    .select('*, product_categories(id,name,name_ar), product_variants(id,product_id,size_ml,sku_suffix,barcode)')
+    .select('*, product_categories(id,name,name_ar), product_variants(id,product_id,size,sku)')
     .order('name');
   if (error) throw error;
   return data ?? [];
@@ -21,7 +21,7 @@ export async function fetchVariantsByProduct(productId: string): Promise<Product
     .from('product_variants')
     .select('*')
     .eq('product_id', productId)
-    .order('size_ml');
+    .order('size');
   if (error) throw error;
   return data ?? [];
 }
@@ -91,4 +91,17 @@ export async function upsertPrice(price: Partial<VariantPrice>): Promise<Variant
     .single();
   if (error) throw error;
   return data;
+}
+
+export async function deleteProducts(ids: string[]): Promise<void> {
+  const { error } = await supabase.from('products').delete().in('id', ids);
+  if (error) throw error;
+}
+
+export async function updateCartonSize(variantId: string, unitsPerCarton: number | null): Promise<void> {
+  const { error } = await supabase
+    .from('product_variants')
+    .update({ units_per_carton: unitsPerCarton })
+    .eq('id', variantId);
+  if (error) throw error;
 }

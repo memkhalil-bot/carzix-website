@@ -30,7 +30,7 @@ export function Pagination({ page, totalPages, onPage, pageSize, total, pageSize
         {rangeLabel && <span className="tabular-nums">{rangeLabel}</span>}
         {showSizeSelector && (
           <div className="flex items-center gap-1.5">
-            <span className="text-xs text-gray-400">{isAr ? 'لكل صفحة' : 'per page'}</span>
+            <span className="text-xs text-gray-600 dark:text-gray-300">{isAr ? 'لكل صفحة' : 'per page'}</span>
             <select
               value={pageSize}
               onChange={e => onPageSizeChange!(Number(e.target.value))}

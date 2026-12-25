@@ -14,6 +14,7 @@ import {
   fetchCommissions, calculateCommission, approveCommission,
   type SalesTarget, type Commission,
 } from '../../api/commissions';
+import { supabase } from '../../lib/supabase';
 import { fmtQAR, fmtDate, todayISO } from '../../lib/format';
 
 type Tab = 'targets' | 'commissions';
@@ -21,6 +22,7 @@ type Tab = 'targets' | 'commissions';
 export function SalesTargets() {
   const { lang, isAr } = useLang();
   const [tab, setTab] = useState<Tab>('targets');
+  const [reps,setReps]=useState<{id:string;full_name:string;full_name_ar:string|null}[]>([]);
   const [targets, setTargets] = useState<SalesTarget[]>([]);
   const [commissions, setCommissions] = useState<Commission[]>([]);
   const [loading, setLoading] = useState(true);
@@ -47,6 +49,7 @@ export function SalesTargets() {
       .finally(() => setLoading(false));
   };
   useEffect(load, []);
+  useEffect(()=>{let active=true;supabase.from('employees').select('id,full_name,full_name_ar,employee_roles!employee_roles_employee_id_fkey!inner(roles!inner(name))').eq('employee_roles.roles.name','sales_rep').eq('status','active').order('full_name').then(({data,error})=>{if(active){if(error)setMsg(isAr?'تعذر تحميل المناديب.':'Unable to load representatives.');else setReps(data??[]);}});return()=>{active=false;};},[isAr]);
 
   const empName = (row: { employees?: { full_name: string; full_name_ar: string | null } }) =>
     isAr ? (row.employees?.full_name_ar || row.employees?.full_name || '—') : (row.employees?.full_name || '—');
@@ -72,6 +75,7 @@ export function SalesTargets() {
       key: 'achieved_qar', header: lang === 'ar' ? 'المحقق' : 'Achieved',
       render: r => <span className="font-mono">{fmtQAR(r.achieved_qar)}</span>,
     },
+    {key:'remaining',header:isAr?'المتبقي':'Remaining',render:r=>fmtQAR(Math.max(0,Number(r.target_qar)-Number(r.achieved_qar)))},
     {
       key: 'progress', header: lang === 'ar' ? 'الإنجاز' : 'Progress',
       render: r => {
@@ -165,7 +169,7 @@ export function SalesTargets() {
   });
 
   const handleCreate = async () => {
-    if (!form.employee_id || !form.target_qar) return;
+    if (!reps.some(r=>r.id===form.employee_id)||!Number.isFinite(Number(form.target_qar))||Number(form.target_qar)<=0||!form.period_start||!form.period_end||form.period_end<form.period_start){setMsg(isAr?'اختر مندوبًا وهدفًا موجبًا وفترة صحيحة.':'Choose a rep, positive target and valid dates.');return;}
     setSaving(true);
     try {
       await createTarget({ ...form, target_qar: parseFloat(form.target_qar) });
@@ -250,8 +254,7 @@ export function SalesTargets() {
         }
       >
         <div className="space-y-4">
-          <FormField as="input" label={lang === 'ar' ? 'معرّف الموظف' : 'Employee ID (UUID)'}
-            value={form.employee_id} onChange={e => setForm(f => ({ ...f, employee_id: e.target.value }))} />
+          <FormField as="select" required label={isAr?'مندوب المبيعات':'Sales representative'} value={form.employee_id} onChange={e=>setForm(f=>({...f,employee_id:e.target.value}))}><option value="">—</option>{reps.map(r=><option key={r.id} value={r.id}>{isAr?r.full_name_ar||r.full_name:r.full_name}</option>)}</FormField>
           <FormField as="select" label={lang === 'ar' ? 'الفترة' : 'Period'}
             value={form.period} onChange={e => setForm(f => ({ ...f, period: e.target.value }))}>
             <option value="monthly">{lang === 'ar' ? 'شهري' : 'Monthly'}</option>

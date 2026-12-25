@@ -1,0 +1,49 @@
+name: Field sales real Supabase local stack
+on:
+  push:
+    branches: ['claude/integration-2026-12-13']
+    paths: ['.github/workflows/field-sales-supabase.yml','supabase/tests/field_sales/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  auth-storage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.7.0
+      - name: Start disposable Supabase (never linked)
+        run: |
+          mkdir -p "$RUNNER_TEMP/field-local"
+          cd "$RUNNER_TEMP/field-local"
+          supabase --version
+          supabase init
+          supabase start --help
+          supabase start -x studio,imgproxy,edge-runtime,logflare,vector
+          supabase status -o env > "$RUNNER_TEMP/supabase-local.env"
+      - name: Prepare candidate and synthetic schema
+        run: |
+          source "$RUNNER_TEMP/supabase-local.env"
+          cd supabase/tests/field_sales
+          # Preserve platform-managed Auth, Storage and roles, not the mock services.
+          sed '/^CREATE TYPE employee_status/,$!d' fixture.sql > "$RUNNER_TEMP/fixture-app.sql"
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f "$RUNNER_TEMP/fixture-app.sql"
+          for step in phase1_candidate phase1_assertions phase2_fixture phase2_candidate phase2_assertions phase3_fixture phase3_candidate phase3_assertions phase4_candidate phase4_assertions phase5_fixture phase5_candidate phase5_assertions; do
+            psql "$DB_URL" -v ON_ERROR_STOP=1 -f "$step.sql"
+          done
+          sed '/^CREATE SCHEMA storage;/,$d' phase6_fixture.sql > "$RUNNER_TEMP/fixture-app6.sql"
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f "$RUNNER_TEMP/fixture-app6.sql"
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f phase6_candidate.sql
+      - name: Test real local Auth and Storage with synthetic accounts
+        run: |
+          set -a
+          source "$RUNNER_TEMP/supabase-local.env"
+          set +a
+          python3 supabase/tests/field_sales/supabase_local_e2e.py
+      - name: Dispose stack
+        if: always()
+        run: |
+          cd "$RUNNER_TEMP/field-local" && supabase stop --no-backup

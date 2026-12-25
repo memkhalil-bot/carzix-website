@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
-import { ChevronDown, ChevronRight } from 'lucide-react';
 import { Shell } from '../../components/layout/Shell';
 import { useLang } from '../../contexts/LangContext';
-import { t } from '../../i18n';
+import { DataTable } from '../../components/ui/DataTable';
 import { fetchChartOfAccounts } from '../../api/finance';
 import type { ChartAccount } from '../../api/types';
 
@@ -22,45 +21,7 @@ function buildTree(accounts: ChartAccount[]): AccountNode[] {
   return roots;
 }
 
-function AccountRow({ node, depth, lang }: { node: AccountNode; depth: number; lang: string }) {
-  const [open, setOpen] = useState(depth < 1);
-  const isAr = lang === 'ar';
-  const hasChildren = node.children.length > 0;
-  const typeColors: Record<string, string> = {
-    asset: 'text-blue-600 bg-blue-50 dark:bg-blue-900/30 dark:text-blue-300',
-    liability: 'text-red-600 bg-red-50 dark:bg-red-900/30 dark:text-red-300',
-    equity: 'text-purple-600 bg-purple-50 dark:bg-purple-900/30 dark:text-purple-300',
-    revenue: 'text-green-600 bg-green-50 dark:bg-green-900/30 dark:text-green-300',
-    expense: 'text-orange-600 bg-orange-50 dark:bg-orange-900/30 dark:text-orange-300',
-  };
-
-  return (
-    <>
-      <tr className="hover:bg-gray-50 dark:hover:bg-gray-800/40">
-        <td className="px-4 py-2.5" style={{ paddingLeft: `${16 + depth * 20}px` }}>
-          <div className="flex items-center gap-1.5">
-            {hasChildren ? (
-              <button onClick={() => setOpen(!open)} className="text-gray-400 hover:text-gray-600 flex-shrink-0">
-                {open ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
-              </button>
-            ) : <span className="w-4" />}
-            <span className="font-mono text-xs text-gray-500 w-16 flex-shrink-0">{node.code}</span>
-            <span className={`text-sm ${depth === 0 ? 'font-semibold text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300'}`}>
-              {isAr ? node.name_ar || node.name : node.name}
-            </span>
-          </div>
-        </td>
-        <td className="px-4 py-2.5">
-          <span className={`inline-flex px-2 py-0.5 rounded-full text-xs font-medium ${typeColors[node.account_type] || 'text-gray-500 bg-gray-100'}`}>
-            {node.account_type}
-          </span>
-        </td>
-        <td className="px-4 py-2.5 text-xs text-gray-500">{node.is_control ? (isAr ? 'حساب رقابي' : 'Control') : ''}</td>
-      </tr>
-      {open && node.children.map(child => <AccountRow key={child.id} node={child} depth={depth + 1} lang={lang} />)}
-    </>
-  );
-}
+function flatten(nodes:AccountNode[],depth=0): (AccountNode & { depth:number })[] {return nodes.flatMap(node=>[{...node,depth},...flatten(node.children,depth+1)]);}
 
 export function ChartOfAccounts() {
   const { lang } = useLang();
@@ -84,25 +45,12 @@ export function ChartOfAccounts() {
           {lang === 'ar' ? 'للقراءة فقط. لا يمكن تعديل الحسابات مباشرة.' : 'Read-only. Accounts are managed via migrations only.'}
         </div>
 
-        <div className="bg-white dark:bg-gray-900 rounded-xl border border-erp-border dark:border-gray-700 overflow-hidden">
-          {loading ? (
-            <div className="p-8 text-center text-sm text-gray-500">{t('common.loading', lang)}</div>
-          ) : (
-            <table className="w-full">
-              <thead className="bg-gray-50 dark:bg-gray-800 text-xs text-gray-600 dark:text-gray-400 uppercase tracking-wide">
-                <tr>
-                  <th className="px-4 py-3 text-left font-medium">{lang === 'ar' ? 'اسم الحساب' : 'Account Name'}</th>
-                  <th className="px-4 py-3 text-left font-medium">{lang === 'ar' ? 'النوع' : 'Type'}</th>
-                  <th className="px-4 py-3 text-left font-medium">{lang === 'ar' ? 'نوع الحساب' : 'Class'}</th>
-                  <th className="px-4 py-3 text-left font-medium">{lang === 'ar' ? 'العملة' : 'Currency'}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
-                {accounts.map(node => <AccountRow key={node.id} node={node} depth={0} lang={lang} />)}
-              </tbody>
-            </table>
-          )}
-        </div>
+        <DataTable data={flatten(accounts)} keyField="id" loading={loading} stickyHeader columns={[
+          {key:'code',header:lang==='ar'?'كود الحساب':'Account code',sortable:true},
+          {key:'name',header:lang==='ar'?'اسم الحساب':'Account name',exportValue:r=>lang==='ar'?r.name_ar||r.name:r.name,render:r=><span style={{paddingInlineStart:r.depth*12}} className={r.depth===0?'font-semibold':''}>{lang==='ar'?r.name_ar||r.name:r.name}</span>},
+          {key:'account_type',header:lang==='ar'?'النوع':'Type',sortable:true},
+          {key:'is_control',header:lang==='ar'?'نوع الحساب':'Class',render:r=>r.is_control?(lang==='ar'?'حساب رقابي':'Control'):'—'}
+        ]} />
       </div>
     </Shell>
   );

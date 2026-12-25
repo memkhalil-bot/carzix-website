@@ -5,35 +5,38 @@ import type { SalesInvoice, SalesOrder, DeliveryNote, Quotation, PaymentMethod, 
 export async function fetchQuotations(): Promise<Quotation[]> {
   const { data, error } = await supabase
     .from('quotations')
-    .select('*, customers(id,name,name_ar,customer_number)')
+    .select('*, customers(id,name,name_ar,customer_number,is_active)')
     .order('created_at', { ascending: false });
   if (error) throw error;
   return (data ?? []) as any;
 }
 
-export async function createQuotation(fields: {
-  customer_id: string; expiry_date?: string; notes?: string;
-  items: { variant_id: string; quantity: number; unit_price: number; discount_pct: number }[];
-}) {
-  const qtnNumber = await nextDocNumber('QTN');
-  const subtotal = fields.items.reduce((s, i) => s + i.quantity * i.unit_price * (1 - i.discount_pct / 100), 0);
-  const { data: qtn, error } = await supabase
+export async function fetchQuotation(id: string) {
+  const { data, error } = await supabase
     .from('quotations')
-    .insert({
-      quotation_number: qtnNumber, customer_id: fields.customer_id,
-      valid_until: fields.expiry_date ?? null, notes: fields.notes ?? null,
-      status: 'draft', subtotal, total_amount: subtotal,
-    })
-    .select()
+    .select('*, customers(*), quotation_items(*, product_variants(size,sku,products(name,name_ar)))')
+    .eq('id', id)
     .single();
   if (error) throw error;
-  if (fields.items.length > 0) {
-    const { error: ie } = await supabase.from('quotation_items').insert(
-      fields.items.map(i => ({ ...i, quotation_id: qtn.id }))
-    );
-    if (ie) throw ie;
-  }
-  return qtn;
+  return data as any;
+}
+
+export async function deleteQuotation(id: string): Promise<void> {
+  const { error } = await supabase.from('quotations').delete().eq('id', id).eq('status', 'draft');
+  if (error) throw error;
+}
+
+export async function createQuotation(fields: {
+  customer_id: string; expiry_date?: string; notes?: string; quantityPolicy?: boolean; requestId?: string;
+  items: { variant_id: string; quantity: number; unit_price: number; discount_pct: number }[];
+}) {
+  const params = {p_customer_id:fields.customer_id,p_expiry_date:fields.expiry_date||null,p_notes:fields.notes||null,p_items:fields.items};
+  const {data,error}=fields.requestId
+    ? await supabase.rpc('erp_create_quotation_from_request',{...params,p_request_id:fields.requestId,p_quantity_policy:!!fields.quantityPolicy})
+    : await supabase.rpc(fields.quantityPolicy?'create_erp_quantity_quotation_draft':'create_erp_quotation_draft',params);
+  if(error)throw error;
+  return data;
+
 }
 
 // Sales orders
@@ -49,7 +52,7 @@ export async function fetchSalesOrders(): Promise<SalesOrder[]> {
 export async function fetchSalesOrder(id: string) {
   const { data, error } = await supabase
     .from('sales_orders')
-    .select('*, customers(*), sales_order_items(*, product_variants(size_ml,sku_suffix,products(name,name_ar)))')
+    .select('*, customers(*), sales_order_items(*, product_variants(size,sku,products(name,name_ar)))')
     .eq('id', id)
     .single();
   if (error) throw error;
@@ -57,7 +60,7 @@ export async function fetchSalesOrder(id: string) {
 }
 
 export async function createSalesOrder(fields: {
-  customer_id: string; order_date: string; expected_delivery?: string;
+  customer_id: string; expected_delivery?: string;
   notes?: string; quotation_id?: string;
   items: { variant_id: string; quantity_ordered: number; unit_price: number; discount_pct: number; }[];
 }) {
@@ -67,7 +70,7 @@ export async function createSalesOrder(fields: {
     .from('sales_orders')
     .insert({
       order_number: soNumber, customer_id: fields.customer_id,
-      order_date: fields.order_date, expected_delivery: fields.expected_delivery ?? null,
+      expected_delivery: fields.expected_delivery ?? null,
       notes: fields.notes ?? null, quotation_id: fields.quotation_id ?? null,
       status: 'draft', subtotal: total, total_amount: total,
     })
@@ -100,7 +103,7 @@ export async function fetchSalesInvoices(): Promise<SalesInvoice[]> {
 export async function fetchSalesInvoice(id: string) {
   const { data, error } = await supabase
     .from('sales_invoices')
-    .select('*, customers(*), sales_invoice_items(*, product_variants(size_ml,sku_suffix,products(name,name_ar))), payment_submissions(*)')
+    .select('*, customers(*), sales_invoice_items(*, product_variants(size,sku,products(name,name_ar))), payment_submissions(*)')
     .eq('id', id)
     .single();
   if (error) throw error;
@@ -146,7 +149,7 @@ export async function confirmInvoice(invoiceId: string): Promise<void> {
 export async function fetchDeliveryNotes(): Promise<DeliveryNote[]> {
   const { data, error } = await supabase
     .from('delivery_notes')
-    .select('*, customers(id,name,name_ar,customer_number)')
+    .select('*, customers(id,name,name_ar,customer_number), sales_orders(order_number)')
     .order('created_at', { ascending: false });
   if (error) throw error;
   return (data ?? []) as any;
@@ -155,8 +158,7 @@ export async function fetchDeliveryNotes(): Promise<DeliveryNote[]> {
 export async function createDeliveryNote(fields: {
   customer_id: string; customer_name: string;
   order_id?: string; warehouse_id: string;
-  dispatch_date: string; shipping_address?: string;
-  driver_name?: string; vehicle_ref?: string; notes?: string;
+  dispatch_date: string; notes?: string;
   items: { variant_id: string; description: string; quantity_ordered: number; quantity_dispatched: number }[];
 }) {
   const dnNumber = await nextDocNumber('DN');
@@ -166,9 +168,7 @@ export async function createDeliveryNote(fields: {
       dn_number: dnNumber, customer_id: fields.customer_id,
       customer_name: fields.customer_name, order_id: fields.order_id ?? null,
       warehouse_id: fields.warehouse_id, dispatch_date: fields.dispatch_date,
-      shipping_address: fields.shipping_address ?? null, status: 'draft',
-      driver_name: fields.driver_name ?? null, vehicle_ref: fields.vehicle_ref ?? null,
-      notes: fields.notes ?? null,
+      status: 'draft', notes: fields.notes ?? null,
     })
     .select()
     .single();
@@ -247,4 +247,28 @@ async function nextDocNumber(type: string): Promise<string> {
   const { data, error } = await supabase.rpc('next_document_number', { p_type: type });
   if (error) throw error;
   return data as string;
+}
+
+/** Server-validated draft creation: header and lines commit together. */
+export async function createSalesDocumentDraft(fields: {
+  kind: 'order' | 'invoice'; customerId: string; issueDate?: string; dueDate?: string; notes?: string; quantityPolicy?: boolean;
+  items: {variant_id: string; quantity: number; unit_price: number; discount_pct: number}[];
+}): Promise<string> {
+  const {data,error}=await supabase.rpc(fields.quantityPolicy?'create_erp_quantity_sales_draft':'create_erp_sales_document_draft',{
+    p_kind: fields.kind,p_customer_id:fields.customerId,p_issue_date:fields.issueDate||null,
+    p_due_date:fields.dueDate||null,p_notes:fields.notes||null,p_items:fields.items
+  });
+  if(error) throw error;
+  return data as string;
+}
+
+/** Fetch persisted printable lines and current payment balance, not editable form values. */
+export async function fetchInvoicePrintData(id: string) {
+  const [header,items]=await Promise.all([
+    supabase.from('sales_invoices').select('*, customers(id,name,name_ar)').eq('id',id).single(),
+    supabase.from('sales_invoice_items').select('*').eq('invoice_id',id).order('sort_order')
+  ]);
+  if(header.error)throw header.error;
+  if(items.error)throw items.error;
+  return {invoice:header.data as import('../lib/invoicePrint').InvoicePrintData,lines:(items.data??[]) as import('../lib/invoicePrint').InvoicePrintLine[]};
 }

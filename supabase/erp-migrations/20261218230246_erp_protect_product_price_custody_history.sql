@@ -1,0 +1,2 @@
+ALTER TABLE public.variant_prices DROP CONSTRAINT variant_prices_variant_id_fkey, ADD CONSTRAINT variant_prices_variant_id_fkey FOREIGN KEY(variant_id) REFERENCES public.product_variants(id) ON DELETE RESTRICT;
+ALTER TABLE public.rep_stock_custody DROP CONSTRAINT rep_stock_custody_variant_id_fkey, ADD CONSTRAINT rep_stock_custody_variant_id_fkey FOREIGN KEY(variant_id) REFERENCES public.product_variants(id) ON DELETE RESTRICT;
