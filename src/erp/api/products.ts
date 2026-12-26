@@ -108,3 +108,45 @@ export async function updateCartonSize(variantId: string, unitsPerCarton: number
     .eq('id', variantId);
   if (error) throw error;
 }
+
+export interface CartonDiscountTier {
+  id: string;
+  min_cartons: number;
+  max_cartons: number | null;
+  discount: number;
+  label_en: string;
+  label_ar: string;
+  sort_order: number;
+}
+
+export async function fetchCartonDiscountTiers(): Promise<CartonDiscountTier[]> {
+  const { data, error } = await supabase
+    .from('carton_discount_tiers')
+    .select('*')
+    .order('sort_order');
+  if (error) throw error;
+  return data ?? [];
+}
+
+export async function upsertCartonDiscountTier(tier: Partial<CartonDiscountTier> & { min_cartons: number; discount: number }): Promise<CartonDiscountTier> {
+  const payload = {
+    min_cartons: tier.min_cartons,
+    max_cartons: tier.max_cartons ?? null,
+    discount: tier.discount,
+    label_en: tier.label_en ?? '',
+    label_ar: tier.label_ar ?? '',
+    sort_order: tier.sort_order ?? 0,
+    updated_at: new Date().toISOString(),
+  };
+  const query = tier.id
+    ? supabase.from('carton_discount_tiers').update(payload).eq('id', tier.id)
+    : supabase.from('carton_discount_tiers').insert(payload);
+  const { data, error } = await query.select().single();
+  if (error) throw error;
+  return data;
+}
+
+export async function deleteCartonDiscountTier(id: string): Promise<void> {
+  const { error } = await supabase.from('carton_discount_tiers').delete().eq('id', id);
+  if (error) throw error;
+}
