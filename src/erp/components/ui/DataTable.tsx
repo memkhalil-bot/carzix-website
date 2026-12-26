@@ -444,7 +444,7 @@ export function DataTable<T extends object>({
                   onClick={col.sortable ? () => handleSort(String(col.key)) : undefined}
                   className={clsx(
                     'px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-300',
-                    colAlignClass(col.align),
+                    col.align === 'right' ? 'text-end' : 'text-center',
                     col.sortable &&
                       'cursor-pointer select-none hover:text-gray-700 dark:hover:text-gray-200',
                     col.className, pinClass(col, true)
