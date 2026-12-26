@@ -4,13 +4,21 @@
  * The user can Ctrl+P / Cmd+P from the opened tab.
  */
 export function printDocument(html: string, title: string, lang: 'en' | 'ar' = 'en'): void {
+  const win = window.open('', '_blank');
+  if (!win) return;
+  // If html is already a complete document, write it directly
+  if (html.trimStart().startsWith('<!DOCTYPE') || html.trimStart().startsWith('<html')) {
+    win.document.write(html);
+    win.document.close();
+    // Trigger print after resources load
+    win.onload = () => win.print();
+    return;
+  }
   const ar = lang === 'ar';
   const dir = ar ? 'rtl' : 'ltr';
   const fontStack = ar
     ? "'Noto Kufi Arabic', 'Segoe UI', Tahoma, Arial, sans-serif"
     : "'Segoe UI', Arial, sans-serif";
-  const win = window.open('', '_blank');
-  if (!win) return;
   win.document.write(`<!DOCTYPE html>
 <html lang="${lang}" dir="${dir}">
 <head>
