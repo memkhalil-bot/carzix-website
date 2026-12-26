@@ -139,7 +139,7 @@ export function PurchaseOrderList() {
     { key: 'order_date', header: t('procurement.orderDate', lang), render: r => fmtDate(r.order_date) },
     { key: 'status', header: t('common.status', lang), render: r => <StatusPill status={r.status} lang={lang} /> },
     { key: 'currency', header: t('suppliers.currency', lang) },
-    { key: 'total_usd', header: t('procurement.totalUSD', lang), align: 'right', sortable: true, render: r => fmtUSD(r.total_usd) },
+    { key: 'total_amount', header: t('procurement.totalUSD', lang), align: 'right', sortable: true, render: r => fmtUSD((r as any).total_amount) },
   ];
 
   return (

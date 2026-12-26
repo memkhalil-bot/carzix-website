@@ -70,14 +70,14 @@ export interface Supplier {
 export interface PurchaseOrder {
   id: string; po_number: string; supplier_id: string;
   status: string; order_date: string; expected_date: string | null;
-  currency: CurrencyCode; total_usd: number; created_at: string;
+  currency: CurrencyCode; total_amount: number; created_at: string;
   suppliers?: Supplier;
-  purchase_order_lines?: PurchaseOrderLine[];
+  purchase_order_items?: PurchaseOrderLine[];
 }
 
 export interface PurchaseOrderLine {
   id: string; po_id: string; variant_id: string;
-  quantity: number; unit_cost_usd: number; line_total_usd: number;
+  quantity_ordered: number; unit_cost: number; line_total: number;
   product_variants?: ProductVariant & { products?: Product };
 }
 

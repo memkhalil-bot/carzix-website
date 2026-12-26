@@ -25,16 +25,24 @@ export async function createPurchaseOrder(fields: {
   items: { variant_id: string; quantity_ordered: number; unit_cost_usd: number }[];
 }) {
   const { data: num } = await supabase.rpc('next_document_number', { p_type: 'PO' });
-  const total = fields.items.reduce((s, i) => s + i.quantity_ordered * i.unit_cost_usd, 0);
+  const subtotal = fields.items.reduce((s, i) => s + i.quantity_ordered * i.unit_cost_usd, 0);
   const { data: po, error } = await supabase
     .from('purchase_orders')
-    .insert({ po_number: num, supplier_id: fields.supplier_id, order_date: fields.order_date, expected_date: fields.expected_date ?? null, currency: fields.currency ?? 'USD', total_usd: total, status: 'draft' })
+    .insert({ po_number: num, supplier_id: fields.supplier_id, order_date: fields.order_date, expected_date: fields.expected_date ?? null, currency: fields.currency ?? 'USD', subtotal, total_amount: subtotal, status: 'draft' })
     .select()
     .single();
   if (error) throw error;
   if (fields.items.length > 0) {
     const { error: ie } = await supabase.from('purchase_order_items').insert(
-      fields.items.map(i => ({ ...i, po_id: po.id, quantity_received: 0 }))
+      fields.items.map(i => ({
+        po_id: po.id,
+        variant_id: i.variant_id,
+        quantity_ordered: i.quantity_ordered,
+        unit_cost: i.unit_cost_usd,
+        currency: fields.currency ?? 'USD',
+        line_total: i.quantity_ordered * i.unit_cost_usd,
+        quantity_received: 0,
+      }))
     );
     if (ie) throw ie;
   }
