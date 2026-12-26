@@ -16,8 +16,14 @@ export function buildInvoicePrint(
   const ar = lang === 'ar';
   const dir = ar ? 'rtl' : 'ltr';
   const lbl = (a: string, b: string) => ar ? a : b;
-  const money = (n: number) =>
-    invoice.currency === 'QAR' ? fmtPrintQAR(n) : esc(invoice.currency) + ' ' + n.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const money = (n: number) => {
+    if (ar) {
+      const formatted = Number(n).toLocaleString('ar-QA', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const sym = invoice.currency === 'QAR' ? 'ر.ق' : esc(invoice.currency);
+      return formatted + '\u00A0' + sym;
+    }
+    return invoice.currency === 'QAR' ? fmtPrintQAR(n) : esc(invoice.currency) + ' ' + n.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  };
 
   const companyNameEn = company?.legal_name_en || 'CARZIX';
   const companyNameAr = company?.legal_name_ar || company?.legal_name_en || 'كارزيكس';
@@ -65,9 +71,10 @@ export function buildInvoicePrint(
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
 <title>${esc(invoice.invoice_number)}</title>
+${ar ? '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Noto+Kufi+Arabic:wght@400;600;700&display=swap" rel="stylesheet">' : ''}
 <style>
   *{box-sizing:border-box;margin:0;padding:0}
-  body{font-family:${ar ? "'Segoe UI','Tahoma',sans-serif" : "'Segoe UI','Helvetica Neue',Arial,sans-serif"};font-size:11pt;color:#1a1a2e;background:#fff;direction:${dir}}
+  body{font-family:${ar ? "'Noto Kufi Arabic','Segoe UI',Tahoma,Arial,sans-serif" : "'Segoe UI','Helvetica Neue',Arial,sans-serif"};font-size:11pt;color:#1a1a2e;background:#fff;direction:${dir}}
 
   /* ── Page layout ── */
   .page{max-width:800px;margin:0 auto;padding:32px 36px}
