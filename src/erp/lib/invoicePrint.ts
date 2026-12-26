@@ -12,6 +12,7 @@ export function buildInvoicePrint(
   lines: InvoicePrintLine[],
   company: { legal_name_en: string; legal_name_ar: string; phone?: string; email?: string; website?: string; vat_number?: string | null; commercial_registration?: string } | null,
   lang: 'ar' | 'en',
+  payments: {method:string;amount:number;currency:string;payment_date:string}[] = [],
 ): string {
   const ar = lang === 'ar';
   const dir = ar ? 'rtl' : 'ltr';
@@ -25,9 +26,18 @@ export function buildInvoicePrint(
     return invoice.currency === 'QAR' ? fmtPrintQAR(n) : esc(invoice.currency) + ' ' + n.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   };
 
+  const pmLabel = (m: string) => {
+    if (ar) {
+      const map: Record<string,string> = {bank_transfer:'تحويل بنكي',cash:'نقداً',card:'بطاقة ائتمانية',cheque:'شيك',pos:'نقطة بيع'};
+      return map[m] ?? m;
+    }
+    const map: Record<string,string> = {bank_transfer:'Bank Transfer',cash:'Cash',card:'Card Payment',cheque:'Cheque',pos:'POS'};
+    return map[m] ?? m;
+  };
+
   const companyNameEn = company?.legal_name_en || 'CARZIX';
   const companyNameAr = company?.legal_name_ar || company?.legal_name_en || 'كارزيكس';
-  const companyName = ar ? companyNameAr : companyNameEn;
+  const _companyName = ar ? companyNameAr : companyNameEn; void _companyName;
   const phone = company?.phone || '';
   const email = company?.email || '';
   const website = company?.website || '';
@@ -51,7 +61,9 @@ export function buildInvoicePrint(
     const desc = esc(ar ? (l.description_ar || l.description) : l.description);
     const qty = Number(l.quantity);
     const up = money(Number(l.unit_price));
-    const disc = l.discount_pct ? `${l.discount_pct}%` : '—';
+    const pct = Number(l.discount_pct ?? 0);
+    const discVal = qty * Number(l.unit_price) * pct / 100;
+    const disc = `${pct}%${pct > 0 ? `<br/><small style="color:#64748B">${money(discVal)}</small>` : ''}`;
     const total = money(Number(l.line_total));
     return `
       <tr class="${i % 2 === 1 ? 'row-alt' : ''}">
@@ -81,8 +93,7 @@ ${ar ? '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="pr
 
   /* ── Letterhead header ── */
   .letterhead{text-align:center;padding-bottom:16px;border-bottom:3px solid #0F4C75;margin-bottom:20px}
-  .letterhead img{height:64px;width:auto;display:inline-block;margin-bottom:6px}
-  .company-name{font-size:16pt;font-weight:700;color:#0F4C75;letter-spacing:.5px}
+  .letterhead img{height:80px;width:auto;display:inline-block;margin-bottom:4px}
   .company-sub{font-size:8.5pt;color:#64748B;margin-top:2px}
   .company-contact{font-size:8pt;color:#64748B;margin-top:4px}
 
@@ -137,6 +148,7 @@ ${ar ? '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="pr
   .footer-col ul{list-style:disc;padding-${ar ? 'right' : 'left'}:14px;color:#374151;line-height:1.9}
   .footer-col p{color:#374151;line-height:1.9}
   .signature-line{margin-top:28px;border-top:1px solid #374151;width:140px;text-align:center;font-size:8pt;color:#64748B;padding-top:4px}
+  .stamp{width:100px;height:100px;border:3px solid #0F4C75;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#0F4C75;font-size:7.5pt;font-weight:700;text-align:center;margin:0 auto 8px;padding:8px;line-height:1.3;opacity:.85}
 
   /* ── Print media ── */
   @media print{
@@ -152,7 +164,6 @@ ${ar ? '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="pr
   <!-- LETTERHEAD -->
   <div class="letterhead">
     <img src="${esc(logo)}" alt="${esc(companyNameEn)}" onerror="this.style.display='none'"/>
-    <div class="company-name">${esc(companyName)}</div>
     ${vatNum || crNum ? `<div class="company-sub">${vatNum ? esc(lbl('رقم ضريبي: ', 'VAT: ') + vatNum) : ''}${vatNum && crNum ? ' &nbsp;|&nbsp; ' : ''}${crNum ? esc(lbl('سجل تجاري: ', 'CR: ') + crNum) : ''}</div>` : ''}
     ${phone || email || website ? `<div class="company-contact">${[phone, email, website].filter(Boolean).map(esc).join(' &nbsp;·&nbsp; ')}</div>` : ''}
   </div>
@@ -230,12 +241,14 @@ ${ar ? '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="pr
   <div class="footer-band">
     <div class="footer-col">
       <h4>${lbl('طرق الدفع', 'Payment Methods')}</h4>
-      <ul>
-        <li>${lbl('تحويل بنكي', 'Bank Transfer')}</li>
-        <li>${lbl('نقداً', 'Cash')}</li>
-        <li>${lbl('الصيرفة المحمولة', 'Mobile Banking')}</li>
-        <li>${lbl('بطاقة ائتمانية', 'Card Payment')}</li>
-      </ul>
+      ${payments.length > 0
+        ? `<ul>${[...new Set(payments.map(p=>p.method))].map(m=>`<li>${esc(pmLabel(m))}</li>`).join('')}</ul>`
+        : `<ul>
+            <li>${lbl('تحويل بنكي', 'Bank Transfer')}</li>
+            <li>${lbl('نقداً', 'Cash')}</li>
+            <li>${lbl('الصيرفة المحمولة', 'Mobile Banking')}</li>
+            <li>${lbl('بطاقة ائتمانية', 'Card Payment')}</li>
+          </ul>`}
     </div>
     <div class="footer-col">
       <h4>${lbl('التفاصيل البنكية', 'Bank Details')}</h4>
@@ -243,6 +256,10 @@ ${ar ? '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="pr
       <p>${lbl('رقم الحساب:', 'Account No.:')}</p>
     </div>
     <div class="footer-col" style="text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:flex-end">
+      <div class="stamp">
+        <div>${esc(ar ? companyNameAr : companyNameEn)}</div>
+        <div style="font-size:6pt;margin-top:2px">${lbl('ختم الشركة', 'Company Seal')}</div>
+      </div>
       <div class="signature-line">${lbl('توقيع مفوض', 'Authorised Signature')}</div>
     </div>
   </div>

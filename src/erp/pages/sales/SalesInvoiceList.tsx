@@ -196,7 +196,7 @@ export function SalesInvoiceList() {
 
       <Drawer open={!!printData} onClose={()=>setPrintData(null)} title={isAr?'معاينة الفاتورة':'Invoice preview'} width="w-[600px]" footer={<>
         <button onClick={()=>setPrintData(null)} className="rounded-lg border border-erp-border px-4 py-2 text-sm">{isAr?'إغلاق':'Close'}</button>
-        <button disabled={!printData} onClick={()=>{if(printData)printDocument(buildInvoicePrint(printData.invoice,printData.lines,companySettings,lang),isAr?'فاتورة مبيعات':'Sales invoice',lang);}} className="rounded-lg px-4 py-2 bg-erp-primary text-white text-sm">{isAr?'طباعة / PDF':'Print / PDF'}</button>
+        <button disabled={!printData} onClick={()=>{if(printData)printDocument(buildInvoicePrint(printData.invoice,printData.lines,companySettings,lang,printData.payments),isAr?'فاتورة مبيعات':'Sales invoice',lang);}} className="rounded-lg px-4 py-2 bg-erp-primary text-white text-sm">{isAr?'طباعة / PDF':'Print / PDF'}</button>
       </>}>
         {printData&&<div className="space-y-4">
           <div className="font-semibold">{printData.invoice.invoice_number} · {printData.invoice.customer_name}</div>

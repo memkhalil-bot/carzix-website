@@ -337,11 +337,16 @@ export async function createSalesDocumentDraft(fields: {
 
 /** Fetch persisted printable lines and current payment balance, not editable form values. */
 export async function fetchInvoicePrintData(id: string) {
-  const [header,items]=await Promise.all([
+  const [header,items,payments]=await Promise.all([
     supabase.from('sales_invoices').select('*, customers(id,name,name_ar)').eq('id',id).single(),
-    supabase.from('sales_invoice_items').select('*').eq('invoice_id',id).order('sort_order')
+    supabase.from('sales_invoice_items').select('*').eq('invoice_id',id).order('sort_order'),
+    supabase.from('payment_submissions').select('method,amount,currency,payment_date').eq('invoice_id',id).in('status',['approved','verified'])
   ]);
   if(header.error)throw header.error;
   if(items.error)throw items.error;
-  return {invoice:header.data as import('../lib/invoicePrint').InvoicePrintData,lines:(items.data??[]) as import('../lib/invoicePrint').InvoicePrintLine[]};
+  return {
+    invoice:header.data as import('../lib/invoicePrint').InvoicePrintData,
+    lines:(items.data??[]) as import('../lib/invoicePrint').InvoicePrintLine[],
+    payments:(payments.data??[]) as {method:string;amount:number;currency:string;payment_date:string}[],
+  };
 }
