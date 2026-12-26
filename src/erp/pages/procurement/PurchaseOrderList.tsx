@@ -61,7 +61,9 @@ export function PurchaseOrderList() {
       ? 'الرمز (SKU),اسم المنتج,المقاس,الكمية,سعر_الوحدة_USD\n'
       : 'sku,product_name,size,quantity,unit_cost_usd\n';
     const rows = variants.map(v => {
-      const name = isAr ? (v.products?.name_ar || v.products?.name || '') : (v.products?.name || '');
+      const en = v.products?.name || '';
+      const ar = v.products?.name_ar || '';
+      const name = ar && ar !== en ? `${en} / ${ar}` : en;
       const sku = v.sku || '';
       const size = v.size || '';
       return `${sku},${name},${size},0,0.00`;
@@ -224,8 +226,10 @@ export function PurchaseOrderList() {
                     className="rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-xs">
                     <option value="">—</option>
                     {variants.map(v => {
-                      const name = isAr ? v.products?.name_ar || v.products?.name : v.products?.name;
-                      return <option key={v.id} value={v.id}>{name} {v.size}</option>;
+                      const en = v.products?.name ?? '';
+                      const ar = v.products?.name_ar || '';
+                      const label = ar && ar !== en ? `${en} / ${ar}` : en;
+                      return <option key={v.id} value={v.id}>{label} — {v.size}</option>;
                     })}
                   </select>
                   <input type="number" min="1" value={item.quantity_ordered} onChange={e => updateLine(i, 'quantity_ordered', parseInt(e.target.value) || 1)}

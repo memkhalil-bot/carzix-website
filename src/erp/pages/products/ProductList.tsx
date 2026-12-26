@@ -51,7 +51,7 @@ export function ProductList() {
   const openEdit = (p: Product) => { setEditing(p); setDrawerOpen(true); };
 
   const handleSave = async () => {
-    if (!editing?.name || !editing?.sku) return;
+    if (!editing?.name || !editing?.name_ar) return;
     setSaving(true);
     try {
       await upsertProduct(editing);
@@ -178,12 +178,13 @@ export function ProductList() {
           </>
         }>
         <div className="space-y-4">
-          <FormField label={t('products.sku', lang)} required value={editing?.sku ?? ''}
-            onChange={e => setEditing(prev => ({ ...prev, sku: e.target.value }))} />
           <FormField label={t('products.nameEn', lang)} required value={editing?.name ?? ''}
             onChange={e => setEditing(prev => ({ ...prev, name: e.target.value }))} />
-          <FormField label={t('products.nameAr', lang)} value={editing?.name_ar ?? ''}
+          <FormField label={t('products.nameAr', lang)} required value={editing?.name_ar ?? ''}
             onChange={e => setEditing(prev => ({ ...prev, name_ar: e.target.value }))} />
+          <FormField label={`${t('products.sku', lang)} (${isAr ? 'اختياري — يُولَّد تلقائياً' : 'optional — auto-generated'})`}
+            value={editing?.sku ?? ''}
+            onChange={e => setEditing(prev => ({ ...prev, sku: e.target.value }))} />
           <FormField as="select" label={t('products.category', lang)}
             value={editing?.category_id ?? ''}
             onChange={e => setEditing(prev => ({ ...prev, category_id: e.target.value || null }))}>
