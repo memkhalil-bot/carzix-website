@@ -24,11 +24,15 @@ export async function createPurchaseOrder(fields: {
   supplier_id: string; order_date: string; expected_date?: string; currency?: string; notes?: string;
   items: { variant_id: string; quantity_ordered: number; unit_cost_usd: number }[];
 }) {
-  const { data: num } = await supabase.rpc('next_document_number', { p_type: 'PO' });
+  const [{ data: num }, { data: sup }] = await Promise.all([
+    supabase.rpc('next_document_number', { p_type: 'PO' }),
+    supabase.from('suppliers').select('name').eq('id', fields.supplier_id).single(),
+  ]);
+  const supplierName = (sup as any)?.name ?? '';
   const subtotal = fields.items.reduce((s, i) => s + i.quantity_ordered * i.unit_cost_usd, 0);
   const { data: po, error } = await supabase
     .from('purchase_orders')
-    .insert({ po_number: num, supplier_id: fields.supplier_id, order_date: fields.order_date, expected_date: fields.expected_date ?? null, currency: fields.currency ?? 'USD', subtotal, total_amount: subtotal, status: 'draft' })
+    .insert({ po_number: num, supplier_id: fields.supplier_id, supplier_name: supplierName, order_date: fields.order_date, expected_date: fields.expected_date ?? null, currency: fields.currency ?? 'USD', subtotal, total_amount: subtotal, status: 'draft' })
     .select()
     .single();
   if (error) throw error;
