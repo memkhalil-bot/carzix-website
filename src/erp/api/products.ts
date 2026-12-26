@@ -59,9 +59,12 @@ export async function fetchAllPrices(): Promise<(VariantPrice & { product_varian
 }
 
 export async function upsertProduct(product: Partial<Product>): Promise<Product> {
+  const payload = { ...product };
+  // Let DB trigger auto-generate SKU if not provided
+  if (!payload.sku || !payload.sku.trim()) delete payload.sku;
   const { data, error } = await supabase
     .from('products')
-    .upsert(product, { onConflict: 'id' })
+    .upsert(payload, { onConflict: 'id' })
     .select()
     .single();
   if (error) throw error;
