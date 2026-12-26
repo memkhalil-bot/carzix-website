@@ -32,7 +32,7 @@ export async function createPurchaseOrder(fields: {
   const subtotal = fields.items.reduce((s, i) => s + i.quantity_ordered * i.unit_cost_usd, 0);
   const { data: po, error } = await supabase
     .from('purchase_orders')
-    .insert({ po_number: num, supplier_id: fields.supplier_id, supplier_name: supplierName, order_date: fields.order_date, expected_date: fields.expected_date ?? null, currency: fields.currency ?? 'USD', subtotal, total_amount: subtotal, status: 'draft' })
+    .insert({ po_number: num, supplier_id: fields.supplier_id, supplier_name: supplierName, order_date: fields.order_date, expected_date: fields.expected_date || null, currency: fields.currency ?? 'USD', subtotal, total_amount: subtotal, status: 'draft' })
     .select()
     .single();
   if (error) throw error;
