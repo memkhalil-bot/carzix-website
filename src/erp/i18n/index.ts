@@ -125,6 +125,15 @@ const dict: Dict = {
   'common.qar':        { en: 'QAR',              ar: 'ر.ق' },
   'common.usd':        { en: 'USD',              ar: 'دولار' },
 
+  // Status labels (used by StatusPill via t('common.'+status))
+  'common.draft':      { en: 'Draft',            ar: 'مسودة' },
+  'common.confirmed':  { en: 'Confirmed',        ar: 'مؤكدة' },
+  'common.cancelled':  { en: 'Cancelled',        ar: 'ملغاة' },
+  'common.pending':    { en: 'Pending',          ar: 'معلقة' },
+  'common.approved':   { en: 'Approved',         ar: 'معتمدة' },
+  'common.rejected':   { en: 'Rejected',         ar: 'مرفوضة' },
+  'common.sent':       { en: 'Sent',             ar: 'مرسلة' },
+
   // Dashboard
   'dashboard.title':          { en: 'Dashboard',          ar: 'لوحة التحكم' },
   'dashboard.inventoryValue': { en: 'Inventory Value',    ar: 'قيمة المخزون' },
