@@ -175,7 +175,7 @@ export function PurchaseOrderList() {
         <DataTable data={filtered as any[]} columns={columns as any} keyField="id" loading={loading} emptyMessage={t('common.noData', lang)} stickyHeader defaultPageSize={25} exportFilename="purchase-orders" lang={lang} />
       </div>
 
-      <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)} title={t('procurement.addPO', lang)} width="w-[560px]"
+      <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)} title={t('procurement.addPO', lang)} width="w-[600px]"
         footer={
           <>
             <button onClick={() => setDrawerOpen(false)} className="px-4 py-2 text-sm border border-erp-border dark:border-gray-600 rounded-lg text-erp-text dark:text-gray-300">{t('common.cancel', lang)}</button>
@@ -205,46 +205,95 @@ export function PurchaseOrderList() {
 
           <div className="mt-4">
             <div className="flex items-center justify-between mb-2">
-              <p className="text-sm font-medium text-gray-700 dark:text-gray-300">{lang === 'ar' ? 'الأصناف' : 'Line Items'}</p>
+              <p className="text-sm font-medium text-gray-700 dark:text-gray-300">{isAr ? 'الأصناف' : 'Line Items'}</p>
               <div className="flex items-center gap-3">
                 <button type="button" onClick={downloadTemplate}
                   className="text-xs text-erp-muted hover:text-erp-primary flex items-center gap-1 transition-colors">
-                  <Download size={12} /> {lang === 'ar' ? 'تحميل قالب' : 'Template'}
+                  <Download size={12} /> {isAr ? 'تحميل قالب' : 'Template'}
                 </button>
                 <button type="button" onClick={() => fileInputRef.current?.click()}
                   className="text-xs text-erp-muted hover:text-erp-primary flex items-center gap-1 transition-colors">
-                  <Upload size={12} /> {lang === 'ar' ? 'استيراد' : 'Import'}
+                  <Upload size={12} /> {isAr ? 'استيراد' : 'Import'}
                 </button>
                 <input ref={fileInputRef} type="file" accept=".csv" className="hidden" onChange={importFromCsv} />
-                <button onClick={addLine} className="text-xs text-erp-primary hover:underline">+ {lang === 'ar' ? 'إضافة صنف' : 'Add line'}</button>
+                <button onClick={addLine} className="text-xs text-erp-primary hover:underline">+ {isAr ? 'إضافة صنف' : 'Add line'}</button>
               </div>
             </div>
-            <div className="space-y-2">
-              {items.map((item, i) => (
-                <div key={i} className="grid grid-cols-[1fr_80px_90px_28px] gap-2 items-center">
-                  <select value={item.variant_id} onChange={e => updateLine(i, 'variant_id', e.target.value)}
-                    className="rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-xs">
-                    <option value="">—</option>
-                    {variants.map(v => {
-                      const en = v.products?.name ?? '';
-                      const ar = v.products?.name_ar || '';
-                      const label = ar && ar !== en ? `${en} / ${ar}` : en;
-                      return <option key={v.id} value={v.id}>{label} — {v.size}</option>;
-                    })}
-                  </select>
-                  <input type="number" min="1" value={item.quantity_ordered} onChange={e => updateLine(i, 'quantity_ordered', parseInt(e.target.value) || 1)}
-                    className="rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-xs text-center" />
-                  <input type="number" min="0" step="0.01" value={item.unit_cost_usd} onChange={e => updateLine(i, 'unit_cost_usd', parseFloat(e.target.value) || 0)}
-                    className="rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-xs text-end" />
-                  <button onClick={() => removeLine(i)} aria-label={isAr ? 'حذف' : 'Remove'}
-                    className="flex items-center justify-center text-erp-muted hover:text-red-500">
-                    <Trash2 size={13} />
-                  </button>
-                </div>
-              ))}
+
+            {/* Column headers */}
+            <div className="grid gap-2 items-center text-[10px] font-semibold text-erp-muted border-b border-erp-border pb-1 mb-2"
+              style={{ gridTemplateColumns: '1fr 54px 78px 68px 24px' }}>
+              <span>{isAr ? 'المنتج' : 'Product'}</span>
+              <span className="text-center">{isAr ? 'الكمية' : 'Qty'}</span>
+              <span className="text-end">{isAr ? 'سعر الوحدة' : 'Unit Price'}</span>
+              <span className="text-end">{isAr ? 'الإجمالي' : 'Total'}</span>
+              <span />
             </div>
-            <div className="text-end text-sm font-semibold text-erp-text dark:text-gray-300 mt-3">
-              {t('common.total', lang)}: {fmtUSD(items.reduce((s, i) => s + i.quantity_ordered * i.unit_cost_usd, 0))}
+
+            <div className="space-y-2">
+              {items.map((item, i) => {
+                const variant = variants.find((v: any) => v.id === item.variant_id);
+                const nameEn = (variant?.products as any)?.name ?? '';
+                const nameAr = (variant?.products as any)?.name_ar ?? '';
+                const size = variant?.size ?? '';
+                const lineTotal = item.quantity_ordered * item.unit_cost_usd;
+                return (
+                  <div key={i} className="grid gap-2 items-start"
+                    style={{ gridTemplateColumns: '1fr 54px 78px 68px 24px' }}>
+                    {/* Product select + details */}
+                    <div>
+                      <select value={item.variant_id} onChange={e => updateLine(i, 'variant_id', e.target.value)}
+                        className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-xs">
+                        <option value="">—</option>
+                        {variants.map((v: any) => {
+                          const en = v.products?.name ?? '';
+                          const ar = v.products?.name_ar || '';
+                          const label = ar && ar !== en ? `${en} / ${ar}` : en;
+                          return <option key={v.id} value={v.id}>{label}{v.size ? ` — ${v.size}` : ''}</option>;
+                        })}
+                      </select>
+                      {variant && (
+                        <div className="mt-1 space-y-0.5 ps-0.5">
+                          <p className="text-[10px] text-erp-text dark:text-gray-200 leading-tight font-medium">
+                            {nameEn}{nameAr && nameAr !== nameEn ? <span className="text-erp-muted"> / {nameAr}</span> : null}
+                          </p>
+                          {size && (
+                            <span className="inline-block text-[9px] bg-erp-primary/10 text-erp-primary px-1.5 py-0.5 rounded font-medium">
+                              {size}
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                    {/* Qty */}
+                    <input type="number" min="1" value={item.quantity_ordered}
+                      onChange={e => updateLine(i, 'quantity_ordered', parseInt(e.target.value) || 1)}
+                      className="rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-xs text-center" />
+                    {/* Unit price */}
+                    <input type="number" min="0" step="0.01" value={item.unit_cost_usd}
+                      onChange={e => updateLine(i, 'unit_cost_usd', parseFloat(e.target.value) || 0)}
+                      className="rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-xs text-end" />
+                    {/* Line total */}
+                    <span className="py-1.5 text-xs text-end text-erp-text dark:text-gray-300 tabular-nums font-medium">
+                      {fmtUSD(lineTotal)}
+                    </span>
+                    {/* Delete */}
+                    <button onClick={() => removeLine(i)} aria-label={isAr ? 'حذف' : 'Remove'}
+                      className="mt-1 flex items-center justify-center text-erp-muted hover:text-red-500">
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="flex items-center justify-between border-t border-erp-border mt-3 pt-2">
+              <span className="text-xs text-erp-muted">
+                {items.filter(i => i.variant_id).length} {isAr ? 'صنف' : 'items'}
+              </span>
+              <div className="text-sm font-semibold text-erp-text dark:text-gray-300">
+                {t('common.total', lang)}: <span className="text-erp-primary">{fmtUSD(items.reduce((s, i) => s + i.quantity_ordered * i.unit_cost_usd, 0))}</span>
+              </div>
             </div>
           </div>
         </div>
