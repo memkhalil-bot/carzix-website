@@ -37,10 +37,22 @@ export async function createPurchaseOrder(fields: {
     .single();
   if (error) throw error;
   if (fields.items.length > 0) {
+    // Fetch variant descriptions for all items in one query
+    const variantIds = fields.items.map(i => i.variant_id).filter(Boolean);
+    const { data: variantRows } = await supabase
+      .from('product_variants')
+      .select('id, sku, size, products(name, name_ar)')
+      .in('id', variantIds);
+    const variantMap = Object.fromEntries((variantRows ?? []).map((v: any) => [
+      v.id,
+      `${v.products?.name ?? ''}${v.products?.name_ar ? ' / ' + v.products.name_ar : ''}${v.size ? ' — ' + v.size : ''}`.trim() || v.sku || v.id,
+    ]));
+
     const { error: ie } = await supabase.from('purchase_order_items').insert(
       fields.items.map(i => ({
         po_id: po.id,
         variant_id: i.variant_id,
+        description: variantMap[i.variant_id] ?? '',
         quantity_ordered: i.quantity_ordered,
         unit_cost: i.unit_cost_usd,
         currency: fields.currency ?? 'USD',
