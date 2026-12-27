@@ -127,7 +127,7 @@ export async function createGoodsReceipt(fields: {
   warehouse_id: string;
   receipt_date: string;
   notes?: string;
-  items: { po_item_id?: string; variant_id: string; quantity_received: number; unit_cost_usd: number }[];
+  items: { po_item_id?: string; variant_id?: string | null; description?: string; quantity_received: number; unit_cost_usd: number }[];
 }) {
   const { data: num, error: numErr } = await supabase.rpc('next_document_number', { p_type: 'GRN' });
   if (numErr) throw numErr;
@@ -148,7 +148,14 @@ export async function createGoodsReceipt(fields: {
 
   if (fields.items.length > 0) {
     const { error: ie } = await supabase.from('goods_receipt_items').insert(
-      fields.items.map(i => ({ ...i, grn_id: (grn as any).id, po_item_id: i.po_item_id ?? null }))
+      fields.items.map(i => ({
+        grn_id: (grn as any).id,
+        po_item_id: i.po_item_id ?? null,
+        variant_id: i.variant_id ?? null,
+        description: i.description ?? null,
+        quantity_received: i.quantity_received,
+        unit_cost_usd: i.unit_cost_usd,
+      }))
     );
     if (ie) throw ie;
   }
