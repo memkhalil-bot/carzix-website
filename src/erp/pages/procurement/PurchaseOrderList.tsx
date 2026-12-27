@@ -59,17 +59,15 @@ export function PurchaseOrderList() {
 
   const downloadTemplate = () => {
     const headers = isAr
-      ? ['الرمز (SKU)', 'اسم المنتج', 'المقاس', 'الكمية', 'سعر_الوحدة_USD']
-      : ['sku', 'product_name', 'size', 'quantity', 'unit_cost_usd'];
+      ? ['اسم المنتج (عربي)', 'Item Name (English)', 'الحجم / Size', 'الكمية / Quantity', 'السعر USD / Unit Cost']
+      : ['اسم المنتج (عربي)', 'Item Name (English)', 'الحجم / Size', 'الكمية / Quantity', 'السعر USD / Unit Cost'];
     const dataRows = variants.map(v => {
       const en = v.products?.name || '';
       const ar = v.products?.name_ar || '';
-      const name = ar && ar !== en ? `${en} / ${ar}` : en;
-      return [v.sku || '', name, v.size || '', 0, 0];
+      return [ar, en, v.size || '', 0, 0];
     });
     const ws = XLSX.utils.aoa_to_sheet([headers, ...dataRows]);
-    // Style header row bold and freeze it
-    ws['!cols'] = [{ wch: 18 }, { wch: 36 }, { wch: 12 }, { wch: 10 }, { wch: 16 }];
+    ws['!cols'] = [{ wch: 32 }, { wch: 32 }, { wch: 12 }, { wch: 14 }, { wch: 16 }];
     ws['!freeze'] = { xSplit: 0, ySplit: 1 };
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, isAr ? 'الأصناف' : 'Items');
@@ -77,25 +75,61 @@ export function PurchaseOrderList() {
   };
 
   const parseImportRows = (rows: (string | number | null | undefined)[][]): void => {
+    const normalize = (s: unknown) => String(s ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
+
+    // Build lookup maps from loaded variants
+    const byId = new Map(variants.map(v => [v.id, v]));
+    const byNameSize = new Map<string, typeof variants[0]>();
+    for (const v of variants) {
+      const size = normalize(v.size);
+      const en = normalize(v.products?.name);
+      const ar = normalize(v.products?.name_ar);
+      if (en) byNameSize.set(`${en}|${size}`, v);
+      if (ar) byNameSize.set(`${ar}|${size}`, v);
+    }
+
     const newItems: LineItem[] = [];
     const notFound: string[] = [];
+
     for (const cols of rows) {
-      const sku = String(cols[0] ?? '').trim();
-      if (!sku) continue;
+      // Columns: [col0, col1, col2, qty, price]
+      // Template (download): [ar_name, en_name, size, qty, price]
+      // Old template:        [sku,     name,    size, qty, price]
+      const col0 = String(cols[0] ?? '').trim();
+      const col1 = String(cols[1] ?? '').trim();
+      const col2 = String(cols[2] ?? '').trim();
       const quantity = parseInt(String(cols[3] ?? '0')) || 0;
       if (quantity === 0) continue;
       const cost = parseFloat(String(cols[4] ?? '0')) || 0;
-      const variant = variants.find(v => v.sku === sku);
-      if (!variant) { notFound.push(sku); continue; }
+
+      let variant: typeof variants[0] | undefined;
+
+      // 1. Try col0 as variant UUID (template downloaded from system)
+      if (!variant && col0.length === 36) variant = byId.get(col0);
+      // 2. Try col0 as SKU
+      if (!variant && col0) variant = variants.find(v => v.sku && v.sku === col0);
+      // 3. Match by Arabic name (col0) + size (col2)
+      if (!variant && col0 && col2) variant = byNameSize.get(`${normalize(col0)}|${normalize(col2)}`);
+      // 4. Match by English name (col1) + size (col2)
+      if (!variant && col1 && col2) variant = byNameSize.get(`${normalize(col1)}|${normalize(col2)}`);
+      // 5. Match by Arabic or English name alone (no size) — last resort
+      if (!variant && col0) variant = byNameSize.get(`${normalize(col0)}|`);
+      if (!variant && col1) variant = byNameSize.get(`${normalize(col1)}|`);
+
+      if (!variant) {
+        notFound.push(col1 || col0 || `row ${newItems.length + notFound.length + 2}`);
+        continue;
+      }
       newItems.push({ variant_id: variant.id, quantity_ordered: quantity, unit_cost_usd: cost });
     }
+
     if (newItems.length > 0) {
       setItems(prev => {
         const existing = prev.filter(i => i.variant_id);
         return existing.length > 0 ? [...existing, ...newItems] : newItems;
       });
     }
-    if (notFound.length > 0) setMsg((isAr ? 'SKU غير موجود: ' : 'SKU not found: ') + notFound.join(', '));
+    if (notFound.length > 0) setMsg((isAr ? 'لم يُطابق: ' : 'Not matched: ') + notFound.join(', '));
     else if (newItems.length > 0) setMsg('');
   };
 
