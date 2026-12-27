@@ -141,7 +141,8 @@ export async function createSupplierInvoice(fields: {
 
 export async function recordSupplierPayment(params: {
   si_id: string; amount: number;
-  method: PaymentMethod; payment_date: string; bank_reference?: string; idempotency_key: string;
+  method: PaymentMethod; payment_date: string; bank_reference?: string;
+  evidence_url?: string; idempotency_key: string;
 }): Promise<void> {
   const { error } = await supabase.rpc('record_supplier_payment', {
     p_idempotency_key: params.idempotency_key,
@@ -152,6 +153,22 @@ export async function recordSupplierPayment(params: {
     p_method: params.method,
     p_payment_date: params.payment_date,
     p_bank_reference: params.bank_reference ?? null,
+    p_evidence_url: params.evidence_url ?? null,
   });
   if (error) throw error;
+}
+
+export async function uploadPaymentAttachment(file: File, siId: string): Promise<string> {
+  const ext = file.name.split('.').pop()?.toLowerCase() ?? 'bin';
+  const path = `${siId}/${Date.now()}.${ext}`;
+  const { error: uploadError } = await supabase.storage
+    .from('payment-attachments')
+    .upload(path, file, { cacheControl: '3600', upsert: false });
+  if (uploadError) throw uploadError;
+  // Signed URL valid for 10 years
+  const { data, error: signError } = await supabase.storage
+    .from('payment-attachments')
+    .createSignedUrl(path, 60 * 60 * 24 * 3650);
+  if (signError) throw signError;
+  return data.signedUrl;
 }
