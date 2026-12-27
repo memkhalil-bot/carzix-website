@@ -65,6 +65,16 @@ export async function createPurchaseOrder(fields: {
   return po;
 }
 
+export async function deletePurchaseOrder(id: string): Promise<void> {
+  // Only draft POs can be deleted
+  const { error } = await supabase
+    .from('purchase_orders')
+    .delete()
+    .eq('id', id)
+    .eq('status', 'draft');
+  if (error) throw error;
+}
+
 export async function fetchGoodsReceipts(): Promise<GoodsReceipt[]> {
   const { data, error } = await supabase
     .from('goods_receipts')

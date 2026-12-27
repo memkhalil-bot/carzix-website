@@ -9,7 +9,8 @@ import { Drawer } from '../../components/ui/Drawer';
 import { FormField } from '../../components/ui/FormField';
 import { useLang } from '../../contexts/LangContext';
 import { t } from '../../i18n';
-import { fetchPurchaseOrders, createPurchaseOrder } from '../../api/procurement';
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
+import { fetchPurchaseOrders, createPurchaseOrder, deletePurchaseOrder } from '../../api/procurement';
 import { fetchSuppliers } from '../../api/suppliers';
 import { fetchAllVariants } from '../../api/products';
 import type { PurchaseOrder } from '../../api/types';
@@ -32,6 +33,7 @@ export function PurchaseOrderList() {
   const [items, setItems] = useState<LineItem[]>([{ variant_id: '', quantity_ordered: 1, unit_cost_usd: 0 }]);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState<PurchaseOrder | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const load = () => {
@@ -178,6 +180,12 @@ export function PurchaseOrderList() {
     { key: 'status', header: t('common.status', lang), render: r => <StatusPill status={r.status} lang={lang} /> },
     { key: 'currency', header: t('suppliers.currency', lang) },
     { key: 'total_amount', header: t('procurement.totalUSD', lang), align: 'right', sortable: true, render: r => fmtUSD((r as any).total_amount) },
+    { key: 'id', header: '', render: r => r.status === 'draft' ? (
+      <button onClick={e => { e.stopPropagation(); setDeleteTarget(r); }}
+        className="p-1 text-erp-muted hover:text-red-600 transition-colors" title={isAr ? 'حذف' : 'Delete'}>
+        <Trash2 size={14} />
+      </button>
+    ) : null },
   ];
 
   return (
@@ -334,6 +342,24 @@ export function PurchaseOrderList() {
           </div>
         </div>
       </Drawer>
+
+      <ConfirmDialog
+        open={!!deleteTarget}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={async () => {
+          if (!deleteTarget) return;
+          try {
+            await deletePurchaseOrder(deleteTarget.id);
+            setDeleteTarget(null);
+            load();
+          } catch (e: any) { setMsg(e.message); setDeleteTarget(null); }
+        }}
+        title={isAr ? 'حذف أمر الشراء' : 'Delete Purchase Order'}
+        message={isAr
+          ? `هل تريد حذف ${deleteTarget?.po_number ?? ''}؟ لا يمكن التراجع عن هذا الإجراء.`
+          : `Delete ${deleteTarget?.po_number ?? ''}? This cannot be undone.`}
+        confirmLabel={isAr ? 'حذف' : 'Delete'}
+      />
     </Shell>
   );
 }
