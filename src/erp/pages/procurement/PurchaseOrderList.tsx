@@ -77,67 +77,20 @@ export function PurchaseOrderList() {
   };
 
   const parseImportRows = (rows: (string | number | null | undefined)[][]): void => {
-    const normalize = (s: unknown) => String(s ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
-
-    // Build lookup maps from loaded variants
-    const byId = new Map(variants.map(v => [v.id, v]));
-    const byNameSize = new Map<string, typeof variants[0]>();
-    for (const v of variants) {
-      const size = normalize(v.size);
-      const en = normalize(v.products?.name);
-      const ar = normalize(v.products?.name_ar);
-      if (en) byNameSize.set(`${en}|${size}`, v);
-      if (ar) byNameSize.set(`${ar}|${size}`, v);
-    }
-
     const newItems: LineItem[] = [];
-
     for (const cols of rows) {
-      // Columns: [col0, col1, col2, qty, price]
-      // Template (download): [ar_name, en_name, size, qty, price]
-      // Old template:        [sku,     name,    size, qty, price]
       const col0 = String(cols[0] ?? '').trim();
       const col1 = String(cols[1] ?? '').trim();
       const col2 = String(cols[2] ?? '').trim();
       const quantity = parseInt(String(cols[3] ?? '0')) || 0;
       if (quantity === 0) continue;
       const cost = parseFloat(String(cols[4] ?? '0')) || 0;
-
-      let variant: typeof variants[0] | undefined;
-
-      // 1. Try col0 as variant UUID (template downloaded from system)
-      if (!variant && col0.length === 36) variant = byId.get(col0);
-      // 2. Try col0 as SKU
-      if (!variant && col0) variant = variants.find(v => v.sku && v.sku === col0);
-      // 3. Match by Arabic name (col0) + size (col2)
-      if (!variant && col0 && col2) variant = byNameSize.get(`${normalize(col0)}|${normalize(col2)}`);
-      // 4. Match by English name (col1) + size (col2)
-      if (!variant && col1 && col2) variant = byNameSize.get(`${normalize(col1)}|${normalize(col2)}`);
-      // 5. Match by name alone (any size) — when size not provided in file
-      if (!variant) {
-        const n0 = normalize(col0);
-        const n1 = normalize(col1);
-        variant = variants.find(v => {
-          const en = normalize(v.products?.name);
-          const ar = normalize(v.products?.name_ar);
-          return (n0 && (en === n0 || ar === n0)) || (n1 && en === n1);
-        });
-      }
-
-      if (variant) {
-        newItems.push({ variant_id: variant.id, quantity_ordered: quantity, unit_cost_usd: cost });
-      } else {
-        // Add as free-text line item — description from file name columns
-        const desc = [col1 || col0, col2].filter(Boolean).join(' — ');
-        newItems.push({ variant_id: null, description: desc, quantity_ordered: quantity, unit_cost_usd: cost });
-      }
+      const desc = [col1 || col0, col2].filter(Boolean).join(' — ');
+      if (!desc) continue;
+      newItems.push({ variant_id: null, description: desc, quantity_ordered: quantity, unit_cost_usd: cost });
     }
-
     if (newItems.length > 0) {
-      setItems(prev => {
-        const existing = prev.filter(i => i.variant_id || i.description);
-        return existing.length > 0 ? [...existing, ...newItems] : newItems;
-      });
+      setItems(newItems);
       setMsg('');
     }
   };
@@ -160,7 +113,7 @@ export function PurchaseOrderList() {
 
   const handleSave = async () => {
     if (!form.supplier_id) return;
-    const validItems = items.filter(i => (i.variant_id || i.description) && i.quantity_ordered > 0);
+    const validItems = items.filter(i => i.description && i.description.trim() && i.quantity_ordered > 0);
     if (validItems.length === 0) return;
     setSaving(true);
     try {
@@ -218,7 +171,7 @@ export function PurchaseOrderList() {
               title={isAr ? 'إلى تاريخ' : 'To date'}
               className="rounded-lg border border-erp-border dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-erp-text dark:text-white focus:outline-none focus:ring-2 focus:ring-erp-primary" />
           </div>
-          <button onClick={() => { setForm({ supplier_id: '', order_date: todayISO(), expected_date: '', currency: 'USD' as CurrencyCode }); setItems([{ variant_id: '', quantity_ordered: 1, unit_cost_usd: 0 }]); setDrawerOpen(true); }}
+          <button onClick={() => { setForm({ supplier_id: '', order_date: todayISO(), expected_date: '', currency: 'USD' as CurrencyCode }); setItems([{ variant_id: null, description: '', quantity_ordered: 1, unit_cost_usd: 0 }]); setDrawerOpen(true); }}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-erp-primary hover:bg-erp-primary-hover text-white text-sm font-medium">
             <Plus size={15} /> {t('procurement.addPO', lang)}
           </button>
@@ -283,52 +236,17 @@ export function PurchaseOrderList() {
 
             <div className="space-y-2">
               {items.map((item, i) => {
-                const variant = item.variant_id ? variants.find((v: any) => v.id === item.variant_id) : undefined;
-                const nameEn = (variant?.products as any)?.name ?? '';
-                const nameAr = (variant?.products as any)?.name_ar ?? '';
-                const size = variant?.size ?? '';
                 const lineTotal = item.quantity_ordered * item.unit_cost_usd;
-                const isFreeText = !item.variant_id;
                 return (
-                  <div key={i} className="grid gap-2 items-start"
+                  <div key={i} className="grid gap-2 items-center"
                     style={{ gridTemplateColumns: '1fr 54px 78px 68px 24px' }}>
-                    {/* Product select OR free-text description */}
-                    <div>
-                      {isFreeText ? (
-                        <div className="flex items-center gap-1">
-                          <input
-                            type="text"
-                            value={item.description ?? ''}
-                            onChange={e => setItems(prev => prev.map((l, idx) => idx === i ? { ...l, description: e.target.value } : l))}
-                            placeholder={isAr ? 'وصف الصنف' : 'Item description'}
-                            className="w-full rounded-lg border border-amber-300 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-700 px-2 py-1.5 text-xs"
-                          />
-                        </div>
-                      ) : (
-                        <select value={item.variant_id ?? ''} onChange={e => updateLine(i, 'variant_id', e.target.value)}
-                          className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-xs">
-                          <option value="">—</option>
-                          {variants.map((v: any) => {
-                            const en = v.products?.name ?? '';
-                            const ar = v.products?.name_ar || '';
-                            const label = ar && ar !== en ? `${en} / ${ar}` : en;
-                            return <option key={v.id} value={v.id}>{label}{v.size ? ` — ${v.size}` : ''}</option>;
-                          })}
-                        </select>
-                      )}
-                      {variant && (
-                        <div className="mt-1 space-y-0.5 ps-0.5">
-                          <p className="text-[10px] text-erp-text dark:text-gray-200 leading-tight font-medium">
-                            {nameEn}{nameAr && nameAr !== nameEn ? <span className="text-erp-muted"> / {nameAr}</span> : null}
-                          </p>
-                          {size && (
-                            <span className="inline-block text-[9px] bg-erp-primary/10 text-erp-primary px-1.5 py-0.5 rounded font-medium">
-                              {size}
-                            </span>
-                          )}
-                        </div>
-                      )}
-                    </div>
+                    <input
+                      type="text"
+                      value={item.description ?? ''}
+                      onChange={e => setItems(prev => prev.map((l, idx) => idx === i ? { ...l, description: e.target.value } : l))}
+                      placeholder={isAr ? 'اسم الصنف' : 'Item name'}
+                      className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-xs"
+                    />
                     {/* Qty */}
                     <input type="number" min="1" value={item.quantity_ordered}
                       onChange={e => updateLine(i, 'quantity_ordered', parseInt(e.target.value) || 1)}
@@ -353,7 +271,7 @@ export function PurchaseOrderList() {
 
             <div className="flex items-center justify-between border-t border-erp-border mt-3 pt-2">
               <span className="text-xs text-erp-muted">
-                {items.filter(i => i.variant_id || i.description).length} {isAr ? 'صنف' : 'items'}
+                {items.filter(i => i.description?.trim()).length} {isAr ? 'صنف' : 'items'}
               </span>
               <div className="text-sm font-semibold text-erp-text dark:text-gray-300">
                 {t('common.total', lang)}: <span className="text-erp-primary">{fmtUSD(items.reduce((s, i) => s + i.quantity_ordered * i.unit_cost_usd, 0))}</span>
