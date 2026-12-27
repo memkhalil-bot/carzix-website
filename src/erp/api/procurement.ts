@@ -10,6 +10,17 @@ export const CURRENCIES: { value: CurrencyCode; label: string }[] = [
   { value: 'QAR', label: 'QAR – Qatari Riyal' },
 ];
 
+// ─── Warehouses ───────────────────────────────────────────────────────────────
+
+export async function fetchWarehouses(): Promise<{ id: string; name: string; name_ar: string | null; code: string }[]> {
+  const { data, error } = await supabase
+    .from('warehouses')
+    .select('id, name, name_ar, code')
+    .order('name');
+  if (error) throw error;
+  return (data ?? []) as { id: string; name: string; name_ar: string | null; code: string }[];
+}
+
 // ─── Purchase Orders ──────────────────────────────────────────────────────────
 
 export async function fetchPurchaseOrders(): Promise<PurchaseOrder[]> {
