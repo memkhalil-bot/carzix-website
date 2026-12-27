@@ -10,7 +10,7 @@ import { FormField } from '../../components/ui/FormField';
 import { useLang } from '../../contexts/LangContext';
 import { t } from '../../i18n';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
-import { fetchPurchaseOrders, createPurchaseOrder, deletePurchaseOrder } from '../../api/procurement';
+import { fetchPurchaseOrders, createPurchaseOrder, deletePurchaseOrder, type CurrencyCode } from '../../api/procurement';
 import { fetchSuppliers } from '../../api/suppliers';
 import { fetchAllVariants } from '../../api/products';
 import type { PurchaseOrder } from '../../api/types';
@@ -29,7 +29,7 @@ export function PurchaseOrderList() {
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [form, setForm] = useState({ supplier_id: '', order_date: todayISO(), expected_date: '', currency: 'USD' });
+  const [form, setForm] = useState({ supplier_id: '', order_date: todayISO(), expected_date: '', currency: 'USD' as CurrencyCode });
   const [items, setItems] = useState<LineItem[]>([{ variant_id: '', quantity_ordered: 1, unit_cost_usd: 0 }]);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState('');
@@ -211,7 +211,7 @@ export function PurchaseOrderList() {
               title={isAr ? 'إلى تاريخ' : 'To date'}
               className="rounded-lg border border-erp-border dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-erp-text dark:text-white focus:outline-none focus:ring-2 focus:ring-erp-primary" />
           </div>
-          <button onClick={() => { setForm({ supplier_id: '', order_date: todayISO(), expected_date: '', currency: 'USD' }); setItems([{ variant_id: '', quantity_ordered: 1, unit_cost_usd: 0 }]); setDrawerOpen(true); }}
+          <button onClick={() => { setForm({ supplier_id: '', order_date: todayISO(), expected_date: '', currency: 'USD' as CurrencyCode }); setItems([{ variant_id: '', quantity_ordered: 1, unit_cost_usd: 0 }]); setDrawerOpen(true); }}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-erp-primary hover:bg-erp-primary-hover text-white text-sm font-medium">
             <Plus size={15} /> {t('procurement.addPO', lang)}
           </button>
