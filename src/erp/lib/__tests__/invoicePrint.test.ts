@@ -20,6 +20,6 @@ describe('invoice printing',()=>{
     expect(html).toContain('مسودة');
     expect(html).toContain('الضريبة المسجلة');
     expect(html).toContain('منظف');
-    expect(html).toContain('QAR 3.00');
+    expect(html).toContain('٣٫٠٠');
   });
 });

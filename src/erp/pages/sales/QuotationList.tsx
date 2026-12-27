@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Plus, Printer, Trash2, ArrowRight } from 'lucide-react';
+import { Plus, Printer, Trash2, ArrowRight, Mail, Phone } from 'lucide-react';
 import { useSearch, useLocation, Link } from 'wouter';
 import { useAuth } from '../../contexts/AuthContext';
 import { fetchProductRequests } from '../../api/website';
@@ -209,7 +209,15 @@ export function QuotationList() {
     { key: 'expiry_date', header: lang === 'ar' ? 'تاريخ الانتهاء' : 'Expiry', render: r => (r as any).valid_until ? fmtDate((r as any).valid_until) : '—' },
     { key: 'status', header: t('common.status', lang), render: r => <StatusPill status={r.status} lang={lang} /> },
     { key: 'total_amount', header: t('common.total', lang), align: 'right', render: r => fmtQAR(r.total_amount || 0) },
-    { key: 'id', header: t('common.actions', lang), hideable: false, render: r => (
+    { key: 'id', header: t('common.actions', lang), hideable: false, render: r => {
+      const cust = customers.find(c => c.id === r.customer_id);
+      const rawPhone = (cust as any)?.phone ?? '';
+      const cleanPhone = rawPhone.replace(/[\s\-()]/g, '');
+      const waUrl = cleanPhone ? `https://wa.me/${cleanPhone.startsWith('+') ? cleanPhone.slice(1) : cleanPhone}` : '';
+      const emailAddr = (cust as any)?.email ?? '';
+      const qNum = (r as any).quotation_number || '';
+      const emailUrl = emailAddr ? `mailto:${emailAddr}?subject=${encodeURIComponent((isAr ? 'عرض سعر ' : 'Quotation ') + qNum)}` : '';
+      return (
       <div className="flex items-center gap-2 flex-wrap">
         <button type="button" onClick={e => { e.stopPropagation(); void handlePrint(r.id); }}
           disabled={printing === r.id}
@@ -220,6 +228,20 @@ export function QuotationList() {
             : <Printer size={14} />}
           {isAr ? 'طباعة' : 'Print'}
         </button>
+        {waUrl && (
+          <a href={waUrl} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()}
+            className="inline-flex items-center gap-1 text-green-700 dark:text-green-400 text-xs"
+            title={isAr ? 'إرسال عبر واتساب' : 'Send via WhatsApp'}>
+            <Phone size={14} />{isAr ? 'واتساب' : 'WhatsApp'}
+          </a>
+        )}
+        {emailUrl && (
+          <a href={emailUrl} onClick={e => e.stopPropagation()}
+            className="inline-flex items-center gap-1 text-erp-muted hover:text-erp-primary text-xs"
+            title={isAr ? 'إرسال بالبريد' : 'Send by Email'}>
+            <Mail size={14} />{isAr ? 'بريد' : 'Email'}
+          </a>
+        )}
         {canCreate && (['sent', 'accepted', 'draft'].includes(r.status as string)) && (
           <button type="button"
             onClick={e => { e.stopPropagation(); void handleConvertToOrder(r.id); }}
@@ -239,7 +261,8 @@ export function QuotationList() {
           </button>
         )}
       </div>
-    )},
+      );
+    }},
   ];
 
   return (
