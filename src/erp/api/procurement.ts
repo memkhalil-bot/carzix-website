@@ -229,7 +229,6 @@ export async function createSupplierInvoice(fields: {
       other_costs: other,
       total_amount: fields.total_amount,
       amount_paid: 0,
-      amount_due: fields.total_amount,
       notes: fields.notes ?? null,
       status: 'draft',
     })
