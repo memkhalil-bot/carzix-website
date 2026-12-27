@@ -114,9 +114,16 @@ export function PurchaseOrderList() {
       if (!variant && col0 && col2) variant = byNameSize.get(`${normalize(col0)}|${normalize(col2)}`);
       // 4. Match by English name (col1) + size (col2)
       if (!variant && col1 && col2) variant = byNameSize.get(`${normalize(col1)}|${normalize(col2)}`);
-      // 5. Match by Arabic or English name alone (no size) — last resort
-      if (!variant && col0) variant = byNameSize.get(`${normalize(col0)}|`);
-      if (!variant && col1) variant = byNameSize.get(`${normalize(col1)}|`);
+      // 5. Match by name alone (any size) — when size not provided in file
+      if (!variant) {
+        const n0 = normalize(col0);
+        const n1 = normalize(col1);
+        variant = variants.find(v => {
+          const en = normalize(v.products?.name);
+          const ar = normalize(v.products?.name_ar);
+          return (n0 && (en === n0 || ar === n0)) || (n1 && en === n1);
+        });
+      }
 
       if (!variant) {
         notFound.push(col1 || col0 || `row ${newItems.length + notFound.length + 2}`);
