@@ -262,14 +262,12 @@ export function SupplierInvoiceList() {
             title={isAr ? 'سند صرف' : 'Print payment voucher'}>
             <Printer size={12} />
           </button>
-          {r.status === 'draft' && (
-            <button
-              onClick={e => { e.stopPropagation(); setDeleteTarget(r); }}
-              className="inline-flex items-center gap-1 text-xs text-red-500 hover:text-red-700"
-              title={isAr ? 'حذف' : 'Delete'}>
-              <Trash2 size={12} />
-            </button>
-          )}
+          <button
+            onClick={e => { e.stopPropagation(); setDeleteTarget(r); }}
+            className="inline-flex items-center gap-1 text-xs text-red-500 hover:text-red-700"
+            title={isAr ? 'حذف' : 'Delete'}>
+            <Trash2 size={12} />
+          </button>
         </div>
       ),
     },

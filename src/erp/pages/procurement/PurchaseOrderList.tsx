@@ -130,12 +130,12 @@ export function PurchaseOrderList() {
     { key: 'status', header: t('common.status', lang), render: r => <StatusPill status={r.status} lang={lang} /> },
     { key: 'currency', header: t('suppliers.currency', lang) },
     { key: 'total_amount', header: t('procurement.totalUSD', lang), align: 'right', sortable: true, render: r => fmtUSD((r as any).total_amount) },
-    { key: 'id', header: '', render: r => r.status === 'draft' ? (
+    { key: 'id', header: '', render: r => (
       <button onClick={e => { e.stopPropagation(); setDeleteTarget(r); }}
         className="p-1 text-erp-muted hover:text-red-600 transition-colors" title={isAr ? 'حذف' : 'Delete'}>
         <Trash2 size={14} />
       </button>
-    ) : null },
+    ) },
   ];
 
   return (
