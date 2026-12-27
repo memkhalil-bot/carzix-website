@@ -91,7 +91,6 @@ export function PurchaseOrderList() {
     }
 
     const newItems: LineItem[] = [];
-    const freeText: string[] = [];
 
     for (const cols of rows) {
       // Columns: [col0, col1, col2, qty, price]
@@ -131,7 +130,6 @@ export function PurchaseOrderList() {
         // Add as free-text line item — description from file name columns
         const desc = [col1 || col0, col2].filter(Boolean).join(' — ');
         newItems.push({ variant_id: null, description: desc, quantity_ordered: quantity, unit_cost_usd: cost });
-        freeText.push(col1 || col0);
       }
     }
 
@@ -140,9 +138,8 @@ export function PurchaseOrderList() {
         const existing = prev.filter(i => i.variant_id || i.description);
         return existing.length > 0 ? [...existing, ...newItems] : newItems;
       });
+      setMsg('');
     }
-    if (freeText.length > 0) setMsg((isAr ? 'أُضيف كنص حر (غير مرتبط بالمخزون): ' : 'Added as free-text (not linked to inventory): ') + freeText.join(', '));
-    else if (newItems.length > 0) setMsg('');
   };
 
   const importFromFile = (e: React.ChangeEvent<HTMLInputElement>) => {
