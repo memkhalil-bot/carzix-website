@@ -106,8 +106,7 @@ export async function deletePurchaseOrder(id: string): Promise<void> {
   const { error } = await supabase
     .from('purchase_orders')
     .delete()
-    .eq('id', id)
-    .eq('status', 'draft');
+    .eq('id', id);
   if (error) throw error;
 }
 
