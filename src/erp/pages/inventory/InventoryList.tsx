@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Trash2, ShoppingCart } from 'lucide-react';
+import { Trash2, ShoppingCart, SlidersHorizontal } from 'lucide-react';
 import { Modal } from '../../components/ui/Modal';
 import * as XLSX from 'xlsx';
 import { useAuth } from '../../contexts/AuthContext';
@@ -40,6 +40,7 @@ export function InventoryList() {
   const { lang, isAr } = useLang();
   const {employee,hasPermission}=useAuth();
   const canRemove=!!employee?.roles.some(r=>r==='owner'||r==='admin')&&hasPermission('inventory','delete')&&hasPermission('products','delete')&&hasPermission('products','edit');
+  const canAdjust=hasPermission('inventory','edit');
   const canImport=!!employee?.roles.some(r=>r==='owner'||r==='admin')&&hasPermission('inventory','edit');
   const canPurchaseImport=canImport&&hasPermission('finance','create');
   const [importing,setImporting]=useState(false);
@@ -63,6 +64,12 @@ export function InventoryList() {
   const [purchasePreview, setPurchasePreview] = useState<PurchaseRow[]>([]);
   const [purchaseError, setPurchaseError] = useState('');
   const [purchaseImporting, setPurchaseImporting] = useState(false);
+  const [adjustTarget, setAdjustTarget] = useState<StockRow | null>(null);
+  const [adjustQty, setAdjustQty] = useState('');
+  const [adjustNote, setAdjustNote] = useState('');
+  const [adjusting, setAdjusting] = useState(false);
+  const [adjustError, setAdjustError] = useState('');
+
   const [purchaseForm, setPurchaseForm] = useState({
     supplier_id: '', supplier_name: '', supplier_ref: '',
     invoice_date: new Date().toISOString().slice(0,10),
@@ -124,6 +131,46 @@ export function InventoryList() {
     }catch(e:any){const message=e?.message??String(e);setImportError(message.includes('INITIAL_STOCK_ONLY')?(isAr?'بدأ النشاط التشغيلي؛ يلزم تسوية مخزنية ومحاسبية معتمدة.':'Operational activity has started; approved stock and accounting adjustment required.'):message.includes('STALE_STOCK_COUNT')?(isAr?'تغير الرصيد؛ حدّث الصفحة وأعد معاينة الملف.':'Stock changed; refresh and preview again.'):message.includes('STOCK_COST_REQUIRED')?(isAr?'أدخل تكلفة الوحدة للأصناف الجديدة ذات الرصيد الموجب.':'Enter unit cost for items with positive stock.'):message);}
     finally{setImporting(false);}
   };
+  const openAdjust = (r: StockRow) => {
+    setAdjustTarget(r);
+    setAdjustQty(String(r.quantity_on_hand));
+    setAdjustNote('');
+    setAdjustError('');
+  };
+  const applyAdjust = async () => {
+    if (!adjustTarget || adjusting) return;
+    const newQty = Number(adjustQty);
+    if (!Number.isFinite(newQty) || newQty < 0) {
+      setAdjustError(isAr ? 'الكمية يجب أن تكون صفرًا أو أكبر.' : 'Quantity must be zero or greater.');
+      return;
+    }
+    const delta = newQty - Number(adjustTarget.quantity_on_hand);
+    if (delta === 0) { setAdjustTarget(null); return; }
+    setAdjusting(true); setAdjustError('');
+    try {
+      const { error } = await supabase.rpc('adjust_inventory', {
+        p_variant_id: adjustTarget.variant_id,
+        p_warehouse_id: adjustTarget.warehouse_id,
+        p_quantity: delta,
+        p_txn_type: 'adjustment',
+        p_note: adjustNote.trim() || null,
+      });
+      if (error) throw error;
+      setNotice(isAr
+        ? `تم تعديل الكمية من ${adjustTarget.quantity_on_hand} إلى ${newQty}.`
+        : `Quantity adjusted from ${adjustTarget.quantity_on_hand} to ${newQty}.`);
+      setAdjustTarget(null); setAdjustQty(''); setAdjustNote('');
+      setRevision(x => x + 1);
+    } catch(e: any) {
+      const msg: string = e?.message ?? String(e);
+      setAdjustError(
+        msg.includes('Permission denied') || msg.includes('FORBIDDEN')
+          ? (isAr ? 'ليست لديك صلاحية تعديل المخزون.' : 'You do not have permission to adjust inventory.')
+          : msg
+      );
+    } finally { setAdjusting(false); }
+  };
+
   const openPurchaseModal = () => {
     setPurchaseError(''); setPurchasePreview([]);
     setPurchaseForm({ supplier_id:'', supplier_name:'', supplier_ref:'', invoice_date: new Date().toISOString().slice(0,10), due_date:'' });
@@ -289,7 +336,12 @@ export function InventoryList() {
         ? <StatusPill status="low" label={t('inventory.lowStock', lang)} />
         : <StatusPill status="active" label="OK" />,
     },
-    ...(canRemove?[{key:'actions',header:isAr?'الإجراءات':'Actions',hideable:false,render:(r:StockRow)=><button type="button" disabled={loading||removing} onClick={()=>requestRemove(new Set([r.inventory_id]))} className="inline-flex items-center gap-1 rounded-md border border-red-200 px-2 py-1.5 text-red-700 dark:text-red-300 whitespace-nowrap"><Trash2 size={15}/>{isAr?'حذف الصنف':'Delete SKU'}</button>}]:[]),
+    ...((canAdjust||canRemove)?[{key:'actions',header:isAr?'الإجراءات':'Actions',hideable:false,render:(r:StockRow)=>(
+      <div className="flex items-center gap-1">
+        {canAdjust&&<button type="button" disabled={loading||adjusting} onClick={()=>openAdjust(r)} className="inline-flex items-center gap-1 rounded-md border border-erp-border px-2 py-1.5 text-erp-muted hover:text-erp-primary whitespace-nowrap"><SlidersHorizontal size={15}/>{isAr?'تعديل الكمية':'Adjust Qty'}</button>}
+        {canRemove&&<button type="button" disabled={loading||removing} onClick={()=>requestRemove(new Set([r.inventory_id]))} className="inline-flex items-center gap-1 rounded-md border border-red-200 px-2 py-1.5 text-red-700 dark:text-red-300 whitespace-nowrap"><Trash2 size={15}/>{isAr?'حذف الصنف':'Delete SKU'}</button>}
+      </div>
+    )}]:[]),
   ];
 
   return (
@@ -417,6 +469,46 @@ export function InventoryList() {
               <p className="text-xs text-erp-muted p-3">{isAr?'سيتم إنشاء: قيد محاسبي (مدين مخزون / دائن ذمم دائنة) + فاتورة مورد قابلة للدفع.':'Creates: journal entry (Dr Inventory / Cr AP) + payable supplier invoice.'}</p>
             </div>
           )}
+        </div>
+      </Modal>
+
+      <Modal
+        open={!!adjustTarget}
+        onClose={()=>{if(!adjusting){setAdjustTarget(null);setAdjustQty('');setAdjustNote('');setAdjustError('');}}}
+        title={isAr?'تعديل الكمية':'Adjust Quantity'}
+        size="sm"
+        footer={<>
+          <button type="button" disabled={adjusting} onClick={()=>{setAdjustTarget(null);setAdjustQty('');setAdjustNote('');setAdjustError('');}} className="px-4 py-2 rounded-lg border border-erp-border text-sm">{isAr?'إلغاء':'Cancel'}</button>
+          <button type="button" disabled={adjusting} onClick={()=>void applyAdjust()} className="px-4 py-2 rounded-lg bg-erp-primary hover:bg-erp-primary-hover text-white text-sm disabled:opacity-40">
+            {adjusting?(isAr?'جارٍ التعديل…':'Saving…'):(isAr?'حفظ التعديل':'Save Adjustment')}
+          </button>
+        </>}>
+        <div className="space-y-4 text-sm">
+          <div className="flex gap-4 text-erp-muted">
+            <span>{isAr?'المنتج:':'Product:'} <strong className="text-erp-text">{adjustTarget&&(isAr?(adjustTarget.product_name_ar||adjustTarget.product_name):adjustTarget.product_name)} {adjustTarget?.size}</strong></span>
+            <span>{isAr?'الكمية الحالية:':'Current qty:'} <strong className="text-erp-text">{adjustTarget?.quantity_on_hand}</strong></span>
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-erp-muted mb-1">{isAr?'الكمية الجديدة':'New Quantity'} *</label>
+            <input
+              type="number" min="0" step="0.001"
+              value={adjustQty}
+              onChange={e=>setAdjustQty(e.target.value)}
+              className="w-full border border-erp-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-erp-primary"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-erp-muted mb-1">{isAr?'ملاحظة (اختياري)':'Note (optional)'}</label>
+            <input
+              type="text"
+              value={adjustNote}
+              onChange={e=>setAdjustNote(e.target.value)}
+              placeholder={isAr?'مثال: تسوية بضاعة تجريبية':'e.g. Test stock correction'}
+              className="w-full border border-erp-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-erp-primary"
+            />
+          </div>
+          {adjustError&&<p role="alert" className="rounded-lg bg-red-50 p-3 text-red-700">{adjustError}</p>}
+          <p className="text-xs text-erp-muted">{isAr?'يُسجَّل التعديل كحركة مخزنية (adjustment). للحذف النهائي: صفِّر الكمية أولًا ثم اضغط "حذف الصنف".':'The adjustment is recorded as a stock transaction. To fully delete: zero the quantity first, then press "Delete SKU".'}</p>
         </div>
       </Modal>
 
