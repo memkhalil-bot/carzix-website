@@ -179,6 +179,10 @@ export async function confirmGrn(params: {
 }
 
 export async function deleteGoodsReceipt(id: string): Promise<void> {
+  const { data: grn } = await supabase.from('goods_receipts').select('status').eq('id', id).single();
+  if ((grn as any)?.status === 'confirmed') {
+    throw new Error('Cannot delete a confirmed GRN. It has linked financial entries.');
+  }
   const { error: ie } = await supabase.from('goods_receipt_items').delete().eq('grn_id', id);
   if (ie) throw ie;
   const { error } = await supabase.from('goods_receipts').delete().eq('id', id);
@@ -254,9 +258,17 @@ export async function deleteSupplierInvoice(id: string): Promise<void> {
   const { error } = await supabase
     .from('supplier_invoices')
     .delete()
-    .eq('id', id)
-    .eq('status', 'draft');
+    .eq('id', id);
   if (error) throw error;
+}
+
+export async function fetchGoodsReceiptStatus(id: string): Promise<string | null> {
+  const { data } = await supabase
+    .from('goods_receipts')
+    .select('status')
+    .eq('id', id)
+    .single();
+  return (data as any)?.status ?? null;
 }
 
 // ─── Supplier Payments ────────────────────────────────────────────────────────

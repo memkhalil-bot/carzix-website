@@ -13,7 +13,12 @@ import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { fetchPurchaseOrders, createPurchaseOrder, deletePurchaseOrder, type CurrencyCode } from '../../api/procurement';
 import { fetchSuppliers } from '../../api/suppliers';
 import type { PurchaseOrder } from '../../api/types';
-import { fmtUSD, fmtDate, todayISO } from '../../lib/format';
+import { fmtUSD, fmtQAR, fmtDate, todayISO } from '../../lib/format';
+
+function fmtPoAmount(amount: number, currency: string): string {
+  if (currency === 'QAR') return fmtQAR(amount);
+  return `${currency} ${Number(amount).toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
 
 interface LineItem { variant_id: string | null; description?: string; quantity_ordered: number; unit_cost_usd: number; }
 
@@ -129,7 +134,7 @@ export function PurchaseOrderList() {
     { key: 'order_date', header: t('procurement.orderDate', lang), render: r => fmtDate(r.order_date) },
     { key: 'status', header: t('common.status', lang), render: r => <StatusPill status={r.status} lang={lang} /> },
     { key: 'currency', header: t('suppliers.currency', lang) },
-    { key: 'total_amount', header: t('procurement.totalUSD', lang), align: 'right', sortable: true, render: r => fmtUSD((r as any).total_amount) },
+    { key: 'total_amount', header: isAr ? 'الإجمالي' : 'Total', align: 'right', sortable: true, render: r => fmtPoAmount((r as any).total_amount, (r as any).currency ?? 'USD') },
     { key: 'id', header: '', render: r => (
       <button onClick={e => { e.stopPropagation(); setDeleteTarget(r); }}
         className="p-1 text-erp-muted hover:text-red-600 transition-colors" title={isAr ? 'حذف' : 'Delete'}>
@@ -264,7 +269,7 @@ export function PurchaseOrderList() {
                 {items.filter(i => i.description?.trim()).length} {isAr ? 'صنف' : 'items'}
               </span>
               <div className="text-sm font-semibold text-erp-text dark:text-gray-300">
-                {t('common.total', lang)}: <span className="text-erp-primary">{fmtUSD(items.reduce((s, i) => s + i.quantity_ordered * i.unit_cost_usd, 0))}</span>
+                {t('common.total', lang)}: <span className="text-erp-primary">{fmtPoAmount(items.reduce((s, i) => s + i.quantity_ordered * i.unit_cost_usd, 0), form.currency)}</span>
               </div>
             </div>
           </div>
