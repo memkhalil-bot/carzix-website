@@ -9,7 +9,7 @@ import { FormField } from '../../components/ui/FormField';
 import { Modal } from '../../components/ui/Modal';
 import { useLang } from '../../contexts/LangContext';
 import { t } from '../../i18n';
-import { fetchGoodsReceipts, fetchPurchaseOrders, fetchPurchaseOrder, createGoodsReceipt, confirmGrn, deleteGoodsReceipt } from '../../api/procurement';
+import { fetchGoodsReceipts, fetchPurchaseOrders, fetchPurchaseOrder, createGoodsReceipt, confirmGrn, deleteGoodsReceipt, fetchWarehouses } from '../../api/procurement';
 import { fetchSuppliers } from '../../api/suppliers';
 import type { GoodsReceipt } from '../../api/types';
 import { fmtDate, todayISO } from '../../lib/format';
@@ -27,6 +27,7 @@ export function GoodsReceiptList() {
   const [rows, setRows] = useState<GoodsReceipt[]>([]);
   const [pos, setPos] = useState<any[]>([]);
   const [suppliers, setSuppliers] = useState<any[]>([]);
+  const [warehouses, setWarehouses] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [dateFrom, setDateFrom] = useState('');
@@ -34,7 +35,7 @@ export function GoodsReceiptList() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [confirmModal, setConfirmModal] = useState<any>(null);
   const [confirmForm, setConfirmForm] = useState({ supplier_name: '', invoice_date: todayISO(), due_date: '' });
-  const [form, setForm] = useState({ po_id: '', supplier_id: '', warehouse_id: '00000000-0000-0000-0001-000000000001', receipt_date: todayISO(), notes: '' });
+  const [form, setForm] = useState({ po_id: '', supplier_id: '', warehouse_id: '', receipt_date: todayISO(), notes: '' });
   const [items, setItems] = useState<LineItem[]>([{ description: '', quantity_received: 1, unit_cost_usd: 0 }]);
   const [saving, setSaving] = useState(false);
   const [loadingPo, setLoadingPo] = useState(false);
@@ -43,8 +44,15 @@ export function GoodsReceiptList() {
 
   const load = () => {
     setLoading(true);
-    Promise.all([fetchGoodsReceipts(), fetchPurchaseOrders(), fetchSuppliers()])
-      .then(([grn, po, sups]) => { setRows(grn); setPos(po); setSuppliers(sups as any[]); })
+    Promise.all([fetchGoodsReceipts(), fetchPurchaseOrders(), fetchSuppliers(), fetchWarehouses()])
+      .then(([grn, po, sups, whs]) => {
+        setRows(grn);
+        setPos(po);
+        setSuppliers(sups as any[]);
+        setWarehouses(whs);
+        // Auto-select first warehouse if none selected
+        setForm(prev => prev.warehouse_id ? prev : { ...prev, warehouse_id: whs[0]?.id ?? '' });
+      })
       .catch(e => setMsg(e.message))
       .finally(() => setLoading(false));
   };
@@ -145,6 +153,7 @@ export function GoodsReceiptList() {
   const removeLine = (i: number) => setItems(prev => prev.filter((_, idx) => idx !== i));
 
   const handleSave = async () => {
+    if (!form.warehouse_id) { setMsg(isAr ? 'يرجى اختيار المخزن' : 'Please select a warehouse'); return; }
     const validItems = items.filter(i => i.description.trim() && i.quantity_received > 0);
     if (validItems.length === 0) return;
     setSaving(true);
@@ -208,7 +217,7 @@ export function GoodsReceiptList() {
               title={isAr ? 'إلى تاريخ' : 'To date'}
               className="rounded-lg border border-erp-border dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-erp-text dark:text-white focus:outline-none focus:ring-2 focus:ring-erp-primary" />
           </div>
-          <button onClick={() => { setForm({ po_id: '', supplier_id: '', warehouse_id: '00000000-0000-0000-0001-000000000001', receipt_date: todayISO(), notes: '' }); setItems([{ description: '', quantity_received: 1, unit_cost_usd: 0 }]); setMsg(''); setDrawerOpen(true); }}
+          <button onClick={() => { setForm({ po_id: '', supplier_id: '', warehouse_id: warehouses[0]?.id ?? '', receipt_date: todayISO(), notes: '' }); setItems([{ description: '', quantity_received: 1, unit_cost_usd: 0 }]); setMsg(''); setDrawerOpen(true); }}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-erp-primary hover:bg-erp-primary-hover text-white text-sm font-medium">
             <Plus size={15} /> {t('procurement.addGRN', lang)}
           </button>
@@ -275,12 +284,25 @@ export function GoodsReceiptList() {
             {suppliers.map(s => <option key={s.id} value={s.id}>{isAr ? s.name_ar || s.name : s.name}</option>)}
           </FormField>
 
+          <FormField as="select" label={isAr ? 'المخزن' : 'Warehouse'} required value={form.warehouse_id}
+            onChange={e => setForm(p => ({ ...p, warehouse_id: e.target.value }))}>
+            <option value="">— {isAr ? 'اختر المخزن' : 'Select Warehouse'} —</option>
+            {warehouses.map(w => <option key={w.id} value={w.id}>{isAr ? w.name_ar || w.name : w.name} ({w.code})</option>)}
+          </FormField>
+
           <div className="flex gap-2 items-end">
             <div className="flex-1">
               <FormField as="select" label={t('procurement.poNumber', lang)} value={form.po_id}
                 onChange={e => handlePoChange(e.target.value)}>
                 <option value="">— {isAr ? 'بدون أمر شراء' : 'Without PO'} —</option>
-                {pos.map(po => <option key={po.id} value={po.id}>{po.po_number}</option>)}
+                {pos
+                  .filter(po => !['cancelled', 'received'].includes(po.status))
+                  .map(po => {
+                    const statusLabel = po.status === 'partially_received'
+                      ? (isAr ? ' (جزئي)' : ' (Partial)')
+                      : po.status === 'draft' ? (isAr ? ' (مسودة)' : ' (Draft)') : '';
+                    return <option key={po.id} value={po.id}>{po.po_number}{statusLabel}</option>;
+                  })}
               </FormField>
             </div>
             {form.po_id && (

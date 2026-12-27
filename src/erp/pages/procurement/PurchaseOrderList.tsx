@@ -32,7 +32,8 @@ export function PurchaseOrderList() {
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [form, setForm] = useState({ supplier_id: '', order_date: todayISO(), expected_date: '', currency: 'USD' as CurrencyCode });
+  const DEFAULT_RATES: Record<string, number> = { USD: 3.64, EUR: 3.97, GBP: 4.60, QAR: 1.0 };
+  const [form, setForm] = useState({ supplier_id: '', order_date: todayISO(), expected_date: '', currency: 'USD' as CurrencyCode, exchange_rate: 3.64 });
   const [items, setItems] = useState<LineItem[]>([{ variant_id: null, quantity_ordered: 1, unit_cost_usd: 0 }]);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState('');
@@ -166,7 +167,7 @@ export function PurchaseOrderList() {
               title={isAr ? 'إلى تاريخ' : 'To date'}
               className="rounded-lg border border-erp-border dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-erp-text dark:text-white focus:outline-none focus:ring-2 focus:ring-erp-primary" />
           </div>
-          <button onClick={() => { setForm({ supplier_id: '', order_date: todayISO(), expected_date: '', currency: 'USD' as CurrencyCode }); setItems([{ variant_id: null, description: '', quantity_ordered: 1, unit_cost_usd: 0 }]); setDrawerOpen(true); }}
+          <button onClick={() => { setForm({ supplier_id: '', order_date: todayISO(), expected_date: '', currency: 'USD' as CurrencyCode, exchange_rate: 3.64 }); setItems([{ variant_id: null, description: '', quantity_ordered: 1, unit_cost_usd: 0 }]); setDrawerOpen(true); }}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-erp-primary hover:bg-erp-primary-hover text-white text-sm font-medium">
             <Plus size={15} /> {t('procurement.addPO', lang)}
           </button>
@@ -200,6 +201,21 @@ export function PurchaseOrderList() {
               onChange={e => setForm(p => ({ ...p, order_date: e.target.value }))} />
             <FormField label={t('procurement.expectedDate', lang)} type="date" value={form.expected_date}
               onChange={e => setForm(p => ({ ...p, expected_date: e.target.value }))} />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <FormField as="select" label={isAr ? 'العملة' : 'Currency'} value={form.currency}
+              onChange={e => {
+                const cur = e.target.value as CurrencyCode;
+                setForm(p => ({ ...p, currency: cur, exchange_rate: DEFAULT_RATES[cur] ?? p.exchange_rate }));
+              }}>
+              <option value="USD">USD – دولار</option>
+              <option value="EUR">EUR – يورو</option>
+              <option value="GBP">GBP – جنيه</option>
+              <option value="QAR">QAR – ريال</option>
+            </FormField>
+            <FormField label={isAr ? 'سعر الصرف (QAR)' : 'Exchange Rate (QAR)'} type="number"
+              value={form.exchange_rate} step="0.0001" min="0.0001"
+              onChange={e => setForm(p => ({ ...p, exchange_rate: parseFloat(e.target.value) || p.exchange_rate }))} />
           </div>
 
           <div className="mt-4">
