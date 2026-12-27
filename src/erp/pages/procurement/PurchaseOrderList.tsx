@@ -12,7 +12,6 @@ import { t } from '../../i18n';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { fetchPurchaseOrders, createPurchaseOrder, deletePurchaseOrder, type CurrencyCode } from '../../api/procurement';
 import { fetchSuppliers } from '../../api/suppliers';
-import { fetchAllVariants } from '../../api/products';
 import type { PurchaseOrder } from '../../api/types';
 import { fmtUSD, fmtDate, todayISO } from '../../lib/format';
 
@@ -22,7 +21,6 @@ export function PurchaseOrderList() {
   const { lang, isAr } = useLang();
   const [rows, setRows] = useState<PurchaseOrder[]>([]);
   const [suppliers, setSuppliers] = useState<any[]>([]);
-  const [variants, setVariants] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
@@ -38,8 +36,8 @@ export function PurchaseOrderList() {
 
   const load = () => {
     setLoading(true);
-    Promise.all([fetchPurchaseOrders(), fetchSuppliers(), fetchAllVariants()])
-      .then(([po, sup, vars]) => { setRows(po); setSuppliers(sup); setVariants(vars); })
+    Promise.all([fetchPurchaseOrders(), fetchSuppliers()])
+      .then(([po, sup]) => { setRows(po); setSuppliers(sup); })
       .catch(e => setMsg(e.message))
       .finally(() => setLoading(false));
   };
