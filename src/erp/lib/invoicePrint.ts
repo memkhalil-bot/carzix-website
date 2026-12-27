@@ -49,7 +49,7 @@ export function buildInvoicePrint(
     : (invoice.customer_name || invoice.customers?.name || '');
 
   const paymentState = invoice.status === 'confirmed'
-    ? (invoice.amount_due <= 0 ? lbl('مدفوعة', 'Paid') : invoice.amount_paid > 0 ? lbl('مدفوعة جزئيًا', 'Partial') : lbl('غير مدفوعة', 'Unpaid'))
+    ? (invoice.amount_due <= 0 ? lbl('مدفوعة', 'Paid') : invoice.amount_paid > 0 ? lbl('مدفوعة جزئيًا', 'Partially paid') : lbl('غير مدفوعة', 'Unpaid'))
     : invoice.status === 'draft' ? lbl('مسودة – غير صادرة', 'Draft – not issued')
     : lbl('ملغاة', 'Cancelled');
 
@@ -224,7 +224,7 @@ ${ar ? '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="pr
         <td>${lbl('الإجمالي الفرعي', 'Subtotal')}</td>
         <td>${money(invoice.subtotal ?? invoice.total_amount)}</td>
       </tr>
-      ${hasVat ? `<tr><td>${lbl('ضريبة القيمة المضافة', 'VAT')}</td><td>${money(invoice.vat_amount)}</td></tr>` : ''}
+      ${hasVat ? `<tr><td>${lbl('الضريبة المسجلة', 'VAT')}</td><td>${money(invoice.vat_amount)}</td></tr>` : ''}
       <tr class="grand-row">
         <td>${lbl('الإجمالي الكلي', 'Grand Total')}</td>
         <td>${money(invoice.total_amount)}</td>
