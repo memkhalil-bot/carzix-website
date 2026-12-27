@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Plus, CreditCard, Printer, Paperclip, ExternalLink, Trash2 } from 'lucide-react';
+import { Plus, CreditCard, Printer, Paperclip, Trash2 } from 'lucide-react';
 import { Shell } from '../../components/layout/Shell';
 import { DataTable, type Column } from '../../components/ui/DataTable';
 import { StatusPill } from '../../components/ui/StatusPill';
@@ -130,8 +130,8 @@ export function SupplierInvoiceList() {
 
   const handlePay = async () => {
     if (!payModal || !payForm.amount) return;
-    const currency = (payModal as any).currency as CurrencyCode ?? 'USD';
-    const exchangeRate = (payModal as any).exchange_rate as number ?? 3.64;
+    const currency = payModal.currency ?? 'USD';
+    const exchangeRate = payModal.exchange_rate ?? 3.64;
     setSaving(true);
     if (attachFile) setUploading(true);
     try {
@@ -170,7 +170,7 @@ export function SupplierInvoiceList() {
   };
 
   const openPayModal = (r: SupplierInvoice) => {
-    const due = (r as any).amount_due ?? ((r as any).total_amount - ((r as any).amount_paid ?? 0));
+    const due = r.total_amount - (r.amount_paid ?? 0);
     setPayModal(r);
     setPayForm({ amount: String(due > 0 ? due : 0), method: 'bank_transfer', payment_date: todayISO(), bank_reference: '' });
     setAttachFile(null);
@@ -195,7 +195,7 @@ export function SupplierInvoiceList() {
       align: 'right',
       render: r => (
         <span className="tabular-nums">
-          {fmtAmount((r as any).total_amount, (r as any).currency ?? 'USD')}
+          {fmtAmount(r.total_amount, r.currency ?? 'USD')}
         </span>
       ),
     },
@@ -205,24 +205,9 @@ export function SupplierInvoiceList() {
       align: 'right',
       render: r => (
         <span className="tabular-nums">
-          {fmtAmount((r as any).amount_paid ?? 0, (r as any).currency ?? 'USD')}
+          {fmtAmount(r.amount_paid ?? 0, r.currency ?? 'USD')}
         </span>
       ),
-    },
-    {
-      key: 'evidence_url',
-      header: isAr ? 'مرفق' : 'Attach.',
-      render: r => {
-        const url = (r as any).evidence_url;
-        return url ? (
-          <a href={url} target="_blank" rel="noopener noreferrer"
-            onClick={e => e.stopPropagation()}
-            className="inline-flex items-center gap-1 text-xs text-erp-primary hover:underline"
-            title={isAr ? 'عرض المرفق' : 'View attachment'}>
-            <Paperclip size={12} /><ExternalLink size={10} />
-          </a>
-        ) : <span className="text-erp-muted text-xs">—</span>;
-      },
     },
     {
       key: 'id',
@@ -239,9 +224,9 @@ export function SupplierInvoiceList() {
           <button
             onClick={e => {
               e.stopPropagation();
-              const siCurrency: string = (r as any).currency ?? 'USD';
-              const siRate: number = (r as any).exchange_rate ?? 3.64;
-              const siAmount: number = (r as any).total_amount ?? 0;
+              const siCurrency: string = r.currency ?? 'USD';
+              const siRate: number = r.exchange_rate ?? 3.64;
+              const siAmount: number = r.total_amount ?? 0;
               const amountQar = siCurrency === 'QAR' ? siAmount : siAmount * siRate;
               printPaymentVoucher({
                 number: r.si_number,
@@ -429,21 +414,21 @@ export function SupplierInvoiceList() {
               <div className="flex justify-between">
                 <span>{isAr ? 'المتبقي:' : 'Due:'}</span>
                 <span className="font-medium text-erp-text">
-                  {fmtAmount((payModal as any).amount_due ?? (payModal as any).total_amount, (payModal as any).currency ?? 'USD')}
+                  {fmtAmount(payModal.total_amount - (payModal.amount_paid ?? 0), payModal.currency ?? 'USD')}
                 </span>
               </div>
-              {(payModal as any).currency !== 'QAR' && (
+              {payModal.currency !== 'QAR' && (
                 <div className="flex justify-between">
                   <span>{isAr ? 'سعر الصرف:' : 'Rate:'}</span>
                   <span className="font-medium text-erp-text">
-                    1 {(payModal as any).currency} = {(payModal as any).exchange_rate ?? 3.64} QAR
+                    1 {payModal.currency} = {payModal.exchange_rate ?? 3.64} QAR
                   </span>
                 </div>
               )}
             </div>
 
             <FormField
-              label={`${isAr ? 'المبلغ' : 'Amount'} (${(payModal as any).currency ?? 'USD'})`}
+              label={`${isAr ? 'المبلغ' : 'Amount'} (${payModal.currency ?? 'USD'})`}
               type="number" min="0" step="0.01" required
               value={payForm.amount} onChange={e => setPayForm(p => ({ ...p, amount: e.target.value }))} />
 

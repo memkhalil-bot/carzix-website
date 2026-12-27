@@ -76,8 +76,10 @@ export interface PurchaseOrder {
 }
 
 export interface PurchaseOrderLine {
-  id: string; po_id: string; variant_id: string;
-  quantity_ordered: number; unit_cost: number; line_total: number;
+  id: string; po_id: string; variant_id: string | null;
+  description?: string | null;
+  quantity_ordered: number; quantity_received: number;
+  unit_cost: number; line_total: number;
   product_variants?: ProductVariant & { products?: Product };
 }
 
@@ -89,7 +91,8 @@ export interface GoodsReceipt {
 }
 
 export interface GoodsReceiptLine {
-  id: string; grn_id: string; variant_id: string;
+  id: string; grn_id: string; variant_id: string | null;
+  description?: string | null; po_item_id?: string | null;
   quantity_received: number; unit_cost_usd: number;
   product_variants?: ProductVariant & { products?: Product };
 }
@@ -138,11 +141,13 @@ export interface DeliveryNote {
 }
 
 export interface SupplierInvoice {
-  id: string; si_number: string; supplier_id: string;
-  grn_id: string | null; po_id: string | null; status: string;
-  invoice_date: string; due_date: string | null;
-  amount_usd: number; amount_qar: number; exchange_rate: number;
-  amount_paid: number; amount_due: number;
+  id: string; si_number: string; supplier_id: string; supplier_name: string;
+  grn_id: string | null; po_id: string | null; supplier_ref: string | null;
+  status: string;
+  invoice_date: string; due_date: string | null; received_date: string | null;
+  currency: CurrencyCode; exchange_rate: number;
+  subtotal: number; freight_cost: number; other_costs: number;
+  total_amount: number; amount_paid: number;
   notes: string | null; created_at: string;
   suppliers?: Supplier;
 }

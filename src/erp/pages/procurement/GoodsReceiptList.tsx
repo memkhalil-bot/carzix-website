@@ -75,24 +75,33 @@ export function GoodsReceiptList() {
         setMsg(isAr ? 'لا توجد أصناف في هذا الأمر' : 'No items found in this PO');
         return;
       }
-      const loaded: LineItem[] = poItems.map((item: any) => {
-        const variantInfo = item.product_variants;
-        const variantLabel = variantInfo
-          ? [isAr ? variantInfo.products?.name_ar || variantInfo.products?.name : variantInfo.products?.name, variantInfo.size].filter(Boolean).join(' ')
-          : '';
-        const desc = item.description || variantLabel || '';
-        return {
-          po_item_id: item.id,
-          variant_id: item.variant_id ?? null,
-          description: desc,
-          quantity_received: item.quantity_ordered,
-          unit_cost_usd: item.unit_cost ?? 0,
-        };
-      });
+      const loaded: LineItem[] = poItems
+        .map((item: any) => {
+          const variantInfo = item.product_variants;
+          const variantLabel = variantInfo
+            ? [isAr ? variantInfo.products?.name_ar || variantInfo.products?.name : variantInfo.products?.name, variantInfo.size].filter(Boolean).join(' ')
+            : '';
+          const desc = item.description || variantLabel || '';
+          const remaining = Math.max((item.quantity_ordered ?? 0) - (item.quantity_received ?? 0), 1);
+          const cost = item.unit_cost ?? 0;
+          return {
+            po_item_id: item.id,
+            variant_id: item.variant_id ?? null,
+            description: desc,
+            quantity_received: remaining,
+            unit_cost_usd: cost,
+          };
+        })
+        .filter((item: LineItem) => item.unit_cost_usd > 0);
+
+      if (loaded.length === 0) {
+        setMsg(isAr ? 'جميع أصناف هذا الأمر مستلمة بالكامل أو لا تحتوي على تكلفة' : 'All PO items are fully received or have no unit cost');
+        return;
+      }
       setItems(loaded);
       setMsg('');
-      // Auto-fill supplier if PO has one
-      if ((po as any).supplier_id && !form.supplier_id) {
+      // Always sync supplier from PO
+      if ((po as any).supplier_id) {
         setForm(p => ({ ...p, supplier_id: (po as any).supplier_id }));
       }
     } catch (e: any) {
