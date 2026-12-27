@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef } from 'react';
 import { Plus, Trash2, Upload, Download } from 'lucide-react';
+import * as XLSX from 'xlsx';
 import { Shell } from '../../components/layout/Shell';
 import { DataTable, type Column } from '../../components/ui/DataTable';
 import { StatusPill } from '../../components/ui/StatusPill';
@@ -57,59 +58,60 @@ export function PurchaseOrderList() {
   const removeLine = (i: number) => setItems(prev => prev.filter((_, idx) => idx !== i));
 
   const downloadTemplate = () => {
-    const header = isAr
-      ? 'الرمز (SKU),اسم المنتج,المقاس,الكمية,سعر_الوحدة_USD\n'
-      : 'sku,product_name,size,quantity,unit_cost_usd\n';
-    const rows = variants.map(v => {
+    const headers = isAr
+      ? ['الرمز (SKU)', 'اسم المنتج', 'المقاس', 'الكمية', 'سعر_الوحدة_USD']
+      : ['sku', 'product_name', 'size', 'quantity', 'unit_cost_usd'];
+    const dataRows = variants.map(v => {
       const en = v.products?.name || '';
       const ar = v.products?.name_ar || '';
       const name = ar && ar !== en ? `${en} / ${ar}` : en;
-      const sku = v.sku || '';
-      const size = v.size || '';
-      return `${sku},${name},${size},0,0.00`;
-    }).join('\n');
-    const csv = '\uFEFF' + header + rows;
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = isAr ? 'قالب-اصناف-امر-الشراء.csv' : 'po-items-template.csv';
-    a.click();
-    URL.revokeObjectURL(url);
+      return [v.sku || '', name, v.size || '', 0, 0];
+    });
+    const ws = XLSX.utils.aoa_to_sheet([headers, ...dataRows]);
+    // Style header row bold and freeze it
+    ws['!cols'] = [{ wch: 18 }, { wch: 36 }, { wch: 12 }, { wch: 10 }, { wch: 16 }];
+    ws['!freeze'] = { xSplit: 0, ySplit: 1 };
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, isAr ? 'الأصناف' : 'Items');
+    XLSX.writeFile(wb, isAr ? 'قالب-اصناف-امر-الشراء.xlsx' : 'po-items-template.xlsx');
   };
 
-  const importFromCsv = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const parseImportRows = (rows: (string | number | null | undefined)[][]): void => {
+    const newItems: LineItem[] = [];
+    const notFound: string[] = [];
+    for (const cols of rows) {
+      const sku = String(cols[0] ?? '').trim();
+      if (!sku) continue;
+      const quantity = parseInt(String(cols[3] ?? '0')) || 0;
+      if (quantity === 0) continue;
+      const cost = parseFloat(String(cols[4] ?? '0')) || 0;
+      const variant = variants.find(v => v.sku === sku);
+      if (!variant) { notFound.push(sku); continue; }
+      newItems.push({ variant_id: variant.id, quantity_ordered: quantity, unit_cost_usd: cost });
+    }
+    if (newItems.length > 0) {
+      setItems(prev => {
+        const existing = prev.filter(i => i.variant_id);
+        return existing.length > 0 ? [...existing, ...newItems] : newItems;
+      });
+    }
+    if (notFound.length > 0) setMsg((isAr ? 'SKU غير موجود: ' : 'SKU not found: ') + notFound.join(', '));
+    else if (newItems.length > 0) setMsg('');
+  };
+
+  const importFromFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
     reader.onload = (ev) => {
-      const raw = ev.target?.result as string;
-      const text = raw.replace(/^\uFEFF/, '');
-      const lines = text.trim().split(/\r?\n/);
-      if (lines.length < 2) return;
-      const dataLines = lines.slice(1);
-      const newItems: LineItem[] = [];
-      const notFound: string[] = [];
-      for (const line of dataLines) {
-        const cols = line.split(',').map(c => c.trim().replace(/^"|"$/g, ''));
-        const [sku, , , qty, cost] = cols;
-        if (!sku) continue;
-        const quantity = parseInt(qty) || 0;
-        if (quantity === 0) continue;
-        const variant = variants.find(v => v.sku === sku);
-        if (!variant) { notFound.push(sku); continue; }
-        newItems.push({ variant_id: variant.id, quantity_ordered: quantity, unit_cost_usd: parseFloat(cost) || 0 });
-      }
-      if (newItems.length > 0) {
-        setItems(prev => {
-          const existing = prev.filter(i => i.variant_id);
-          return existing.length > 0 ? [...existing, ...newItems] : newItems;
-        });
-      }
-      if (notFound.length > 0) setMsg((isAr ? 'SKU غير موجود: ' : 'SKU not found: ') + notFound.join(', '));
-      else if (newItems.length > 0) setMsg('');
+      const data = ev.target?.result;
+      const wb = XLSX.read(data, { type: 'array' });
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const allRows = XLSX.utils.sheet_to_json<(string | number)[]>(ws, { header: 1 }) as (string | number | null | undefined)[][];
+      // Skip header row (row 0)
+      parseImportRows(allRows.slice(1));
     };
-    reader.readAsText(file, 'utf-8');
+    reader.readAsArrayBuffer(file);
     e.target.value = '';
   };
 
@@ -215,7 +217,7 @@ export function PurchaseOrderList() {
                   className="text-xs text-erp-muted hover:text-erp-primary flex items-center gap-1 transition-colors">
                   <Upload size={12} /> {isAr ? 'استيراد' : 'Import'}
                 </button>
-                <input ref={fileInputRef} type="file" accept=".csv" className="hidden" onChange={importFromCsv} />
+                <input ref={fileInputRef} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={importFromFile} />
                 <button onClick={addLine} className="text-xs text-erp-primary hover:underline">+ {isAr ? 'إضافة صنف' : 'Add line'}</button>
               </div>
             </div>
