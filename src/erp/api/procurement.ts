@@ -38,7 +38,7 @@ export async function createPurchaseOrder(fields: {
   currency?: CurrencyCode;
   exchange_rate?: number;
   notes?: string;
-  items: { variant_id: string; quantity_ordered: number; unit_cost_usd: number }[];
+  items: { variant_id: string | null; description?: string; quantity_ordered: number; unit_cost_usd: number }[];
 }) {
   const currency = fields.currency ?? 'USD';
   const exchange_rate = fields.exchange_rate ?? 3.64;
@@ -73,11 +73,10 @@ export async function createPurchaseOrder(fields: {
   if (poErr) throw poErr;
 
   if (fields.items.length > 0) {
-    const variantIds = fields.items.map(i => i.variant_id).filter(Boolean);
-    const { data: variantRows } = await supabase
-      .from('product_variants')
-      .select('id, sku, size, products(name, name_ar)')
-      .in('id', variantIds);
+    const variantIds = fields.items.map(i => i.variant_id).filter((id): id is string => !!id);
+    const { data: variantRows } = variantIds.length > 0
+      ? await supabase.from('product_variants').select('id, sku, size, products(name, name_ar)').in('id', variantIds)
+      : { data: [] };
 
     const variantMap: Record<string, string> = Object.fromEntries(
       (variantRows ?? []).map((v: any) => [
@@ -89,8 +88,8 @@ export async function createPurchaseOrder(fields: {
     const { error: ie } = await supabase.from('purchase_order_items').insert(
       fields.items.map(i => ({
         po_id: (po as any).id,
-        variant_id: i.variant_id,
-        description: variantMap[i.variant_id] ?? '',
+        variant_id: i.variant_id ?? null,
+        description: i.variant_id ? (variantMap[i.variant_id] ?? '') : (i.description ?? ''),
         quantity_ordered: i.quantity_ordered,
         unit_cost: i.unit_cost_usd,
         currency,

@@ -16,7 +16,7 @@ import { fetchAllVariants } from '../../api/products';
 import type { PurchaseOrder } from '../../api/types';
 import { fmtUSD, fmtDate, todayISO } from '../../lib/format';
 
-interface LineItem { variant_id: string; quantity_ordered: number; unit_cost_usd: number; }
+interface LineItem { variant_id: string | null; description?: string; quantity_ordered: number; unit_cost_usd: number; }
 
 export function PurchaseOrderList() {
   const { lang, isAr } = useLang();
@@ -30,7 +30,7 @@ export function PurchaseOrderList() {
   const [dateTo, setDateTo] = useState('');
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [form, setForm] = useState({ supplier_id: '', order_date: todayISO(), expected_date: '', currency: 'USD' as CurrencyCode });
-  const [items, setItems] = useState<LineItem[]>([{ variant_id: '', quantity_ordered: 1, unit_cost_usd: 0 }]);
+  const [items, setItems] = useState<LineItem[]>([{ variant_id: null, quantity_ordered: 1, unit_cost_usd: 0 }]);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<PurchaseOrder | null>(null);
@@ -54,7 +54,7 @@ export function PurchaseOrderList() {
     return true;
   });
 
-  const addLine = () => setItems(prev => [...prev, { variant_id: '', quantity_ordered: 1, unit_cost_usd: 0 }]);
+  const addLine = () => setItems(prev => [...prev, { variant_id: null, quantity_ordered: 1, unit_cost_usd: 0 }]);
   const updateLine = (i: number, key: keyof LineItem, val: string | number) =>
     setItems(prev => prev.map((l, idx) => idx === i ? { ...l, [key]: val } : l));
   const removeLine = (i: number) => setItems(prev => prev.filter((_, idx) => idx !== i));
@@ -91,7 +91,7 @@ export function PurchaseOrderList() {
     }
 
     const newItems: LineItem[] = [];
-    const notFound: string[] = [];
+    const freeText: string[] = [];
 
     for (const cols of rows) {
       // Columns: [col0, col1, col2, qty, price]
@@ -125,20 +125,23 @@ export function PurchaseOrderList() {
         });
       }
 
-      if (!variant) {
-        notFound.push(col1 || col0 || `row ${newItems.length + notFound.length + 2}`);
-        continue;
+      if (variant) {
+        newItems.push({ variant_id: variant.id, quantity_ordered: quantity, unit_cost_usd: cost });
+      } else {
+        // Add as free-text line item — description from file name columns
+        const desc = [col1 || col0, col2].filter(Boolean).join(' — ');
+        newItems.push({ variant_id: null, description: desc, quantity_ordered: quantity, unit_cost_usd: cost });
+        freeText.push(col1 || col0);
       }
-      newItems.push({ variant_id: variant.id, quantity_ordered: quantity, unit_cost_usd: cost });
     }
 
     if (newItems.length > 0) {
       setItems(prev => {
-        const existing = prev.filter(i => i.variant_id);
+        const existing = prev.filter(i => i.variant_id || i.description);
         return existing.length > 0 ? [...existing, ...newItems] : newItems;
       });
     }
-    if (notFound.length > 0) setMsg((isAr ? 'لم يُطابق: ' : 'Not matched: ') + notFound.join(', '));
+    if (freeText.length > 0) setMsg((isAr ? 'أُضيف كنص حر (غير مرتبط بالمخزون): ' : 'Added as free-text (not linked to inventory): ') + freeText.join(', '));
     else if (newItems.length > 0) setMsg('');
   };
 
@@ -160,7 +163,7 @@ export function PurchaseOrderList() {
 
   const handleSave = async () => {
     if (!form.supplier_id) return;
-    const validItems = items.filter(i => i.variant_id && i.quantity_ordered > 0);
+    const validItems = items.filter(i => (i.variant_id || i.description) && i.quantity_ordered > 0);
     if (validItems.length === 0) return;
     setSaving(true);
     try {
@@ -283,26 +286,39 @@ export function PurchaseOrderList() {
 
             <div className="space-y-2">
               {items.map((item, i) => {
-                const variant = variants.find((v: any) => v.id === item.variant_id);
+                const variant = item.variant_id ? variants.find((v: any) => v.id === item.variant_id) : undefined;
                 const nameEn = (variant?.products as any)?.name ?? '';
                 const nameAr = (variant?.products as any)?.name_ar ?? '';
                 const size = variant?.size ?? '';
                 const lineTotal = item.quantity_ordered * item.unit_cost_usd;
+                const isFreeText = !item.variant_id;
                 return (
                   <div key={i} className="grid gap-2 items-start"
                     style={{ gridTemplateColumns: '1fr 54px 78px 68px 24px' }}>
-                    {/* Product select + details */}
+                    {/* Product select OR free-text description */}
                     <div>
-                      <select value={item.variant_id} onChange={e => updateLine(i, 'variant_id', e.target.value)}
-                        className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-xs">
-                        <option value="">—</option>
-                        {variants.map((v: any) => {
-                          const en = v.products?.name ?? '';
-                          const ar = v.products?.name_ar || '';
-                          const label = ar && ar !== en ? `${en} / ${ar}` : en;
-                          return <option key={v.id} value={v.id}>{label}{v.size ? ` — ${v.size}` : ''}</option>;
-                        })}
-                      </select>
+                      {isFreeText ? (
+                        <div className="flex items-center gap-1">
+                          <input
+                            type="text"
+                            value={item.description ?? ''}
+                            onChange={e => setItems(prev => prev.map((l, idx) => idx === i ? { ...l, description: e.target.value } : l))}
+                            placeholder={isAr ? 'وصف الصنف' : 'Item description'}
+                            className="w-full rounded-lg border border-amber-300 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-700 px-2 py-1.5 text-xs"
+                          />
+                        </div>
+                      ) : (
+                        <select value={item.variant_id ?? ''} onChange={e => updateLine(i, 'variant_id', e.target.value)}
+                          className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-xs">
+                          <option value="">—</option>
+                          {variants.map((v: any) => {
+                            const en = v.products?.name ?? '';
+                            const ar = v.products?.name_ar || '';
+                            const label = ar && ar !== en ? `${en} / ${ar}` : en;
+                            return <option key={v.id} value={v.id}>{label}{v.size ? ` — ${v.size}` : ''}</option>;
+                          })}
+                        </select>
+                      )}
                       {variant && (
                         <div className="mt-1 space-y-0.5 ps-0.5">
                           <p className="text-[10px] text-erp-text dark:text-gray-200 leading-tight font-medium">
@@ -340,7 +356,7 @@ export function PurchaseOrderList() {
 
             <div className="flex items-center justify-between border-t border-erp-border mt-3 pt-2">
               <span className="text-xs text-erp-muted">
-                {items.filter(i => i.variant_id).length} {isAr ? 'صنف' : 'items'}
+                {items.filter(i => i.variant_id || i.description).length} {isAr ? 'صنف' : 'items'}
               </span>
               <div className="text-sm font-semibold text-erp-text dark:text-gray-300">
                 {t('common.total', lang)}: <span className="text-erp-primary">{fmtUSD(items.reduce((s, i) => s + i.quantity_ordered * i.unit_cost_usd, 0))}</span>
