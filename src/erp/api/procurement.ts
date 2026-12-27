@@ -178,6 +178,13 @@ export async function confirmGrn(params: {
   return data as string;
 }
 
+export async function deleteGoodsReceipt(id: string): Promise<void> {
+  const { error: ie } = await supabase.from('goods_receipt_items').delete().eq('grn_id', id);
+  if (ie) throw ie;
+  const { error } = await supabase.from('goods_receipts').delete().eq('id', id);
+  if (error) throw error;
+}
+
 // ─── Supplier Invoices ────────────────────────────────────────────────────────
 
 export async function fetchSupplierInvoices(): Promise<SupplierInvoice[]> {

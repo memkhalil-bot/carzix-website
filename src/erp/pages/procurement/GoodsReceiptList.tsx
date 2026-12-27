@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Plus, CheckCircle, Download } from 'lucide-react';
+import { Plus, CheckCircle, Download, Trash2 } from 'lucide-react';
 import { Shell } from '../../components/layout/Shell';
 import { DataTable, type Column } from '../../components/ui/DataTable';
 import { StatusPill } from '../../components/ui/StatusPill';
@@ -9,7 +9,7 @@ import { FormField } from '../../components/ui/FormField';
 import { Modal } from '../../components/ui/Modal';
 import { useLang } from '../../contexts/LangContext';
 import { t } from '../../i18n';
-import { fetchGoodsReceipts, fetchPurchaseOrders, fetchPurchaseOrder, createGoodsReceipt, confirmGrn } from '../../api/procurement';
+import { fetchGoodsReceipts, fetchPurchaseOrders, fetchPurchaseOrder, createGoodsReceipt, confirmGrn, deleteGoodsReceipt } from '../../api/procurement';
 import { fetchSuppliers } from '../../api/suppliers';
 import type { GoodsReceipt } from '../../api/types';
 import { fmtDate, todayISO } from '../../lib/format';
@@ -38,6 +38,7 @@ export function GoodsReceiptList() {
   const [items, setItems] = useState<LineItem[]>([{ description: '', quantity_received: 1, unit_cost_usd: 0 }]);
   const [saving, setSaving] = useState(false);
   const [loadingPo, setLoadingPo] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<any>(null);
   const [msg, setMsg] = useState('');
 
   const load = () => {
@@ -101,6 +102,17 @@ export function GoodsReceiptList() {
     }
   };
 
+  const handleDelete = async () => {
+    if (!deleteTarget) return;
+    setSaving(true);
+    try {
+      await deleteGoodsReceipt(deleteTarget.id);
+      setDeleteTarget(null);
+      load();
+    } catch (e: any) { setMsg(e.message); }
+    finally { setSaving(false); }
+  };
+
   const handleConfirmGrn = async () => {
     if (!confirmModal) return;
     setSaving(true);
@@ -152,12 +164,24 @@ export function GoodsReceiptList() {
     { key: 'status', header: t('common.status', lang), render: r => <StatusPill status={(r as any).status ?? 'draft'} lang={lang} /> },
     {
       key: 'id', header: t('common.actions', lang),
-      render: r => (r as any).status === 'draft' ? (
-        <button onClick={e => { e.stopPropagation(); setConfirmModal(r); setConfirmForm({ supplier_name: (r as any).suppliers?.name || '', invoice_date: todayISO(), due_date: '' }); }}
-          className="inline-flex items-center gap-1 text-xs text-erp-primary hover:underline font-medium">
-          <CheckCircle size={12} /> {isAr ? 'تأكيد' : 'Confirm'}
-        </button>
-      ) : <span className="text-xs text-erp-muted">{isAr ? 'مؤكد' : 'Confirmed'}</span>,
+      render: r => (
+        <div className="flex items-center gap-2">
+          {(r as any).status === 'draft' ? (
+            <button onClick={e => { e.stopPropagation(); setConfirmModal(r); setConfirmForm({ supplier_name: (r as any).suppliers?.name || '', invoice_date: todayISO(), due_date: '' }); }}
+              className="inline-flex items-center gap-1 text-xs text-erp-primary hover:underline font-medium">
+              <CheckCircle size={12} /> {isAr ? 'تأكيد' : 'Confirm'}
+            </button>
+          ) : (
+            <span className="text-xs text-erp-muted">{isAr ? 'مؤكد' : 'Confirmed'}</span>
+          )}
+          <button
+            onClick={e => { e.stopPropagation(); setDeleteTarget(r); }}
+            className="inline-flex items-center gap-1 text-xs text-red-500 hover:text-red-700"
+            title={isAr ? 'حذف' : 'Delete'}>
+            <Trash2 size={12} />
+          </button>
+        </div>
+      ),
     },
   ];
 
@@ -208,6 +232,21 @@ export function GoodsReceiptList() {
               onChange={e => setConfirmForm(p => ({ ...p, due_date: e.target.value }))} />
           </div>
         </div>
+      </Modal>
+
+      <Modal open={!!deleteTarget} onClose={() => setDeleteTarget(null)}
+        title={isAr ? 'تأكيد الحذف' : 'Confirm Delete'}
+        footer={<>
+          <button onClick={() => setDeleteTarget(null)} className="px-4 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg text-gray-700 dark:text-gray-300">{t('common.cancel', lang)}</button>
+          <button onClick={handleDelete} disabled={saving} className="px-4 py-2 text-sm bg-red-600 hover:bg-red-700 text-white rounded-lg font-medium disabled:opacity-50">
+            {saving ? t('common.loading', lang) : (isAr ? 'حذف' : 'Delete')}
+          </button>
+        </>}>
+        <p className="text-sm text-erp-text">
+          {isAr
+            ? `هل تريد حذف ${deleteTarget?.grn_number}؟ لا يمكن التراجع.`
+            : `Delete ${deleteTarget?.grn_number}? This cannot be undone.`}
+        </p>
       </Modal>
 
       <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)} title={t('procurement.addGRN', lang)} width="w-[560px]"
