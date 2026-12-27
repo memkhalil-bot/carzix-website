@@ -85,7 +85,7 @@ export function GoodsReceiptList() {
           variant_id: item.variant_id ?? null,
           description: desc,
           quantity_received: item.quantity_ordered,
-          unit_cost_usd: item.unit_cost_usd,
+          unit_cost_usd: item.unit_cost ?? 0,
         };
       });
       setItems(loaded);
