@@ -60,32 +60,24 @@ export function PurchaseOrderList() {
   const removeLine = (i: number) => setItems(prev => prev.filter((_, idx) => idx !== i));
 
   const downloadTemplate = () => {
-    const headers = isAr
-      ? ['اسم المنتج (عربي)', 'Item Name (English)', 'الحجم / Size', 'الكمية / Quantity', 'السعر USD / Unit Cost']
-      : ['اسم المنتج (عربي)', 'Item Name (English)', 'الحجم / Size', 'الكمية / Quantity', 'السعر USD / Unit Cost'];
-    const dataRows = variants.map(v => {
-      const en = v.products?.name || '';
-      const ar = v.products?.name_ar || '';
-      return [ar, en, v.size || '', 0, 0];
-    });
-    const ws = XLSX.utils.aoa_to_sheet([headers, ...dataRows]);
-    ws['!cols'] = [{ wch: 32 }, { wch: 32 }, { wch: 12 }, { wch: 14 }, { wch: 16 }];
+    const headers = ['اسم المنتج / Item Name', 'الحجم / Size', 'الكمية / Quantity', 'السعر / Unit Cost'];
+    const ws = XLSX.utils.aoa_to_sheet([headers]);
+    ws['!cols'] = [{ wch: 36 }, { wch: 14 }, { wch: 14 }, { wch: 16 }];
     ws['!freeze'] = { xSplit: 0, ySplit: 1 };
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, isAr ? 'الأصناف' : 'Items');
-    XLSX.writeFile(wb, isAr ? 'قالب-اصناف-امر-الشراء.xlsx' : 'po-items-template.xlsx');
+    XLSX.writeFile(wb, isAr ? 'قالب-امر-الشراء.xlsx' : 'po-template.xlsx');
   };
 
   const parseImportRows = (rows: (string | number | null | undefined)[][]): void => {
     const newItems: LineItem[] = [];
     for (const cols of rows) {
-      const col0 = String(cols[0] ?? '').trim();
-      const col1 = String(cols[1] ?? '').trim();
-      const col2 = String(cols[2] ?? '').trim();
-      const quantity = parseInt(String(cols[3] ?? '0')) || 0;
+      const name = String(cols[0] ?? '').trim();
+      const size = String(cols[1] ?? '').trim();
+      const quantity = parseInt(String(cols[2] ?? '0')) || 0;
       if (quantity === 0) continue;
-      const cost = parseFloat(String(cols[4] ?? '0')) || 0;
-      const desc = [col1 || col0, col2].filter(Boolean).join(' — ');
+      const cost = parseFloat(String(cols[3] ?? '0')) || 0;
+      const desc = [name, size].filter(Boolean).join(' — ');
       if (!desc) continue;
       newItems.push({ variant_id: null, description: desc, quantity_ordered: quantity, unit_cost_usd: cost });
     }
