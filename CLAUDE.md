@@ -1,7 +1,7 @@
 # CARZIX ERP — Project Constitution
 
 > This file is the authoritative project instruction for all Claude agents in this repository.
-> Read this file before starting any work. Last updated: 2026-12-12.
+> Read this file before starting any work. Last updated: 2026-12-27.
 
 ## Project Overview
 
@@ -209,7 +209,7 @@ refactor(erp): migrate DataTable to shared component
 
 ## ERP Module Status
 
-| Module | Status | Branch Commit |
+| Module | Status | Merged (main) |
 |--------|--------|--------------|
 | Design Tokens (P3) | ✅ Complete | `80bc133` |
 | DataTable Standardization (P4) | ✅ Complete | `359636f` |
@@ -218,6 +218,11 @@ refactor(erp): migrate DataTable to shared component
 | Form Interaction Consistency (P7) | ✅ Complete | `9ec057b` |
 | Financial Data Integrity (P8) | ✅ Evidence only | `04283e8` |
 | QA Token Cleanup (P9) | ✅ Complete | `04283e8` |
+| Carton Discount Tiers — DB CRUD | ✅ Complete | PR #87 → `1a673f6` |
+| Quotation Sharing (WhatsApp/Email) | ✅ Complete | PR #87 → `1a673f6` |
+| Invoice Print Labels Fix | ✅ Complete | PR #87 → `1a673f6` |
+| Migrations 000004–000006 | ✅ Applied | `bmhzbdmnjmukldfxjkkq` |
+| DB Test Data Cleanup | ✅ Done | 2026-12-27 |
 | Runtime Authorization Testing (BLK-07) | ⏳ Blocked | Needs live Supabase |
 | Global DataTable Upgrade | 📋 Planned | Advanced filters, bulk actions |
 | Sales Representatives Module | 📋 Deferred | Compatibility-first |
