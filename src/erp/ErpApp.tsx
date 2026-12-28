@@ -56,6 +56,9 @@ import { RepStockView } from './pages/field-sales/RepStockView';
 import { StockTransferManager } from './pages/field-sales/StockTransferManager';
 import { ApprovalsPage } from './pages/approvals/ApprovalsPage';
 import { CustomerDetail } from './pages/crm/CustomerDetail';
+import { CommissionRules } from './pages/sales/CommissionRules';
+import { CommissionPeriods } from './pages/sales/CommissionPeriods';
+import { CommissionEarnings } from './pages/sales/CommissionEarnings';
 import { WarehouseTransfers } from './pages/inventory/WarehouseTransfers';
 import { StockAdjustments } from './pages/inventory/StockAdjustments';
 import { CycleCount } from './pages/inventory/CycleCount';
@@ -200,6 +203,11 @@ function GuardedRoutes() {
       <Route path="/erp/sales/payments">{() => <G component={PaymentSubmissionList} resource="sales" />}</Route>
       <Route path="/erp/sales/targets">{() => <G component={SalesTargets} resource="sales" />}</Route>
       <Route path="/erp/sales/returns">{() => <G component={SalesReturnList} resource="sales" />}</Route>
+
+      {/* Commission Engine */}
+      <Route path="/erp/commission/rules">{() => <G component={CommissionRules} resource="sales" />}</Route>
+      <Route path="/erp/commission/periods">{() => <G component={CommissionPeriods} resource="sales" />}</Route>
+      <Route path="/erp/commission/earnings/:periodId">{() => <G component={CommissionEarnings} resource="sales" />}</Route>
 
       {/* Finance */}
       <Route path="/erp/finance/expenses">{() => <G component={ExpenseList} resource="finance" />}</Route>

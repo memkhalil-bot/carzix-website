@@ -57,8 +57,10 @@ const NAV: NavGroup[] = [
       { labelKey: 'nav.salesInvoices', path: '/erp/sales/invoices',       icon: Receipt },
       { labelKey: 'nav.deliveryNotes', path: '/erp/sales/delivery-notes', icon: Boxes },
       { labelKey: 'nav.payments',      path: '/erp/sales/payments',       icon: CreditCard },
-      { labelKey: 'nav.targets',       path: '/erp/sales/targets',        icon: Target },
-      { labelKey: 'nav.returns',        path: '/erp/sales/returns',        icon: RotateCcw },
+      { labelKey: 'nav.targets',          path: '/erp/sales/targets',           icon: Target },
+      { labelKey: 'nav.returns',          path: '/erp/sales/returns',           icon: RotateCcw },
+      { labelKey: 'nav.commissionRules',  path: '/erp/commission/rules',        icon: Percent },
+      { labelKey: 'nav.commissionPeriods',path: '/erp/commission/periods',      icon: CalendarCheck },
     ],
   },
   {
