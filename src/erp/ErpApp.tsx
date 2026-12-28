@@ -71,6 +71,8 @@ import { BudgetDashboard } from './pages/budgets/BudgetDashboard';
 import { BudgetList } from './pages/budgets/BudgetList';
 import { BudgetEditor } from './pages/budgets/BudgetEditor';
 import { CostCenterList } from './pages/budgets/CostCenterList';
+import { WebsiteCatalog } from './pages/website/WebsiteCatalog';
+import { WebsiteClients } from './pages/website/WebsiteClients';
 
 // Route-level permission guard wrappers — UI supplement; backend RLS is authoritative.
 function G({ component: Comp, resource, action = 'view' }: {
@@ -257,6 +259,10 @@ function GuardedRoutes() {
       <Route path="/erp/budgets/editor">{() => <G component={BudgetEditor} resource="finance" action="create" />}</Route>
       <Route path="/erp/budgets/editor/:id">{() => <G component={BudgetEditor} resource="finance" />}</Route>
       <Route path="/erp/budgets/cost-centers">{() => <G component={CostCenterList} resource="finance" />}</Route>
+
+      {/* Website Management */}
+      <Route path="/erp/website/catalog">{() => <G component={WebsiteCatalog} resource="website" />}</Route>
+      <Route path="/erp/website/clients">{() => <G component={WebsiteClients} resource="website" />}</Route>
 
       {/* Website Requests */}
       <Route path="/erp/requests/products">{() => <G component={ProductRequests} resource="website" />}</Route>

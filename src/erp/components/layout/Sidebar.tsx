@@ -117,9 +117,11 @@ const NAV: NavGroup[] = [
   },
   { key: 'approvals', labelKey: 'nav.approvals', icon: CheckSquare, path: '/erp/approvals' },
   {
-    key: 'requests', labelKey: 'nav.requests', icon: MessageSquare,
+    key: 'website', labelKey: 'nav.website', icon: Globe,
     children: [
-      { labelKey: 'nav.productRequests', path: '/erp/requests/products', icon: Package },
+      { labelKey: 'nav.websiteCatalog',  path: '/erp/website/catalog',   icon: Package },
+      { labelKey: 'nav.websiteClients',  path: '/erp/website/clients',   icon: Users },
+      { labelKey: 'nav.productRequests', path: '/erp/requests/products', icon: Boxes },
       { labelKey: 'nav.messages',        path: '/erp/requests/messages', icon: MessageSquare },
     ],
   },
