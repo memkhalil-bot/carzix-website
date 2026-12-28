@@ -335,6 +335,38 @@ export async function createSalesDocumentDraft(fields: {
   return data as string;
 }
 
+// ── Phase 8: Sales Fulfillment RPCs ──────────────────────────
+
+export async function createDnFromOrder(orderId: string): Promise<string> {
+  const { data, error } = await supabase.rpc('create_dn_from_order', { p_order_id: orderId });
+  if (error) throw error;
+  return data as string;
+}
+
+export async function confirmDeliveryPod(params: {
+  dnId: string; receivedBy?: string; notes?: string;
+}): Promise<void> {
+  const { error } = await supabase.rpc('confirm_delivery_pod', {
+    p_dn_id: params.dnId,
+    p_received_by: params.receivedBy ?? null,
+    p_pod_notes: params.notes ?? null,
+  });
+  if (error) throw error;
+}
+
+export async function cancelSalesOrder(orderId: string, reason: string): Promise<void> {
+  const { error } = await supabase.rpc('cancel_sales_order', {
+    p_order_id: orderId,
+    p_reason: reason,
+  });
+  if (error) throw error;
+}
+
+export async function closeSalesOrder(orderId: string): Promise<void> {
+  const { error } = await supabase.rpc('close_sales_order', { p_order_id: orderId });
+  if (error) throw error;
+}
+
 /** Fetch persisted printable lines and current payment balance, not editable form values. */
 export async function fetchInvoicePrintData(id: string) {
   const [header,items,payments]=await Promise.all([

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Plus, Package, FileText } from 'lucide-react';
+import { Plus, Package, FileText, Truck, XCircle, CheckSquare } from 'lucide-react';
 import { Shell } from '../../components/layout/Shell';
 import { DataTable, type Column } from '../../components/ui/DataTable';
 import { StatusPill } from '../../components/ui/StatusPill';
@@ -9,7 +9,7 @@ import { FormField } from '../../components/ui/FormField';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { useLang } from '../../contexts/LangContext';
 import { t } from '../../i18n';
-import { fetchSalesOrders, createSalesOrder, convertOrderToInvoice } from '../../api/sales';
+import { fetchSalesOrders, createSalesOrder, convertOrderToInvoice, createDnFromOrder, cancelSalesOrder, closeSalesOrder } from '../../api/sales';
 import { reserveStock } from '../../api/inventory';
 import { fetchCustomers } from '../../api/customers';
 import { fetchAllVariants } from '../../api/products';
@@ -39,6 +39,12 @@ export function SalesOrderList() {
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState('');
   const [converting, setConverting] = useState<string | null>(null);
+  const [cancelTarget, setCancelTarget] = useState<SalesOrder | null>(null);
+  const [cancelReason, setCancelReason] = useState('');
+  const [cancelling, setCancelling] = useState(false);
+  const [closingTarget, setClosingTarget] = useState<SalesOrder | null>(null);
+  const [closing, setClosing] = useState(false);
+  const [creatingDn, setCreatingDn] = useState<string | null>(null);
 
   const load = () => {
     setLoading(true);
@@ -109,6 +115,40 @@ export function SalesOrderList() {
     }
   };
 
+  const handleCreateDn = async (id: string) => {
+    if (creatingDn) return;
+    setCreatingDn(id);
+    try {
+      await createDnFromOrder(id);
+      load();
+      navigate('/erp/sales/delivery-notes');
+    } catch (e: any) { setMsg(e.message); }
+    finally { setCreatingDn(null); }
+  };
+
+  const handleCancel = async () => {
+    if (!cancelTarget) return;
+    setCancelling(true);
+    try {
+      await cancelSalesOrder(cancelTarget.id, cancelReason);
+      setCancelTarget(null);
+      setCancelReason('');
+      load();
+    } catch (e: any) { setMsg(e.message); }
+    finally { setCancelling(false); }
+  };
+
+  const handleClose = async () => {
+    if (!closingTarget) return;
+    setClosing(true);
+    try {
+      await closeSalesOrder(closingTarget.id);
+      setClosingTarget(null);
+      load();
+    } catch (e: any) { setMsg(e.message); }
+    finally { setClosing(false); }
+  };
+
   const columns: Column<SalesOrder>[] = [
     { key: 'id', header: lang === 'ar' ? 'رقم الطلب' : 'Order #', sortable: false, render: r => r.order_number || '—' },
     { key: 'customer_id', header: t('sales.customer', lang), render: r => { const c = r.customers as any; return isAr ? c?.name_ar || c?.name || '—' : c?.name || '—'; } },
@@ -117,11 +157,21 @@ export function SalesOrderList() {
     { key: 'status', header: t('common.status', lang), render: r => <StatusPill status={r.status} lang={lang} /> },
     { key: 'total_amount', header: t('common.total', lang), align: 'right', render: r => fmtQAR(r.total_amount || 0) },
     { key: 'id', header: t('common.actions', lang), render: r => (
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {r.status === 'confirmed' && (
           <button onClick={e => { e.stopPropagation(); setReserveTarget(r); }}
             className="inline-flex items-center gap-1 text-xs text-orange-600 hover:underline">
             <Package size={12} />{lang === 'ar' ? 'حجز' : 'Reserve'}
+          </button>
+        )}
+        {(r.status === 'draft' || r.status === 'confirmed') && (
+          <button onClick={e => { e.stopPropagation(); void handleCreateDn(r.id); }}
+            disabled={creatingDn === r.id}
+            className="inline-flex items-center gap-1 text-xs text-green-600 hover:underline disabled:opacity-50">
+            {creatingDn === r.id
+              ? <span className="w-3 h-3 border-2 border-green-600 border-t-transparent rounded-full animate-spin" />
+              : <Truck size={12} />}
+            {lang === 'ar' ? 'مذكرة تسليم' : 'Create DN'}
           </button>
         )}
         {(r.status === 'draft' || r.status === 'confirmed') && (
@@ -132,6 +182,18 @@ export function SalesOrderList() {
               ? <span className="w-3 h-3 border-2 border-erp-primary border-t-transparent rounded-full animate-spin" />
               : <FileText size={12} />}
             {lang === 'ar' ? 'فاتورة' : 'Invoice'}
+          </button>
+        )}
+        {(r.status === 'confirmed') && (
+          <button onClick={e => { e.stopPropagation(); setClosingTarget(r); }}
+            className="inline-flex items-center gap-1 text-xs text-erp-muted hover:underline">
+            <CheckSquare size={12} />{lang === 'ar' ? 'إغلاق' : 'Close'}
+          </button>
+        )}
+        {(r.status === 'draft' || r.status === 'confirmed') && (
+          <button onClick={e => { e.stopPropagation(); setCancelReason(''); setCancelTarget(r); }}
+            className="inline-flex items-center gap-1 text-xs text-red-500 hover:underline">
+            <XCircle size={12} />{lang === 'ar' ? 'إلغاء' : 'Cancel'}
           </button>
         )}
       </div>
@@ -171,6 +233,37 @@ export function SalesOrderList() {
       <ConfirmDialog open={!!reserveTarget} onClose={() => setReserveTarget(null)} onConfirm={handleReserve} loading={saving}
         title={lang === 'ar' ? 'حجز المخزون' : 'Reserve Stock'}
         message={lang === 'ar' ? `هل تريد حجز المخزون لأمر البيع ${reserveTarget?.order_number}؟` : `Reserve stock for order ${reserveTarget?.order_number}?`} />
+
+      <ConfirmDialog open={!!closingTarget} onClose={() => setClosingTarget(null)} onConfirm={handleClose} loading={closing}
+        title={lang === 'ar' ? 'إغلاق الطلب' : 'Close Order'}
+        message={lang === 'ar' ? `هل تريد إغلاق الطلب ${(closingTarget as any)?.order_number} وأرشفته؟` : `Archive and close order ${(closingTarget as any)?.order_number}?`}
+        confirmLabel={lang === 'ar' ? 'إغلاق' : 'Close Order'} />
+
+      <Drawer open={!!cancelTarget} onClose={() => { setCancelTarget(null); setCancelReason(''); }}
+        title={lang === 'ar' ? 'إلغاء أمر البيع' : 'Cancel Sales Order'} width="w-[420px]"
+        footer={<>
+          <button onClick={() => { setCancelTarget(null); setCancelReason(''); }}
+            className="px-4 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg text-gray-700 dark:text-gray-300">
+            {t('common.cancel', lang)}
+          </button>
+          <button onClick={handleCancel} disabled={cancelling}
+            className="px-4 py-2 text-sm bg-red-600 hover:bg-red-700 text-white rounded-lg font-medium disabled:opacity-50">
+            {cancelling ? t('common.loading', lang) : (lang === 'ar' ? 'تأكيد الإلغاء' : 'Confirm Cancel')}
+          </button>
+        </>}>
+        <div className="space-y-3">
+          <p className="text-sm text-erp-muted">
+            {lang === 'ar'
+              ? `إلغاء الطلب ${(cancelTarget as any)?.order_number} وتحرير المخزون المحجوز.`
+              : `Cancel order ${(cancelTarget as any)?.order_number} and release any reserved stock.`}
+          </p>
+          <FormField as="custom" label={lang === 'ar' ? 'سبب الإلغاء' : 'Cancel Reason'}>
+            <input type="text" value={cancelReason} onChange={e => setCancelReason(e.target.value)}
+              placeholder={lang === 'ar' ? 'اختياري' : 'Optional'}
+              className="w-full border border-erp-border dark:border-gray-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-gray-800 text-erp-text dark:text-white focus:outline-none focus:ring-2 focus:ring-erp-primary" />
+          </FormField>
+        </div>
+      </Drawer>
 
       <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)} title={lang === 'ar' ? 'أمر بيع جديد' : 'New Sales Order'} width="w-[600px]"
         footer={<>
