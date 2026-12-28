@@ -98,6 +98,46 @@ export async function checkCustomerLinks(id: string): Promise<CustomerLinkCounts
   };
 }
 
+// ── Customer Financial Summary ───────────────────────────────────────────────
+
+export interface CustomerInvoiceSummary {
+  id: string;
+  invoice_number: string;
+  issue_date: string;
+  due_date: string;
+  total_amount: number;
+  amount_paid: number;
+  amount_due: number;
+  status: string;
+}
+
+export interface CustomerFinancialSummary {
+  invoices: CustomerInvoiceSummary[];
+  totalRevenue: number;
+  totalOutstanding: number;
+  invoiceCount: number;
+  overdueCount: number;
+}
+
+export async function fetchCustomerFinancials(customerId: string): Promise<CustomerFinancialSummary> {
+  const { data, error } = await supabase
+    .from('sales_invoices')
+    .select('id, invoice_number, issue_date, due_date, total_amount, amount_paid, amount_due, status')
+    .eq('customer_id', customerId)
+    .order('issue_date', { ascending: false })
+    .limit(100);
+  if (error) throw error;
+  const invoices = (data ?? []) as CustomerInvoiceSummary[];
+  const today = new Date().toISOString().slice(0, 10);
+  return {
+    invoices,
+    totalRevenue: invoices.reduce((s, i) => s + (i.total_amount ?? 0), 0),
+    totalOutstanding: invoices.reduce((s, i) => s + (i.amount_due ?? 0), 0),
+    invoiceCount: invoices.length,
+    overdueCount: invoices.filter(i => i.amount_due > 0 && i.due_date < today).length,
+  };
+}
+
 // Force-deletes a single customer who has NO financial records.
 // Cascades: quotation_items → quotations → customer_visits → customer_contacts → customer
 export async function forceDeleteCustomer(id: string): Promise<void> {

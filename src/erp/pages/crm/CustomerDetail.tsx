@@ -3,7 +3,7 @@ import { useParams, Link } from 'wouter';
 import {
   ArrowLeft, Plus, Pencil, Trash2, Star, Mail,
   MessageSquare, Calendar, FileText, CheckSquare,
-  PhoneCall,
+  PhoneCall, DollarSign, TrendingUp, AlertCircle, Download,
 } from 'lucide-react';
 import { Shell } from '../../components/layout/Shell';
 import { DataTable, type Column } from '../../components/ui/DataTable';
@@ -14,13 +14,14 @@ import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { useLang } from '../../contexts/LangContext';
 import { t } from '../../i18n';
-import { fetchCustomer } from '../../api/customers';
+import { fetchCustomer, fetchCustomerFinancials, type CustomerFinancialSummary } from '../../api/customers';
 import { fetchContacts, upsertContact, deleteContact, setPrimaryContact } from '../../api/contacts';
 import { fetchActivities, createActivity, deleteActivity } from '../../api/activities';
 import { fmtQAR } from '../../lib/format';
+import { exportCsv } from '../../lib/export';
 import type { Customer, CustomerContact, CustomerActivity, ActivityType } from '../../api/types';
 
-type TabId = 'profile' | 'contacts' | 'activities';
+type TabId = 'profile' | 'contacts' | 'activities' | 'financial';
 
 const ACTIVITY_TYPES: { value: ActivityType; labelEn: string; labelAr: string; icon: React.ElementType }[] = [
   { value: 'call',      labelEn: 'Phone Call',  labelAr: 'مكالمة هاتفية', icon: PhoneCall },
@@ -481,6 +482,224 @@ function ActivitiesTab({ customerId, ar }: { customerId: string; ar: boolean }) 
   );
 }
 
+// ─── Financial Tab ────────────────────────────────────────────────────────────
+function FinancialTab({ customerId, customer, ar }: { customerId: string; customer: Customer; ar: boolean }) {
+  const [summary, setSummary] = useState<CustomerFinancialSummary | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setLoading(true);
+    fetchCustomerFinancials(customerId)
+      .then(setSummary)
+      .catch(e => setError(e.message))
+      .finally(() => setLoading(false));
+  }, [customerId]);
+
+  const creditLimit = customer.credit_limit ?? 0;
+  const outstanding = summary?.totalOutstanding ?? 0;
+  const creditUsedPct = creditLimit > 0 ? Math.min((outstanding / creditLimit) * 100, 100) : 0;
+
+  const handleExportStatement = () => {
+    if (!summary) return;
+    const headers = [
+      ar ? 'رقم الفاتورة' : 'Invoice #',
+      ar ? 'تاريخ الإصدار' : 'Issue Date',
+      ar ? 'تاريخ الاستحقاق' : 'Due Date',
+      ar ? 'الإجمالي' : 'Total',
+      ar ? 'المدفوع' : 'Paid',
+      ar ? 'الرصيد' : 'Balance',
+      ar ? 'الحالة' : 'Status',
+    ];
+    const rows = summary.invoices.map(inv => [
+      inv.invoice_number,
+      inv.issue_date,
+      inv.due_date,
+      inv.total_amount,
+      inv.amount_paid,
+      inv.amount_due,
+      inv.status,
+    ]);
+    exportCsv(headers, rows, `statement-${customer.customer_number}`);
+  };
+
+  const statusColor: Record<string, string> = {
+    paid:      'bg-green-100 text-green-700',
+    partial:   'bg-yellow-100 text-yellow-700',
+    overdue:   'bg-red-100 text-red-700',
+    draft:     'bg-gray-100 text-gray-600',
+    sent:      'bg-sky-100 text-sky-700',
+    cancelled: 'bg-gray-100 text-gray-400',
+  };
+
+  const statusLabel: Record<string, { en: string; ar: string }> = {
+    paid:      { en: 'Paid',      ar: 'مدفوعة' },
+    partial:   { en: 'Partial',   ar: 'جزئي' },
+    overdue:   { en: 'Overdue',   ar: 'متأخرة' },
+    draft:     { en: 'Draft',     ar: 'مسودة' },
+    sent:      { en: 'Sent',      ar: 'مُرسلة' },
+    cancelled: { en: 'Cancelled', ar: 'ملغاة' },
+  };
+
+  if (loading) {
+    return (
+      <div className="flex justify-center py-16">
+        <div className="w-6 h-6 border-2 border-erp-primary border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  if (error) {
+    return <p className="text-sm text-red-600 py-4">{error}</p>;
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* KPI Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="bg-white rounded-xl border border-erp-border p-5 space-y-1">
+          <div className="flex items-center justify-between">
+            <span className="text-xs text-erp-muted">{ar ? 'إجمالي المبيعات' : 'Total Revenue'}</span>
+            <TrendingUp size={16} className="text-erp-muted" />
+          </div>
+          <div className="text-xl font-bold text-erp-text tabular-nums">{fmtQAR(summary?.totalRevenue ?? 0)}</div>
+          <div className="text-xs text-erp-muted">{ar ? `${summary?.invoiceCount ?? 0} فاتورة` : `${summary?.invoiceCount ?? 0} invoices`}</div>
+        </div>
+
+        <div className="bg-white rounded-xl border border-erp-border p-5 space-y-1">
+          <div className="flex items-center justify-between">
+            <span className="text-xs text-erp-muted">{ar ? 'الرصيد المستحق' : 'Outstanding Balance'}</span>
+            <DollarSign size={16} className="text-erp-muted" />
+          </div>
+          <div className={`text-xl font-bold tabular-nums ${outstanding > 0 ? 'text-orange-600' : 'text-green-600'}`}>
+            {fmtQAR(outstanding)}
+          </div>
+          <div className="text-xs text-erp-muted">
+            {summary?.overdueCount ? (
+              <span className="text-red-600">
+                {ar ? `${summary.overdueCount} فاتورة متأخرة` : `${summary.overdueCount} overdue`}
+              </span>
+            ) : (ar ? 'لا توجد مستحقات متأخرة' : 'No overdue amounts')}
+          </div>
+        </div>
+
+        <div className="bg-white rounded-xl border border-erp-border p-5 space-y-1">
+          <div className="flex items-center justify-between">
+            <span className="text-xs text-erp-muted">{ar ? 'حد الائتمان' : 'Credit Limit'}</span>
+            <AlertCircle size={16} className="text-erp-muted" />
+          </div>
+          <div className="text-xl font-bold text-erp-text tabular-nums">{fmtQAR(creditLimit)}</div>
+          {creditLimit > 0 && (
+            <div className="space-y-1">
+              <div className="w-full h-1.5 bg-gray-100 rounded-full overflow-hidden">
+                <div
+                  className={`h-full rounded-full transition-all ${creditUsedPct >= 90 ? 'bg-red-500' : creditUsedPct >= 70 ? 'bg-orange-400' : 'bg-green-500'}`}
+                  style={{ width: `${creditUsedPct}%` }}
+                />
+              </div>
+              <div className="text-xs text-erp-muted">
+                {ar ? `مستخدم ${creditUsedPct.toFixed(0)}%` : `${creditUsedPct.toFixed(0)}% used`}
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="bg-white rounded-xl border border-erp-border p-5 space-y-1">
+          <div className="flex items-center justify-between">
+            <span className="text-xs text-erp-muted">{ar ? 'شروط الدفع' : 'Payment Terms'}</span>
+            <Calendar size={16} className="text-erp-muted" />
+          </div>
+          <div className="text-xl font-bold text-erp-text tabular-nums">{customer.payment_terms ?? 0}</div>
+          <div className="text-xs text-erp-muted">{ar ? 'يوم' : 'days net'}</div>
+        </div>
+      </div>
+
+      {/* Invoices Table */}
+      <div className="bg-white rounded-xl border border-erp-border overflow-hidden">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-erp-border">
+          <h3 className="font-semibold text-erp-text text-sm">
+            {ar ? 'سجل الفواتير' : 'Invoice History'}
+          </h3>
+          {summary && summary.invoices.length > 0 && (
+            <button
+              onClick={handleExportStatement}
+              className="inline-flex items-center gap-1.5 text-xs text-erp-muted hover:text-erp-primary px-3 py-1.5 rounded border border-erp-border hover:bg-gray-50"
+            >
+              <Download size={13} />
+              {ar ? 'تصدير كشف الحساب' : 'Export Statement'}
+            </button>
+          )}
+        </div>
+
+        {!summary || summary.invoices.length === 0 ? (
+          <div className="py-12 text-center text-erp-muted text-sm">
+            {ar ? 'لا توجد فواتير لهذا العميل' : 'No invoices for this customer'}
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-erp-border bg-gray-50">
+                  <th className="px-4 py-3 text-start text-xs font-medium text-erp-muted">{ar ? 'الفاتورة' : 'Invoice'}</th>
+                  <th className="px-4 py-3 text-start text-xs font-medium text-erp-muted">{ar ? 'التاريخ' : 'Date'}</th>
+                  <th className="px-4 py-3 text-start text-xs font-medium text-erp-muted">{ar ? 'الاستحقاق' : 'Due'}</th>
+                  <th className="px-4 py-3 text-end text-xs font-medium text-erp-muted">{ar ? 'الإجمالي' : 'Total'}</th>
+                  <th className="px-4 py-3 text-end text-xs font-medium text-erp-muted">{ar ? 'المدفوع' : 'Paid'}</th>
+                  <th className="px-4 py-3 text-end text-xs font-medium text-erp-muted">{ar ? 'الرصيد' : 'Balance'}</th>
+                  <th className="px-4 py-3 text-start text-xs font-medium text-erp-muted">{ar ? 'الحالة' : 'Status'}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-erp-border">
+                {summary.invoices.map(inv => {
+                  const today = new Date().toISOString().slice(0, 10);
+                  const isOverdue = inv.amount_due > 0 && inv.due_date < today && inv.status !== 'paid' && inv.status !== 'cancelled';
+                  const st = isOverdue ? 'overdue' : inv.status;
+                  const label = statusLabel[st] ?? { en: st, ar: st };
+                  const cls = statusColor[st] ?? 'bg-gray-100 text-gray-600';
+                  return (
+                    <tr key={inv.id} className="hover:bg-gray-50">
+                      <td className="px-4 py-3 font-mono text-xs text-erp-primary">{inv.invoice_number}</td>
+                      <td className="px-4 py-3 text-erp-muted tabular-nums">
+                        {new Date(inv.issue_date).toLocaleDateString(ar ? 'ar-QA' : 'en-GB')}
+                      </td>
+                      <td className={`px-4 py-3 tabular-nums ${isOverdue ? 'text-red-600 font-medium' : 'text-erp-muted'}`}>
+                        {new Date(inv.due_date).toLocaleDateString(ar ? 'ar-QA' : 'en-GB')}
+                      </td>
+                      <td className="px-4 py-3 text-end tabular-nums text-erp-text">{fmtQAR(inv.total_amount)}</td>
+                      <td className="px-4 py-3 text-end tabular-nums text-green-700">{fmtQAR(inv.amount_paid)}</td>
+                      <td className={`px-4 py-3 text-end tabular-nums font-medium ${inv.amount_due > 0 ? 'text-orange-600' : 'text-erp-muted'}`}>
+                        {fmtQAR(inv.amount_due)}
+                      </td>
+                      <td className="px-4 py-3">
+                        <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${cls}`}>
+                          {ar ? label.ar : label.en}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+              <tfoot>
+                <tr className="border-t-2 border-erp-border bg-gray-50">
+                  <td colSpan={3} className="px-4 py-3 text-xs font-semibold text-erp-muted text-end">
+                    {ar ? 'الإجمالي' : 'Totals'}
+                  </td>
+                  <td className="px-4 py-3 text-end tabular-nums font-semibold text-erp-text">{fmtQAR(summary.totalRevenue)}</td>
+                  <td className="px-4 py-3 text-end tabular-nums font-semibold text-green-700">
+                    {fmtQAR(summary.invoices.reduce((s, i) => s + i.amount_paid, 0))}
+                  </td>
+                  <td className="px-4 py-3 text-end tabular-nums font-semibold text-orange-600">{fmtQAR(outstanding)}</td>
+                  <td />
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 // ─── Main Page ────────────────────────────────────────────────────────────────
 export function CustomerDetail() {
   const { isAr: ar } = useLang();
@@ -505,6 +724,7 @@ export function CustomerDetail() {
     { id: 'profile',    labelEn: 'Profile',       labelAr: 'الملف الشخصي' },
     { id: 'contacts',   labelEn: 'Contacts',      labelAr: 'جهات الاتصال' },
     { id: 'activities', labelEn: 'Activity Log',  labelAr: 'سجل النشاط' },
+    { id: 'financial',  labelEn: 'Financials',    labelAr: 'المالية' },
   ];
 
   const title = customer ? (ar ? (customer.name_ar || customer.name) : customer.name) : (ar ? 'تفاصيل العميل' : 'Customer Detail');
@@ -563,6 +783,7 @@ export function CustomerDetail() {
             {tab === 'profile'    && <ProfileTab    customer={customer} ar={ar} />}
             {tab === 'contacts'   && <ContactsTab   customerId={id!} ar={ar} />}
             {tab === 'activities' && <ActivitiesTab customerId={id!} ar={ar} />}
+            {tab === 'financial'  && <FinancialTab  customerId={id!} customer={customer} ar={ar} />}
           </>
         )}
       </div>
