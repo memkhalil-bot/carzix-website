@@ -165,6 +165,49 @@ export interface PriceHistoryRow {
   change_source: string | null;
 }
 
+export async function fetchProductById(id: string): Promise<Product> {
+  const { data, error } = await supabase
+    .from('products')
+    .select('*, product_categories(id,name,name_ar), product_variants(id,product_id,size,sku,units_per_carton)')
+    .eq('id', id)
+    .single();
+  if (error) throw error;
+  return data as Product;
+}
+
+export interface VariantStockRow {
+  variant_id: string;
+  variant_sku: string;
+  variant_size: string;
+  warehouse_id: string;
+  warehouse_name: string;
+  warehouse_code: string;
+  quantity_on_hand: number;
+  quantity_reserved: number;
+  minimum_stock: number;
+  average_cost_usd: number;
+}
+
+export async function fetchProductStock(productId: string): Promise<VariantStockRow[]> {
+  const { data, error } = await supabase
+    .from('inventory')
+    .select('variant_id, quantity_on_hand, quantity_reserved, minimum_stock, average_cost_usd, product_variants!inner(id,sku,size,product_id), warehouses(id,name,code)')
+    .eq('product_variants.product_id', productId);
+  if (error) throw error;
+  return ((data ?? []) as any[]).map(r => ({
+    variant_id: r.variant_id,
+    variant_sku: r.product_variants?.sku ?? '',
+    variant_size: r.product_variants?.size ?? '',
+    warehouse_id: r.warehouse_id,
+    warehouse_name: r.warehouses?.name ?? '',
+    warehouse_code: r.warehouses?.code ?? '',
+    quantity_on_hand: r.quantity_on_hand,
+    quantity_reserved: r.quantity_reserved,
+    minimum_stock: r.minimum_stock,
+    average_cost_usd: r.average_cost_usd,
+  }));
+}
+
 export async function fetchPriceHistory(variantId: string): Promise<PriceHistoryRow[]> {
   const { data, error } = await supabase
     .from('product_price_history')
