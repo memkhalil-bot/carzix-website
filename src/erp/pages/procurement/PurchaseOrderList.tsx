@@ -34,13 +34,21 @@ export function PurchaseOrderList() {
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const DEFAULT_RATES: Record<string, number> = { USD: 3.64, EUR: 3.97, GBP: 4.60, QAR: 1.0 };
+  const [settingsUsdRate, setSettingsUsdRate] = useState(3.64);
+  const DEFAULT_RATES: Record<string, number> = { USD: settingsUsdRate, EUR: 3.97, GBP: 4.60, QAR: 1.0 };
   const [form, setForm] = useState({ supplier_id: '', order_date: todayISO(), expected_date: '', currency: 'USD' as CurrencyCode, exchange_rate: 3.64 });
   const [items, setItems] = useState<LineItem[]>([{ variant_id: null, quantity_ordered: 1, unit_cost_usd: 0 }]);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<PurchaseOrder | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    import('../../lib/supabase').then(({ supabase }) => {
+      supabase.from('company_settings').select('usd_to_qar_rate').single()
+        .then(({ data }) => { if (data?.usd_to_qar_rate) setSettingsUsdRate(Number(data.usd_to_qar_rate)); });
+    });
+  }, []);
 
   const load = () => {
     setLoading(true);
@@ -215,8 +223,9 @@ export function PurchaseOrderList() {
               <option value="GBP">GBP – جنيه</option>
               <option value="QAR">QAR – ريال</option>
             </FormField>
-            <FormField label={isAr ? 'سعر الصرف (QAR)' : 'Exchange Rate (QAR)'} type="number"
-              value={form.exchange_rate} step="0.0001" min="0.0001"
+            <FormField label={isAr ? 'سعر الصرف (QAR)' : 'Exchange Rate (QAR)'}
+              hint={form.currency === 'USD' ? (isAr ? `من إعدادات الشركة: ${settingsUsdRate}` : `From company settings: ${settingsUsdRate}`) : undefined}
+              type="number" value={form.exchange_rate} step="0.0001" min="0.0001"
               onChange={e => setForm(p => ({ ...p, exchange_rate: parseFloat(e.target.value) || p.exchange_rate }))} />
           </div>
 

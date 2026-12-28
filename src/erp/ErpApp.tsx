@@ -71,6 +71,7 @@ import { CommissionRules } from './pages/sales/CommissionRules';
 import { CommissionPeriods } from './pages/sales/CommissionPeriods';
 import { CommissionEarnings } from './pages/sales/CommissionEarnings';
 import { WarehouseTransfers } from './pages/inventory/WarehouseTransfers';
+import { WarehouseList } from './pages/inventory/WarehouseList';
 import { StockAdjustments } from './pages/inventory/StockAdjustments';
 import { CycleCount } from './pages/inventory/CycleCount';
 import { ReorderAlerts } from './pages/inventory/ReorderAlerts';
@@ -203,6 +204,7 @@ function GuardedRoutes() {
 
       {/* Inventory */}
       <Route path="/erp/inventory">{() => <G component={InventoryList} resource="inventory" />}</Route>
+      <Route path="/erp/inventory/warehouses">{() => <G component={WarehouseList} resource="inventory" />}</Route>
       <Route path="/erp/inventory/warehouse-transfers">{() => <G component={WarehouseTransfers} resource="inventory" />}</Route>
       <Route path="/erp/inventory/stock-adjustments">{() => <G component={StockAdjustments} resource="inventory" />}</Route>
       <Route path="/erp/inventory/cycle-count">{() => <G component={CycleCount} resource="inventory" />}</Route>

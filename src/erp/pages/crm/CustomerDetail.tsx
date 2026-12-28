@@ -3,8 +3,9 @@ import { useParams, Link } from 'wouter';
 import {
   ArrowLeft, Plus, Pencil, Trash2, Star, Mail,
   MessageSquare, Calendar, FileText, CheckSquare,
-  PhoneCall, DollarSign, TrendingUp, AlertCircle, Download,
+  PhoneCall, DollarSign, TrendingUp, AlertCircle, Download, User,
 } from 'lucide-react';
+import { supabase } from '../../lib/supabase';
 import { Shell } from '../../components/layout/Shell';
 import { DataTable, type Column } from '../../components/ui/DataTable';
 import { StatusPill } from '../../components/ui/StatusPill';
@@ -50,6 +51,14 @@ function fmtDateTime(iso: string, ar: boolean) {
 
 // ─── Profile Tab ──────────────────────────────────────────────────────────────
 function ProfileTab({ customer, ar }: { customer: Customer; ar: boolean }) {
+  const [repName, setRepName] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!customer.assigned_rep_id) return;
+    supabase.from('employees').select('full_name, full_name_ar').eq('id', customer.assigned_rep_id).single()
+      .then(({ data }) => { if (data) setRepName(ar ? (data.full_name_ar || data.full_name) : data.full_name); });
+  }, [customer.assigned_rep_id, ar]);
+
   const field = (label: string, labelAr: string, value: React.ReactNode) => (
     value ? (
       <div key={label} className="py-3 border-b border-erp-border last:border-0 flex items-start gap-4">
@@ -61,6 +70,19 @@ function ProfileTab({ customer, ar }: { customer: Customer; ar: boolean }) {
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
       <div className="bg-white rounded-xl border border-erp-border p-6">
+        <div className="flex items-center gap-4 mb-5">
+          {customer.logo_url ? (
+            <img src={customer.logo_url} alt={customer.name} className="w-14 h-14 rounded-xl object-contain border border-erp-border bg-gray-50 flex-shrink-0" />
+          ) : (
+            <div className="w-14 h-14 rounded-xl bg-erp-primary/10 flex items-center justify-center flex-shrink-0">
+              <span className="text-xl font-bold text-erp-primary">{customer.name[0]?.toUpperCase()}</span>
+            </div>
+          )}
+          <div>
+            <p className="font-semibold text-erp-text">{customer.name}</p>
+            {customer.name_ar && <p className="text-sm text-erp-muted">{customer.name_ar}</p>}
+          </div>
+        </div>
         <h3 className="text-sm font-semibold text-erp-text mb-4">{ar ? 'معلومات أساسية' : 'Basic Information'}</h3>
         {field('Customer #',    'رقم العميل',           customer.customer_number)}
         {field('Type',          'النوع',                customer.type === 'business' ? (ar ? 'شركة' : 'Business') : (ar ? 'فرد' : 'Individual'))}
@@ -69,6 +91,9 @@ function ProfileTab({ customer, ar }: { customer: Customer; ar: boolean }) {
         {field('Email',         'البريد الإلكتروني',   customer.email)}
         {field('CR Number',     'رقم السجل التجاري',   customer.cr_number)}
         {field('VAT Number',    'الرقم الضريبي',       customer.vat_number)}
+        {customer.assigned_rep_id && field('Assigned Rep', 'المندوب المُعيَّن',
+          <span className="flex items-center gap-1.5"><User size={13} className="text-erp-muted" />{repName ?? '...'}</span>
+        )}
       </div>
       <div className="bg-white rounded-xl border border-erp-border p-6">
         <h3 className="text-sm font-semibold text-erp-text mb-4">{ar ? 'الشروط التجارية' : 'Commercial Terms'}</h3>

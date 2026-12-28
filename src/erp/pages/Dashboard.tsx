@@ -46,6 +46,41 @@ interface Overview {
 }
 
 
+function WebsiteActivitySection({ ar }: { ar: boolean }) {
+  const [, navigate] = useLocation();
+  const [counts, setCounts] = useState<{ messages: number; clients: number; requests: number } | null>(null);
+
+  useEffect(() => {
+    Promise.all([
+      supabase.from('contact_messages').select('id', { count: 'exact', head: true }),
+      supabase.from('website_clients').select('id', { count: 'exact', head: true }),
+      supabase.from('product_requests').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
+    ]).then(([m, c, r]) => {
+      setCounts({ messages: m.count ?? 0, clients: c.count ?? 0, requests: r.count ?? 0 });
+    }).catch(() => {});
+  }, []);
+
+  return (
+    <section>
+      <div className="flex items-center justify-between mb-3">
+        <h2 className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+          {ar ? 'نشاط الموقع' : 'Website Activity'}
+        </h2>
+        <a href="/admin" className="text-xs text-erp-primary hover:underline print-hide">
+          {ar ? 'لوحة الموقع →' : 'Website Admin →'}
+        </a>
+      </div>
+      <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
+        <StatCard icon={MessageSquare} color="purple" title={ar ? 'رسائل الموقع' : 'Contact Messages'} value={counts ? String(counts.messages) : '—'} />
+        <StatCard icon={Users} color="blue" title={ar ? 'عملاء الموقع' : 'Website Clients'} value={counts ? String(counts.clients) : '—'} />
+        <button type="button" className="text-start w-full rounded-xl" onClick={() => navigate('/erp/requests/products')}>
+          <StatCard icon={FileText} color={(counts?.requests ?? 0) > 0 ? 'orange' : 'green'} title={ar ? 'طلبات منتجات معلقة' : 'Pending Product Requests'} value={counts ? String(counts.requests) : '—'} />
+        </button>
+      </div>
+    </section>
+  );
+}
+
 type SalesPeriod = 1 | 7 | 30;
 type InvoiceMetric = {id:string; issue_date:string; total_amount:number; amount_paid:number};
 type ProductMetric = {quantity:number; product_variants: {id:string; sku:string; size:string; products: {id:string; name:string; name_ar:string|null; image_url:string|null}|null}|null};
@@ -280,6 +315,9 @@ export function ErpDashboard() {
             </section>
           </>
         )}
+
+        {/* Website Activity — only for management */}
+        {isManagement && <WebsiteActivitySection ar={lang === 'ar'} />}
 
         {/* Field Sales Summary — only for field_sales permission holders */}
         {showFieldSales && (
