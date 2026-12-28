@@ -41,6 +41,7 @@ const NAV: NavGroup[] = [
     key: 'inventory', labelKey: 'nav.inventory', icon: Warehouse,
     children: [
       { labelKey: 'nav.inventoryList',       path: '/erp/inventory',                          icon: Warehouse },
+      { labelKey: 'nav.warehouses',          path: '/erp/inventory/warehouses',               icon: Warehouse },
       { labelKey: 'nav.warehouseTransfers',  path: '/erp/inventory/warehouse-transfers',      icon: ArrowLeftRight },
       { labelKey: 'nav.stockAdjustments',   path: '/erp/inventory/stock-adjustments',         icon: Trash2 },
       { labelKey: 'nav.cycleCount',         path: '/erp/inventory/cycle-count',               icon: ClipboardList },

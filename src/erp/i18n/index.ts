@@ -21,6 +21,7 @@ const dict: Dict = {
   'nav.reports':        { en: 'Reports',             ar: 'التقارير' },
   // Navigation — sub-items
   'nav.inventoryList':       { en: 'Inventory',          ar: 'المخزون' },
+  'nav.warehouses':          { en: 'Manage Warehouses',   ar: 'إدارة المستودعات' },
   'nav.warehouseTransfers':  { en: 'Warehouse Transfers', ar: 'تحويلات المستودعات' },
   'nav.stockAdjustments':   { en: 'Stock Adjustments',  ar: 'تعديلات المخزون' },
   'nav.cycleCount':         { en: 'Cycle Count',         ar: 'الجرد الدوري' },
