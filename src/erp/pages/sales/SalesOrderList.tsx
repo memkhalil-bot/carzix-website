@@ -13,13 +13,13 @@ import { fetchSalesOrders, createSalesOrder, convertOrderToInvoice, createDnFrom
 import { reserveStock } from '../../api/inventory';
 import { fetchCustomers } from '../../api/customers';
 import { fetchAllVariants } from '../../api/products';
+import { fetchWarehouses } from '../../api/procurement';
 import type { SalesOrder } from '../../api/types';
 import { fmtQAR, fmtDate, todayISO } from '../../lib/format';
 import { useLocation } from 'wouter';
 
 interface LineItem { variant_id: string; quantity_ordered: number; unit_price: number; discount_pct: number; }
-
-const DEFAULT_WAREHOUSE = '00000000-0000-0000-0001-000000000001';
+interface Warehouse { id: string; name: string; name_ar: string | null; }
 
 export function SalesOrderList() {
   const { lang, isAr } = useLang();
@@ -27,6 +27,7 @@ export function SalesOrderList() {
   const [rows, setRows] = useState<SalesOrder[]>([]);
   const [customers, setCustomers] = useState<any[]>([]);
   const [variants, setVariants] = useState<any[]>([]);
+  const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
@@ -34,6 +35,7 @@ export function SalesOrderList() {
   const [dateTo, setDateTo] = useState('');
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [reserveTarget, setReserveTarget] = useState<SalesOrder | null>(null);
+  const [reserveWarehouseId, setReserveWarehouseId] = useState('');
   const [form, setForm] = useState({ customer_id: '', order_date: todayISO(), required_date: '', notes: '' });
   const [items, setItems] = useState<LineItem[]>([{ variant_id: '', quantity_ordered: 1, unit_price: 0, discount_pct: 0 }]);
   const [saving, setSaving] = useState(false);
@@ -48,8 +50,8 @@ export function SalesOrderList() {
 
   const load = () => {
     setLoading(true);
-    Promise.all([fetchSalesOrders(), fetchCustomers(), fetchAllVariants()])
-      .then(([so, c, v]) => { setRows(so); setCustomers(c); setVariants(v); })
+    Promise.all([fetchSalesOrders(), fetchCustomers(), fetchAllVariants(), fetchWarehouses()])
+      .then(([so, c, v, wh]) => { setRows(so); setCustomers(c); setVariants(v); setWarehouses(wh); })
       .catch(e => setMsg(e.message))
       .finally(() => setLoading(false));
   };
@@ -67,6 +69,8 @@ export function SalesOrderList() {
 
   const lineTotal = (i: LineItem) => i.quantity_ordered * i.unit_price * (1 - i.discount_pct / 100);
   const subtotal = items.reduce((s, i) => s + lineTotal(i), 0);
+  const selectedCustomer = customers.find(c => c.id === form.customer_id);
+  const creditLimitWarning = selectedCustomer?.credit_limit > 0 && subtotal > selectedCustomer.credit_limit;
   const updateLine = (i: number, patch: Partial<LineItem>) => setItems(p => p.map((l, idx) => idx === i ? { ...l, ...patch } : l));
   const addLine = () => setItems(p => [...p, { variant_id: '', quantity_ordered: 1, unit_price: 0, discount_pct: 0 }]);
   const removeLine = (i: number) => setItems(p => p.filter((_, idx) => idx !== i));
@@ -77,7 +81,12 @@ export function SalesOrderList() {
     if (!validItems.length) return;
     setSaving(true);
     try {
-      await createSalesOrder({ ...form, items: validItems });
+      await createSalesOrder({
+        customer_id: form.customer_id,
+        expected_delivery: form.required_date || undefined,
+        notes: form.notes || undefined,
+        items: validItems,
+      });
       setDrawerOpen(false);
       load();
     } catch (e: any) { setMsg(e.message); }
@@ -86,13 +95,16 @@ export function SalesOrderList() {
 
   const handleReserve = async () => {
     if (!reserveTarget) return;
+    const warehouseId = reserveWarehouseId || warehouses[0]?.id || '';
+    if (!warehouseId) { setMsg(isAr ? 'يرجى اختيار المستودع' : 'Please select a warehouse'); return; }
     setSaving(true);
     try {
       const lines = ((reserveTarget as any).sales_order_items as any[]) || [];
       for (const line of lines) {
-        await reserveStock({ orderItemId: line.id, warehouseId: DEFAULT_WAREHOUSE, quantity: line.quantity_ordered ?? line.quantity });
+        await reserveStock({ orderItemId: line.id, warehouseId, quantity: line.quantity_ordered ?? line.quantity });
       }
       setReserveTarget(null);
+      setReserveWarehouseId('');
       load();
     } catch (e: any) { setMsg(e.message); }
     finally { setSaving(false); }
@@ -222,7 +234,7 @@ export function SalesOrderList() {
               title={isAr ? 'إلى تاريخ' : 'To date'}
               className="rounded-lg border border-erp-border dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-erp-text dark:text-white focus:outline-none focus:ring-2 focus:ring-erp-primary" />
           </div>
-          <button onClick={() => { setForm({ customer_id: '', order_date: todayISO(), required_date: '', notes: '' }); setItems([{ variant_id: '', quantity_ordered: 1, unit_price: 0, discount_pct: 0 }]); setDrawerOpen(true); }}
+          <button onClick={() => { setForm({ customer_id: '', order_date: todayISO(), required_date: '', notes: '' }); setItems([{ variant_id: '', quantity_ordered: 1, unit_price: 0, discount_pct: 0 }]); setMsg(''); setDrawerOpen(true); }}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-erp-primary hover:bg-erp-primary-hover text-white text-sm font-medium">
             <Plus size={15} /> {lang === 'ar' ? 'أمر بيع جديد' : 'New Order'}
           </button>
@@ -230,9 +242,20 @@ export function SalesOrderList() {
         <DataTable data={filtered as any[]} columns={columns as any} keyField="id" loading={loading} emptyMessage={t('common.noData', lang)} stickyHeader defaultPageSize={25} exportFilename="sales-orders" lang={lang} />
       </div>
 
-      <ConfirmDialog open={!!reserveTarget} onClose={() => setReserveTarget(null)} onConfirm={handleReserve} loading={saving}
-        title={lang === 'ar' ? 'حجز المخزون' : 'Reserve Stock'}
-        message={lang === 'ar' ? `هل تريد حجز المخزون لأمر البيع ${reserveTarget?.order_number}؟` : `Reserve stock for order ${reserveTarget?.order_number}?`} />
+      <Drawer open={!!reserveTarget} onClose={() => { setReserveTarget(null); setReserveWarehouseId(''); }}
+        title={lang === 'ar' ? 'حجز المخزون' : 'Reserve Stock'} width="w-[380px]"
+        footer={<>
+          <button onClick={() => { setReserveTarget(null); setReserveWarehouseId(''); }} className="px-4 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg text-gray-700 dark:text-gray-300">{t('common.cancel', lang)}</button>
+          <button onClick={handleReserve} disabled={saving} className="px-4 py-2 text-sm bg-erp-primary hover:bg-erp-primary-hover text-white rounded-lg font-medium disabled:opacity-50">{saving ? t('common.loading', lang) : (isAr ? 'حجز' : 'Reserve')}</button>
+        </>}>
+        <div className="space-y-3">
+          <p className="text-sm text-erp-muted">{isAr ? `حجز مخزون أمر البيع ${reserveTarget?.order_number}` : `Reserve stock for order ${reserveTarget?.order_number}`}</p>
+          <FormField as="select" label={isAr ? 'المستودع' : 'Warehouse'} required value={reserveWarehouseId} onChange={e => setReserveWarehouseId(e.target.value)}>
+            <option value="">—</option>
+            {warehouses.map(w => <option key={w.id} value={w.id}>{isAr ? w.name_ar || w.name : w.name}</option>)}
+          </FormField>
+        </div>
+      </Drawer>
 
       <ConfirmDialog open={!!closingTarget} onClose={() => setClosingTarget(null)} onConfirm={handleClose} loading={closing}
         title={lang === 'ar' ? 'إغلاق الطلب' : 'Close Order'}
@@ -275,6 +298,12 @@ export function SalesOrderList() {
             <option value="">—</option>
             {customers.map(c => <option key={c.id} value={c.id}>{isAr ? c.name_ar || c.name : c.name}</option>)}
           </FormField>
+          {selectedCustomer?.credit_limit > 0 && (
+            <div className={`flex items-center gap-2 text-xs px-3 py-2 rounded-lg ${creditLimitWarning ? 'bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400' : 'bg-blue-50 dark:bg-blue-900/20 text-erp-muted'}`}>
+              {isAr ? `حد الائتمان: ${fmtQAR(selectedCustomer.credit_limit)}` : `Credit limit: ${fmtQAR(selectedCustomer.credit_limit)}`}
+              {creditLimitWarning && <span className="font-medium">{isAr ? ' — الطلب يتجاوز الحد!' : ' — Order exceeds limit!'}</span>}
+            </div>
+          )}
           <div className="grid grid-cols-2 gap-3">
             <FormField label={lang === 'ar' ? 'تاريخ الطلب' : 'Order Date'} type="date" value={form.order_date} onChange={e => setForm(p => ({ ...p, order_date: e.target.value }))} />
             <FormField label={lang === 'ar' ? 'تاريخ التسليم المطلوب' : 'Required Date'} type="date" value={form.required_date} onChange={e => setForm(p => ({ ...p, required_date: e.target.value }))} />

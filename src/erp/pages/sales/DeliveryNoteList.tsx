@@ -12,23 +12,23 @@ import { t } from '../../i18n';
 import { fetchDeliveryNotes, createDeliveryNote, dispatchDeliveryNote, confirmDeliveryPod } from '../../api/sales';
 import { fetchCustomers } from '../../api/customers';
 import { fetchAllVariants } from '../../api/products';
+import { fetchWarehouses } from '../../api/procurement';
 import type { DeliveryNote } from '../../api/types';
 import { fmtDate, todayISO } from '../../lib/format';
 import { printDeliveryNote } from '../../lib/vouchers';
 import { getCompanyDisplayName } from '../../api/settings';
-
-const DEFAULT_WAREHOUSE = '00000000-0000-0000-0001-000000000001';
 
 export function DeliveryNoteList() {
   const { lang, isAr } = useLang();
   const [rows, setRows] = useState<DeliveryNote[]>([]);
   const [customers, setCustomers] = useState<any[]>([]);
   const [variants, setVariants] = useState<any[]>([]);
+  const [warehouses, setWarehouses] = useState<{ id: string; name: string; name_ar: string | null }[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [dispatchTarget, setDispatchTarget] = useState<DeliveryNote | null>(null);
-  const [form, setForm] = useState({ customer_id: '', delivery_date: todayISO(), notes: '' });
+  const [form, setForm] = useState({ customer_id: '', warehouse_id: '', delivery_date: todayISO(), notes: '' });
   const [items, setItems] = useState<{ variant_id: string; quantity: number }[]>([{ variant_id: '', quantity: 1 }]);
   const [statusFilter, setStatusFilter] = useState('');
   const [dateFrom, setDateFrom] = useState('');
@@ -42,8 +42,8 @@ export function DeliveryNoteList() {
 
   const load = () => {
     setLoading(true);
-    Promise.all([fetchDeliveryNotes(), fetchCustomers(), fetchAllVariants()])
-      .then(([dn, c, v]) => { setRows(dn); setCustomers(c); setVariants(v); })
+    Promise.all([fetchDeliveryNotes(), fetchCustomers(), fetchAllVariants(), fetchWarehouses()])
+      .then(([dn, c, v, wh]) => { setRows(dn); setCustomers(c); setVariants(v); setWarehouses(wh); })
       .catch(e => setMsg(e.message))
       .finally(() => setLoading(false));
   };
@@ -67,11 +67,12 @@ export function DeliveryNoteList() {
     const customerRec = customers.find(c => c.id === form.customer_id);
     const customerName = customerRec ? (isAr ? customerRec.name_ar || customerRec.name : customerRec.name) : '';
     try {
+      const warehouseId = form.warehouse_id || warehouses[0]?.id || '';
       await createDeliveryNote({
         customer_id: form.customer_id,
         customer_name: customerName,
         dispatch_date: form.delivery_date,
-        warehouse_id: DEFAULT_WAREHOUSE,
+        warehouse_id: warehouseId,
         notes: form.notes || undefined,
         items: validItems.map(i => {
           const v = variants.find(vr => vr.id === i.variant_id);
@@ -187,7 +188,7 @@ export function DeliveryNoteList() {
               title={isAr ? 'إلى تاريخ' : 'To date'}
               className="rounded-lg border border-erp-border dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-erp-text dark:text-white focus:outline-none focus:ring-2 focus:ring-erp-primary" />
           </div>
-          <button onClick={() => { setForm({ customer_id: '', delivery_date: todayISO(), notes: '' }); setItems([{ variant_id: '', quantity: 1 }]); setDrawerOpen(true); }}
+          <button onClick={() => { setForm({ customer_id: '', warehouse_id: '', delivery_date: todayISO(), notes: '' }); setItems([{ variant_id: '', quantity: 1 }]); setDrawerOpen(true); }}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-erp-primary hover:bg-erp-primary-hover text-white text-sm font-medium">
             <Plus size={15} /> {lang === 'ar' ? 'مذكرة تسليم جديدة' : 'New Delivery Note'}
           </button>
@@ -240,7 +241,13 @@ export function DeliveryNoteList() {
             <option value="">—</option>
             {customers.map(c => <option key={c.id} value={c.id}>{isAr ? c.name_ar || c.name : c.name}</option>)}
           </FormField>
-          <FormField label={lang === 'ar' ? 'تاريخ التسليم' : 'Delivery Date'} type="date" value={form.delivery_date} onChange={e => setForm(p => ({ ...p, delivery_date: e.target.value }))} />
+          <div className="grid grid-cols-2 gap-3">
+            <FormField label={lang === 'ar' ? 'تاريخ التسليم' : 'Delivery Date'} type="date" value={form.delivery_date} onChange={e => setForm(p => ({ ...p, delivery_date: e.target.value }))} />
+            <FormField as="select" label={isAr ? 'المستودع' : 'Warehouse'} value={form.warehouse_id} onChange={e => setForm(p => ({ ...p, warehouse_id: e.target.value }))}>
+              <option value="">{isAr ? '— الافتراضي —' : '— Default —'}</option>
+              {warehouses.map(w => <option key={w.id} value={w.id}>{isAr ? w.name_ar || w.name : w.name}</option>)}
+            </FormField>
+          </div>
           <div>
             <div className="flex items-center justify-between mb-2">
               <p className="text-sm font-medium text-gray-700 dark:text-gray-300">{lang === 'ar' ? 'الأصناف' : 'Items'}</p>

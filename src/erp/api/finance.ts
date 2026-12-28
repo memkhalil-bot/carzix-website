@@ -10,7 +10,7 @@ export async function fetchExpenseCategories() {
 export async function fetchExpenses(): Promise<Expense[]> {
   const { data, error } = await supabase
     .from('expenses')
-    .select('*, expense_categories(id,name,name_ar)')
+    .select('*, expense_categories(id,name,name_ar), chart_of_accounts(id,code,name,name_ar), cost_centers(id,name,name_ar), suppliers(id,name,name_ar)')
     .order('expense_date', { ascending: false });
   if (error) throw error;
   return (data ?? []) as any;
@@ -19,6 +19,7 @@ export async function fetchExpenses(): Promise<Expense[]> {
 export async function createExpense(fields: {
   category_id: string; amount: number; expense_date: string;
   description: string; receipt_url?: string; reference?: string;
+  account_id?: string; cost_center_id?: string; supplier_id?: string;
 }): Promise<Expense> {
   const { data: num } = await supabase.rpc('next_document_number', { p_type: 'EXP' });
   const { data, error } = await supabase
@@ -30,6 +31,9 @@ export async function createExpense(fields: {
       expense_date: fields.expense_date,
       receipt_url: fields.receipt_url ?? null,
       reference: fields.reference ?? null,
+      account_id: fields.account_id ?? null,
+      cost_center_id: fields.cost_center_id ?? null,
+      supplier_id: fields.supplier_id ?? null,
     })
     .select()
     .single();
