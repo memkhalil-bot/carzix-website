@@ -17,6 +17,7 @@ export function canAccessPath(path: string, roles: string[], allowed: Permission
   if (path === '/erp/employees') return isFullAccess(roles) && allowed('employees','view');
   if (path.startsWith('/erp/hr')) return allowed('employees','view') && (isFullAccess(roles) || roles.includes('finance'));
   if (path.startsWith('/erp/assets')) return allowed('finance','view') && (isFullAccess(roles) || roles.includes('finance'));
+  if (path.startsWith('/erp/budgets')) return allowed('finance','view') && (isFullAccess(roles) || roles.includes('finance'));
   if (path.startsWith('/erp/settings')) return isFullAccess(roles) && allowed('settings','view');
   if (path === '/erp/suppliers') return allowed('procurement','view') && (isFullAccess(roles) || roles.includes('warehouse') || roles.includes('viewer'));
   if (path.startsWith('/erp/procurement')) return allowed('procurement','view') && (isFullAccess(roles) || roles.includes('warehouse') || roles.includes('viewer') || (roles.includes('finance') && path === '/erp/procurement/supplier-invoices'));

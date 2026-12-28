@@ -80,6 +80,13 @@ const dict: Dict = {
   'nav.assetsDepreciation':  { en: 'Depreciation Runs',   ar: 'تشغيل الإهلاك' },
   'nav.assetsDisposals':     { en: 'Asset Disposals',     ar: 'استبعاد الأصول' },
 
+  // Budgeting module
+  'nav.budgets':         { en: 'Budgets',          ar: 'الميزانيات' },
+  'nav.budgetDashboard': { en: 'Budget Overview',  ar: 'نظرة عامة على الميزانية' },
+  'nav.budgetList':      { en: 'Budget Plans',     ar: 'خطط الميزانية' },
+  'nav.budgetEditor':    { en: 'New Budget',       ar: 'ميزانية جديدة' },
+  'nav.costCenters':     { en: 'Cost Centers',     ar: 'مراكز التكلفة' },
+
   'nav.company':        { en: 'Company Settings',    ar: 'إعدادات الشركة' },
   'nav.permissions':    { en: 'Permissions',         ar: 'الصلاحيات' },
   'nav.approvalLimits': { en: 'Approval Limits',     ar: 'حدود الاعتماد' },

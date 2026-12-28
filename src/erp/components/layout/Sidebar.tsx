@@ -8,7 +8,7 @@ import {
   TrendingUp, Scale, Waves, Clock, Landmark, TrendingDown,
   MapPin, Briefcase, Percent, CalendarCheck,
   Smartphone, ArrowLeftRight, Archive, CheckSquare,
-  Trash2, ClipboardList, Bell,
+  Trash2, ClipboardList, Bell, PiggyBank, Building,
 } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useRoute, useLocation } from 'wouter';
@@ -104,6 +104,15 @@ const NAV: NavGroup[] = [
       { labelKey: 'nav.assetsList',        path: '/erp/assets/list',           icon: Package },
       { labelKey: 'nav.assetsDepreciation',path: '/erp/assets/depreciation',   icon: TrendingDown },
       { labelKey: 'nav.assetsDisposals',   path: '/erp/assets/disposals',      icon: Archive },
+    ],
+  },
+  {
+    key: 'budgets', labelKey: 'nav.budgets', icon: PiggyBank,
+    children: [
+      { labelKey: 'nav.budgetDashboard', path: '/erp/budgets',               icon: LayoutDashboard },
+      { labelKey: 'nav.budgetList',      path: '/erp/budgets/list',          icon: FileText },
+      { labelKey: 'nav.budgetEditor',    path: '/erp/budgets/editor',        icon: PiggyBank },
+      { labelKey: 'nav.costCenters',     path: '/erp/budgets/cost-centers',  icon: Building },
     ],
   },
   { key: 'approvals', labelKey: 'nav.approvals', icon: CheckSquare, path: '/erp/approvals' },
