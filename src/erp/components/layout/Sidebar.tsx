@@ -7,7 +7,7 @@ import {
   BookOpen, Building2, UserCog, PieChart, RotateCcw,
   TrendingUp, Scale, Waves, Clock, Landmark,
   MapPin, Briefcase, Percent, CalendarCheck,
-  Smartphone, ArrowLeftRight, Archive,
+  Smartphone, ArrowLeftRight, Archive, CheckSquare,
 } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useRoute, useLocation } from 'wouter';
@@ -85,6 +85,7 @@ const NAV: NavGroup[] = [
       { labelKey: 'nav.chartOfAccounts',path: '/erp/finance/chart-of-accounts',icon: PieChart },
     ],
   },
+  { key: 'approvals', labelKey: 'nav.approvals', icon: CheckSquare, path: '/erp/approvals' },
   {
     key: 'requests', labelKey: 'nav.requests', icon: MessageSquare,
     children: [

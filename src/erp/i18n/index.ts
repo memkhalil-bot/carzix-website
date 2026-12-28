@@ -62,6 +62,8 @@ const dict: Dict = {
   'nav.company':        { en: 'Company Settings',    ar: 'إعدادات الشركة' },
   'nav.permissions':    { en: 'Permissions',         ar: 'الصلاحيات' },
   'nav.approvalLimits': { en: 'Approval Limits',     ar: 'حدود الاعتماد' },
+  'nav.approvals':      { en: 'Approvals',           ar: 'الاعتمادات' },
+  'nav.auditLog':       { en: 'Audit Log',           ar: 'سجل المراجعة' },
 
   // Auth
   'auth.signIn':              { en: 'Sign In',                   ar: 'تسجيل الدخول' },
