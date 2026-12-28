@@ -178,10 +178,9 @@ export async function inspectReturn(
   if (error) throw error;
 }
 
-export async function processReturn(returnId: string): Promise<string | null> {
-  const { data, error } = await supabase.rpc('process_sales_return', { p_return_id: returnId });
+export async function processReturn(returnId: string): Promise<void> {
+  const { error } = await supabase.rpc('process_sales_return', { p_return_id: returnId });
   if (error) throw error;
-  return data as string | null;
 }
 
 export async function cancelReturn(returnId: string): Promise<void> {

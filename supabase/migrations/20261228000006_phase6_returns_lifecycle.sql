@@ -141,12 +141,10 @@ $$;
 GRANT EXECUTE ON FUNCTION public.inspect_sales_return(uuid, jsonb) TO authenticated;
 
 -- Step 8: process_sales_return  inspected → completed
--- Drop existing void version first (return type changes from void → uuid)
-DROP FUNCTION IF EXISTS public.process_sales_return(uuid);
-
 -- Creates a credit note and restocks accepted items
+-- Returns void to preserve existing function signature
 CREATE OR REPLACE FUNCTION public.process_sales_return(p_return_id uuid)
-RETURNS uuid
+RETURNS void
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
@@ -271,7 +269,6 @@ BEGIN
       updated_at     = now()
   WHERE id = p_return_id;
 
-  RETURN v_cn_id;
 END;
 $$;
 GRANT EXECUTE ON FUNCTION public.process_sales_return(uuid) TO authenticated;
