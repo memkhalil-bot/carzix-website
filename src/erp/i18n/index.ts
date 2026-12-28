@@ -67,6 +67,13 @@ const dict: Dict = {
   'nav.apAging':            { en: 'AP Aging',             ar: 'تقادم الذمم الدائنة' },
   'nav.generalLedger':      { en: 'General Ledger',       ar: 'دفتر الأستاذ العام' },
   'nav.bankReconciliation': { en: 'Bank Reconciliation',  ar: 'مطابقة البنك' },
+  // HR module
+  'nav.hr':             { en: 'Human Resources',     ar: 'الموارد البشرية' },
+  'nav.hrDashboard':    { en: 'HR Dashboard',        ar: 'لوحة HR' },
+  'nav.hrEmployees':    { en: 'Employee Records',    ar: 'بيانات الموظفين' },
+  'nav.leaves':         { en: 'Leave Management',    ar: 'إدارة الإجازات' },
+  'nav.payroll':        { en: 'Payroll',             ar: 'الرواتب' },
+
   'nav.company':        { en: 'Company Settings',    ar: 'إعدادات الشركة' },
   'nav.permissions':    { en: 'Permissions',         ar: 'الصلاحيات' },
   'nav.approvalLimits': { en: 'Approval Limits',     ar: 'حدود الاعتماد' },
