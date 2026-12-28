@@ -14,7 +14,7 @@ export async function fetchStockMovements(variantId?: string) {
   let q = supabase
     .from('inventory_transactions')
     .select('*, product_variants(id,size,sku,products(name,sku)), warehouses(name)')
-    .order('created_at', { ascending: false })
+    .order('performed_at', { ascending: false })
     .limit(200);
   if (variantId) q = q.eq('variant_id', variantId);
   const { data, error } = await q;

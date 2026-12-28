@@ -35,16 +35,22 @@ export async function createLandedCost(fields: {
   insurance_amount_usd?: number; other_amount_usd?: number;
   allocation_method?: string; notes?: string;
 }): Promise<LandedCost> {
-  const { data: num } = await supabase.rpc('next_document_number', { p_type: 'LC' });
+  const { data: num, error: numErr } = await supabase.rpc('next_document_number', { p_type: 'LC' });
+  if (numErr) throw numErr;
+  const freight = fields.freight_amount_usd ?? 0;
+  const customs = fields.customs_amount_usd ?? 0;
+  const insurance = fields.insurance_amount_usd ?? 0;
+  const other = fields.other_amount_usd ?? 0;
   const { data, error } = await supabase
     .from('landed_costs')
     .insert({
       lc_number: num, grn_id: fields.grn_id,
       description: fields.description,
-      freight_amount_usd: fields.freight_amount_usd ?? 0,
-      customs_amount_usd: fields.customs_amount_usd ?? 0,
-      insurance_amount_usd: fields.insurance_amount_usd ?? 0,
-      other_amount_usd: fields.other_amount_usd ?? 0,
+      freight_amount_usd: freight,
+      customs_amount_usd: customs,
+      insurance_amount_usd: insurance,
+      other_amount_usd: other,
+      total_amount_usd: freight + customs + insurance + other,
       allocation_method: fields.allocation_method ?? 'by_value',
       status: 'draft',
       notes: fields.notes ?? null,

@@ -149,7 +149,7 @@ export async function deletePurchaseOrder(id: string): Promise<void> {
 export async function fetchGoodsReceipt(id: string) {
   const { data, error } = await supabase
     .from('goods_receipts')
-    .select('*, suppliers(id,name,name_ar), purchase_orders(po_number), goods_receipt_lines(*, product_variants(size,sku,products(name,name_ar)))')
+    .select('*, suppliers(id,name,name_ar), purchase_orders(po_number), goods_receipt_items(*, product_variants(size,sku,products(name,name_ar)))')
     .eq('id', id)
     .single();
   if (error) throw error;
@@ -169,7 +169,7 @@ export async function fetchSupplierInvoice(id: string) {
 export async function fetchGoodsReceiptsByPO(poId: string): Promise<GoodsReceipt[]> {
   const { data, error } = await supabase
     .from('goods_receipts')
-    .select('*, goods_receipt_lines(*, product_variants(size,sku,products(name,name_ar)))')
+    .select('*, goods_receipt_items(*, product_variants(size,sku,products(name,name_ar)))')
     .eq('po_id', poId)
     .order('created_at', { ascending: false });
   if (error) throw error;

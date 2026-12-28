@@ -10,7 +10,7 @@ export async function fetchExpenseCategories() {
 export async function fetchExpense(id: string): Promise<Expense> {
   const { data, error } = await supabase
     .from('expenses')
-    .select('*, expense_categories(id,name,name_ar), chart_of_accounts(id,code,name,name_ar), cost_centers(id,name,name_ar), suppliers(id,name,name_ar)')
+    .select('*, expense_categories(id,name,name_ar)')
     .eq('id', id)
     .single();
   if (error) throw error;
@@ -31,7 +31,8 @@ export async function createExpense(fields: {
   description: string; receipt_url?: string; reference?: string;
   account_id?: string; cost_center_id?: string; supplier_id?: string;
 }): Promise<Expense> {
-  const { data: num } = await supabase.rpc('next_document_number', { p_type: 'EXP' });
+  const { data: num, error: numErr } = await supabase.rpc('next_document_number', { p_type: 'EXP' });
+  if (numErr) throw numErr;
   const { data, error } = await supabase
     .from('expenses')
     .insert({
