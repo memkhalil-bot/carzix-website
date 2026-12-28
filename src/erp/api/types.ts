@@ -5,8 +5,67 @@ export type ApprovalStatus = 'draft' | 'pending' | 'approved' | 'rejected' | 'ca
 export type PaymentSubStatus = 'pending' | 'verified' | 'approved' | 'rejected' | 'voided';
 export type PaymentMethod = 'bank_transfer' | 'cheque' | 'cash' | 'card';
 export type CurrencyCode = 'QAR' | 'USD' | 'EUR' | 'GBP';
-export type InventoryTxnType = 'purchase' | 'sale' | 'adjustment' | 'return' | 'opening_balance' | 'transfer';
+export type InventoryTxnType = 'purchase' | 'sale' | 'adjustment' | 'return' | 'opening_balance' | 'transfer' | 'write_off' | 'purchase_return';
+
+export type CycleCountStatus = 'draft' | 'in_progress' | 'completed' | 'cancelled';
+
+export interface CycleCount {
+  id: string;
+  count_number: string;
+  warehouse_id: string;
+  warehouse?: { id: string; name: string };
+  status: CycleCountStatus;
+  notes: string | null;
+  initiated_by: string | null;
+  completed_by: string | null;
+  completed_at: string | null;
+  created_at: string;
+  updated_at: string;
+  cycle_count_items?: CycleCountItem[];
+}
+
+export interface CycleCountItem {
+  id: string;
+  count_id: string;
+  variant_id: string;
+  product_variants?: {
+    id: string;
+    sku: string;
+    size: string | null;
+    products: { name: string; name_ar: string | null };
+  };
+  system_qty: number;
+  counted_qty: number | null;
+  notes: string | null;
+}
 export type CreditNoteReasonCode = 'return' | 'price_correction' | 'damaged_goods' | 'billing_error' | 'discount_adjustment' | 'other';
+
+export interface CustomerContact {
+  id: string;
+  customer_id: string;
+  full_name: string;
+  job_title: string | null;
+  phone: string | null;
+  email: string | null;
+  is_primary: boolean;
+  created_at: string;
+}
+
+export type ActivityType = 'call' | 'email' | 'meeting' | 'note' | 'task' | 'whatsapp';
+
+export interface CustomerActivity {
+  id: string;
+  customer_id: string;
+  activity_type: ActivityType;
+  subject: string;
+  body: string | null;
+  activity_date: string;
+  completed_at: string | null;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+  employees?: { id: string; full_name: string; full_name_ar: string | null } | null;
+}
 
 export interface Category { id: string; name: string; name_ar: string | null; }
 
@@ -102,6 +161,12 @@ export interface Quotation {
   status: ApprovalStatus; expiry_date: string | null;
   subtotal: number; total_amount: number; notes: string | null; created_at: string;
   customers?: Customer;
+  // Customer portal fields
+  portal_token?: string | null;
+  portal_viewed_at?: string | null;
+  portal_responded_at?: string | null;
+  portal_response?: 'accepted' | 'rejected' | null;
+  portal_rejection_reason?: string | null;
 }
 
 export interface SalesOrder {

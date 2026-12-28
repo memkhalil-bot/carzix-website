@@ -5,9 +5,10 @@ import {
   ChevronDown, FileText, Receipt, CreditCard, FlaskConical,
   Tag, ArrowDownToLine, Boxes, Layers, Target, Globe,
   BookOpen, Building2, UserCog, PieChart, RotateCcw,
-  TrendingUp, Scale, Waves, Clock, Landmark,
+  TrendingUp, Scale, Waves, Clock, Landmark, TrendingDown,
   MapPin, Briefcase, Percent, CalendarCheck,
-  Smartphone, ArrowLeftRight, Archive,
+  Smartphone, ArrowLeftRight, Archive, CheckSquare,
+  Trash2, ClipboardList, Bell, PiggyBank, Building,
 } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useRoute, useLocation } from 'wouter';
@@ -35,7 +36,16 @@ const NAV: NavGroup[] = [
       { labelKey: 'nav.dilution',      path: '/erp/products/dilution',  icon: FlaskConical },
     ],
   },
-  { key: 'inventory',  labelKey: 'nav.inventory',  icon: Warehouse, path: '/erp/inventory' },
+  {
+    key: 'inventory', labelKey: 'nav.inventory', icon: Warehouse,
+    children: [
+      { labelKey: 'nav.inventoryList',       path: '/erp/inventory',                          icon: Warehouse },
+      { labelKey: 'nav.warehouseTransfers',  path: '/erp/inventory/warehouse-transfers',      icon: ArrowLeftRight },
+      { labelKey: 'nav.stockAdjustments',   path: '/erp/inventory/stock-adjustments',         icon: Trash2 },
+      { labelKey: 'nav.cycleCount',         path: '/erp/inventory/cycle-count',               icon: ClipboardList },
+      { labelKey: 'nav.reorderAlerts',      path: '/erp/inventory/reorder-alerts',            icon: Bell },
+    ],
+  },
   { key: 'customers',  labelKey: 'nav.customers',  icon: Users,     path: '/erp/customers' },
   { key: 'suppliers',  labelKey: 'nav.suppliers',  icon: Building2, path: '/erp/suppliers' },
   {
@@ -47,8 +57,10 @@ const NAV: NavGroup[] = [
       { labelKey: 'nav.salesInvoices', path: '/erp/sales/invoices',       icon: Receipt },
       { labelKey: 'nav.deliveryNotes', path: '/erp/sales/delivery-notes', icon: Boxes },
       { labelKey: 'nav.payments',      path: '/erp/sales/payments',       icon: CreditCard },
-      { labelKey: 'nav.targets',       path: '/erp/sales/targets',        icon: Target },
-      { labelKey: 'nav.returns',        path: '/erp/sales/returns',        icon: RotateCcw },
+      { labelKey: 'nav.targets',          path: '/erp/sales/targets',           icon: Target },
+      { labelKey: 'nav.returns',          path: '/erp/sales/returns',           icon: RotateCcw },
+      { labelKey: 'nav.commissionRules',  path: '/erp/commission/rules',        icon: Percent },
+      { labelKey: 'nav.commissionPeriods',path: '/erp/commission/periods',      icon: CalendarCheck },
     ],
   },
   {
@@ -85,6 +97,25 @@ const NAV: NavGroup[] = [
       { labelKey: 'nav.chartOfAccounts',path: '/erp/finance/chart-of-accounts',icon: PieChart },
     ],
   },
+  {
+    key: 'assets', labelKey: 'nav.assets', icon: Landmark,
+    children: [
+      { labelKey: 'nav.assetsDashboard',   path: '/erp/assets',               icon: LayoutDashboard },
+      { labelKey: 'nav.assetsList',        path: '/erp/assets/list',           icon: Package },
+      { labelKey: 'nav.assetsDepreciation',path: '/erp/assets/depreciation',   icon: TrendingDown },
+      { labelKey: 'nav.assetsDisposals',   path: '/erp/assets/disposals',      icon: Archive },
+    ],
+  },
+  {
+    key: 'budgets', labelKey: 'nav.budgets', icon: PiggyBank,
+    children: [
+      { labelKey: 'nav.budgetDashboard', path: '/erp/budgets',               icon: LayoutDashboard },
+      { labelKey: 'nav.budgetList',      path: '/erp/budgets/list',          icon: FileText },
+      { labelKey: 'nav.budgetEditor',    path: '/erp/budgets/editor',        icon: PiggyBank },
+      { labelKey: 'nav.costCenters',     path: '/erp/budgets/cost-centers',  icon: Building },
+    ],
+  },
+  { key: 'approvals', labelKey: 'nav.approvals', icon: CheckSquare, path: '/erp/approvals' },
   {
     key: 'requests', labelKey: 'nav.requests', icon: MessageSquare,
     children: [

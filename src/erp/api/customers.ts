@@ -21,10 +21,24 @@ export async function upsertCustomer(customer: Partial<Customer>): Promise<Custo
   if (!customer.name?.trim()) throw new Error('Name is required');
   const { id, name, name_ar, type, cr_number, vat_number, phone, email, address_line1, address_line2, city, country, credit_limit, payment_terms, price_tier_id, is_active, notes } = customer;
   const payload = { name, name_ar, type, cr_number, vat_number, phone, email, address_line1, address_line2, city, country, credit_limit, payment_terms, price_tier_id, is_active, notes };
-  const query = id
-    ? supabase.from('customers').update(payload).eq('id', id)
-    : supabase.from('customers').insert({ ...payload, customer_number: 'CUS-' + crypto.randomUUID().replace(/-/g, '').slice(0, 6).toUpperCase() });
-  const { data, error } = await query.select().single();
+
+  if (id) {
+    const { data, error } = await supabase.from('customers').update(payload).eq('id', id).select().single();
+    if (error) throw error;
+    return data;
+  }
+
+  // Sequential customer number: CUS-00001
+  const { data: numData, error: numErr } = await supabase.rpc('next_document_number', { p_type: 'CUS' });
+  if (numErr) {
+    // Fallback to random if sequence not yet available (migration pending)
+    const fallbackNum = 'CUS-' + crypto.randomUUID().replace(/-/g, '').slice(0, 6).toUpperCase();
+    const { data, error } = await supabase.from('customers').insert({ ...payload, customer_number: fallbackNum }).select().single();
+    if (error) throw error;
+    return data;
+  }
+
+  const { data, error } = await supabase.from('customers').insert({ ...payload, customer_number: numData as string }).select().single();
   if (error) throw error;
   return data;
 }

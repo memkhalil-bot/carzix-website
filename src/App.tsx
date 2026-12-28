@@ -15,6 +15,7 @@ const Partners       = lazy(() => import("@/pages/Partners"));
 const Contact        = lazy(() => import("@/pages/Contact"));
 const PrivacyPolicy  = lazy(() => import("@/pages/PrivacyPolicy"));
 const Terms          = lazy(() => import("@/pages/Terms"));
+const QuotePortal    = lazy(() => import("@/pages/portal/QuotePortal"));
 
 function OpenErp() {
   useEffect(()=>{window.location.replace("https://erp.carzix.qa/erp");},[]);
@@ -27,6 +28,8 @@ export default function App() {
       <Route path="/erp(.*)" component={ErpApp} />
 
       <Route path="/admin(.*)" component={OpenErp} />
+      {/* Customer portal — public, no auth, no marketing wrapper */}
+      <Route path="/portal/:token" component={QuotePortal} />
       <Route>
         <LanguageProvider>
           <div className="min-h-screen flex flex-col bg-black">

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Plus, Truck, Printer } from 'lucide-react';
+import { Plus, Truck, Printer, CheckCircle2 } from 'lucide-react';
 import { Shell } from '../../components/layout/Shell';
 import { DataTable, type Column } from '../../components/ui/DataTable';
 import { StatusPill } from '../../components/ui/StatusPill';
@@ -9,7 +9,7 @@ import { FormField } from '../../components/ui/FormField';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { useLang } from '../../contexts/LangContext';
 import { t } from '../../i18n';
-import { fetchDeliveryNotes, createDeliveryNote, dispatchDeliveryNote } from '../../api/sales';
+import { fetchDeliveryNotes, createDeliveryNote, dispatchDeliveryNote, confirmDeliveryPod } from '../../api/sales';
 import { fetchCustomers } from '../../api/customers';
 import { fetchAllVariants } from '../../api/products';
 import type { DeliveryNote } from '../../api/types';
@@ -35,6 +35,10 @@ export function DeliveryNoteList() {
   const [dateTo, setDateTo] = useState('');
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState('');
+  const [podTarget, setPodTarget] = useState<DeliveryNote | null>(null);
+  const [podReceivedBy, setPodReceivedBy] = useState('');
+  const [podNotes, setPodNotes] = useState('');
+  const [confirmingPod, setConfirmingPod] = useState(false);
 
   const load = () => {
     setLoading(true);
@@ -91,6 +95,19 @@ export function DeliveryNoteList() {
     finally { setSaving(false); }
   };
 
+  const handleConfirmPod = async () => {
+    if (!podTarget) return;
+    setConfirmingPod(true);
+    try {
+      await confirmDeliveryPod({ dnId: podTarget.id, receivedBy: podReceivedBy || undefined, notes: podNotes || undefined });
+      setPodTarget(null);
+      setPodReceivedBy('');
+      setPodNotes('');
+      load();
+    } catch (e: any) { setMsg(e.message); }
+    finally { setConfirmingPod(false); }
+  };
+
   const columns: Column<DeliveryNote>[] = [
     { key: 'id', header: lang === 'ar' ? 'رقم التسليم' : 'DN #', sortable: false, render: r => (r as any).dn_number || '—' },
     { key: 'customer_id', header: t('sales.customer', lang), render: r => { const c = r.customers as any; return isAr ? c?.name_ar || c?.name || '—' : c?.name || '—'; } },
@@ -104,6 +121,12 @@ export function DeliveryNoteList() {
             <button onClick={e => { e.stopPropagation(); setDispatchTarget(r); }}
               className="inline-flex items-center gap-1 text-xs text-erp-primary hover:underline">
               <Truck size={12} />{lang === 'ar' ? 'إرسال' : 'Dispatch'}
+            </button>
+          )}
+          {r.status === 'dispatched' && (
+            <button onClick={e => { e.stopPropagation(); setPodReceivedBy(''); setPodNotes(''); setPodTarget(r); }}
+              className="inline-flex items-center gap-1 text-xs text-green-600 hover:underline">
+              <CheckCircle2 size={12} />{lang === 'ar' ? 'تأكيد التسليم' : 'Confirm Delivery'}
             </button>
           )}
           <button
@@ -175,6 +198,37 @@ export function DeliveryNoteList() {
       <ConfirmDialog open={!!dispatchTarget} onClose={() => setDispatchTarget(null)} onConfirm={handleDispatch} loading={saving}
         title={lang === 'ar' ? 'تأكيد الإرسال' : 'Confirm Dispatch'}
         message={lang === 'ar' ? `إرسال مذكرة ${(dispatchTarget as any)?.dn_number}؟ سيتم خصم المخزون.` : `Dispatch ${(dispatchTarget as any)?.dn_number}? Inventory will be deducted.`} />
+
+      <Drawer open={!!podTarget} onClose={() => setPodTarget(null)}
+        title={lang === 'ar' ? 'تأكيد التسليم (إيصال الاستلام)' : 'Confirm Delivery (Proof of Delivery)'} width="w-[420px]"
+        footer={<>
+          <button onClick={() => setPodTarget(null)}
+            className="px-4 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg text-gray-700 dark:text-gray-300">
+            {t('common.cancel', lang)}
+          </button>
+          <button onClick={handleConfirmPod} disabled={confirmingPod}
+            className="px-4 py-2 text-sm bg-erp-primary hover:bg-erp-primary-hover text-white rounded-lg font-medium disabled:opacity-50">
+            {confirmingPod ? t('common.loading', lang) : (lang === 'ar' ? 'تأكيد التسليم' : 'Confirm Delivery')}
+          </button>
+        </>}>
+        <div className="space-y-4">
+          <p className="text-sm text-erp-muted">
+            {lang === 'ar'
+              ? `تأكيد تسليم المذكرة ${(podTarget as any)?.dn_number}.`
+              : `Confirm delivery of note ${(podTarget as any)?.dn_number}.`}
+          </p>
+          <FormField as="custom" label={lang === 'ar' ? 'اسم المستلم' : 'Received By'}>
+            <input type="text" value={podReceivedBy} onChange={e => setPodReceivedBy(e.target.value)}
+              placeholder={lang === 'ar' ? 'اختياري' : 'Optional'}
+              className="w-full border border-erp-border dark:border-gray-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-gray-800 text-erp-text dark:text-white focus:outline-none focus:ring-2 focus:ring-erp-primary" />
+          </FormField>
+          <FormField as="custom" label={lang === 'ar' ? 'ملاحظات التسليم' : 'Delivery Notes'}>
+            <textarea value={podNotes} onChange={e => setPodNotes(e.target.value)} rows={3}
+              placeholder={lang === 'ar' ? 'اختياري' : 'Optional'}
+              className="w-full border border-erp-border dark:border-gray-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-gray-800 text-erp-text dark:text-white focus:outline-none focus:ring-2 focus:ring-erp-primary resize-none" />
+          </FormField>
+        </div>
+      </Drawer>
 
       <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)} title={lang === 'ar' ? 'مذكرة تسليم جديدة' : 'New Delivery Note'} width="w-[560px]"
         footer={<>

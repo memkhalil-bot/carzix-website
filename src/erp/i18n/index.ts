@@ -17,6 +17,11 @@ const dict: Dict = {
   'nav.settings':       { en: 'Settings',            ar: 'الإعدادات' },
   'nav.reports':        { en: 'Reports',             ar: 'التقارير' },
   // Navigation — sub-items
+  'nav.inventoryList':       { en: 'Inventory',          ar: 'المخزون' },
+  'nav.warehouseTransfers':  { en: 'Warehouse Transfers', ar: 'تحويلات المستودعات' },
+  'nav.stockAdjustments':   { en: 'Stock Adjustments',  ar: 'تعديلات المخزون' },
+  'nav.cycleCount':         { en: 'Cycle Count',         ar: 'الجرد الدوري' },
+  'nav.reorderAlerts':      { en: 'Reorder Alerts',      ar: 'تنبيهات إعادة الطلب' },
   'nav.productList':    { en: 'Product List',        ar: 'قائمة المنتجات' },
   'nav.pricelist':      { en: 'Price List',          ar: 'قائمة الأسعار' },
   'nav.dilution':       { en: 'Dilution Calc',       ar: 'حساب التخفيف' },
@@ -46,6 +51,9 @@ const dict: Dict = {
   'nav.expenses':       { en: 'Expenses',            ar: 'المصاريف' },
   'nav.creditNotes':    { en: 'Credit Notes',        ar: 'إشعارات الدائن' },
   'nav.commissions':    { en: 'Commissions',         ar: 'العمولات' },
+  'nav.commissionRules':   { en: 'Commission Rules',    ar: 'قواعد العمولات' },
+  'nav.commissionPeriods': { en: 'Commission Periods',  ar: 'فترات العمولات' },
+  'nav.commissionEarnings':{ en: 'Commission Earnings', ar: 'تفاصيل العمولات' },
   'nav.journals':       { en: 'Journal Entries',     ar: 'قيود اليومية' },
   'nav.chartOfAccounts':{ en: 'Chart of Accounts',  ar: 'دليل الحسابات' },
   'nav.productRequests':{ en: 'Product Requests',    ar: 'طلبات المنتجات' },
@@ -59,9 +67,32 @@ const dict: Dict = {
   'nav.apAging':            { en: 'AP Aging',             ar: 'تقادم الذمم الدائنة' },
   'nav.generalLedger':      { en: 'General Ledger',       ar: 'دفتر الأستاذ العام' },
   'nav.bankReconciliation': { en: 'Bank Reconciliation',  ar: 'مطابقة البنك' },
+  // HR module
+  'nav.hr':             { en: 'Human Resources',     ar: 'الموارد البشرية' },
+  'nav.hrDashboard':    { en: 'HR Dashboard',        ar: 'لوحة HR' },
+  'nav.hrEmployees':    { en: 'Employee Records',    ar: 'بيانات الموظفين' },
+  'nav.leaves':         { en: 'Leave Management',    ar: 'إدارة الإجازات' },
+  'nav.payroll':        { en: 'Payroll',             ar: 'الرواتب' },
+  // Fixed Assets module
+  'nav.assets':              { en: 'Fixed Assets',        ar: 'الأصول الثابتة' },
+  'nav.assetsDashboard':     { en: 'Assets Dashboard',    ar: 'لوحة الأصول' },
+  'nav.assetsList':          { en: 'Asset Register',      ar: 'سجل الأصول' },
+  'nav.assetsDepreciation':  { en: 'Depreciation Runs',   ar: 'تشغيل الإهلاك' },
+  'nav.assetsDisposals':     { en: 'Asset Disposals',     ar: 'استبعاد الأصول' },
+
+  // Budgeting module
+  'nav.budgets':         { en: 'Budgets',          ar: 'الميزانيات' },
+  'nav.budgetDashboard': { en: 'Budget Overview',  ar: 'نظرة عامة على الميزانية' },
+  'nav.budgetList':      { en: 'Budget Plans',     ar: 'خطط الميزانية' },
+  'nav.budgetEditor':    { en: 'New Budget',       ar: 'ميزانية جديدة' },
+  'nav.costCenters':     { en: 'Cost Centers',     ar: 'مراكز التكلفة' },
+
   'nav.company':        { en: 'Company Settings',    ar: 'إعدادات الشركة' },
   'nav.permissions':    { en: 'Permissions',         ar: 'الصلاحيات' },
   'nav.approvalLimits': { en: 'Approval Limits',     ar: 'حدود الاعتماد' },
+  'nav.approvals':      { en: 'Approvals',           ar: 'الاعتمادات' },
+  'nav.auditLog':       { en: 'Audit Log',           ar: 'سجل المراجعة' },
+  'nav.customerDetail': { en: 'Customer Profile',    ar: 'ملف العميل' },
 
   // Auth
   'auth.signIn':              { en: 'Sign In',                   ar: 'تسجيل الدخول' },

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Plus, Printer, Trash2, ArrowRight, Mail, Phone } from 'lucide-react';
+import { Plus, Printer, Trash2, ArrowRight, Mail, Phone, Link2 } from 'lucide-react';
 import { useSearch, useLocation, Link } from 'wouter';
 import { useAuth } from '../../contexts/AuthContext';
 import { fetchProductRequests } from '../../api/website';
@@ -63,6 +63,7 @@ export function QuotationList() {
   const [deleting, setDeleting] = useState(false);
   const [printing, setPrinting] = useState<string | null>(null);
   const [converting, setConverting] = useState<string | null>(null);
+  const [copiedPortal, setCopiedPortal] = useState<string | null>(null);
 
   const load = () => {
     setLoading(true);
@@ -208,6 +209,16 @@ export function QuotationList() {
     { key: 'issue_date', header: t('sales.issueDate', lang), render: r => fmtDate((r as any).created_at) },
     { key: 'expiry_date', header: lang === 'ar' ? 'تاريخ الانتهاء' : 'Expiry', render: r => (r as any).valid_until ? fmtDate((r as any).valid_until) : '—' },
     { key: 'status', header: t('common.status', lang), render: r => <StatusPill status={r.status} lang={lang} /> },
+    {
+      key: 'portal_response', header: isAr ? 'بوابة العميل' : 'Portal',
+      render: r => {
+        const rr = r as any;
+        if (rr.portal_response === 'accepted') return <StatusPill status="portal_accepted" lang={lang} />;
+        if (rr.portal_response === 'rejected') return <StatusPill status="portal_rejected" lang={lang} />;
+        if (rr.portal_viewed_at) return <StatusPill status="portal_viewed" lang={lang} />;
+        return <span className="text-erp-muted text-xs">—</span>;
+      },
+    },
     { key: 'total_amount', header: t('common.total', lang), align: 'right', render: r => fmtQAR(r.total_amount || 0) },
     { key: 'id', header: t('common.actions', lang), hideable: false, render: r => {
       const cust = customers.find(c => c.id === r.customer_id);
@@ -252,6 +263,22 @@ export function QuotationList() {
               ? <span className="w-3 h-3 border-2 border-green-700 border-t-transparent rounded-full animate-spin" />
               : <ArrowRight size={14} />}
             {isAr ? 'أمر بيع' : 'To Order'}
+          </button>
+        )}
+        {(r as any).portal_token && (
+          <button type="button"
+            onClick={e => {
+              e.stopPropagation();
+              const link = `${window.location.origin}/portal/${(r as any).portal_token}`;
+              navigator.clipboard.writeText(link).then(() => {
+                setCopiedPortal(r.id);
+                setTimeout(() => setCopiedPortal(id => id === r.id ? null : id), 2000);
+              }).catch(() => {});
+            }}
+            className="inline-flex items-center gap-1 text-erp-muted hover:text-erp-primary text-xs"
+            title={isAr ? 'نسخ رابط البوابة' : 'Copy portal link'}>
+            <Link2 size={14} />
+            {copiedPortal === r.id ? (isAr ? 'تم النسخ!' : 'Copied!') : (isAr ? 'رابط' : 'Link')}
           </button>
         )}
         {canDelete && r.status === 'draft' && (

@@ -54,6 +54,23 @@ import { RepWorkspace } from './pages/field-sales/RepWorkspace';
 import { RepMobileInvoice } from './pages/field-sales/RepMobileInvoice';
 import { RepStockView } from './pages/field-sales/RepStockView';
 import { StockTransferManager } from './pages/field-sales/StockTransferManager';
+import { ApprovalsPage } from './pages/approvals/ApprovalsPage';
+import { CustomerDetail } from './pages/crm/CustomerDetail';
+import { CommissionRules } from './pages/sales/CommissionRules';
+import { CommissionPeriods } from './pages/sales/CommissionPeriods';
+import { CommissionEarnings } from './pages/sales/CommissionEarnings';
+import { WarehouseTransfers } from './pages/inventory/WarehouseTransfers';
+import { StockAdjustments } from './pages/inventory/StockAdjustments';
+import { CycleCount } from './pages/inventory/CycleCount';
+import { ReorderAlerts } from './pages/inventory/ReorderAlerts';
+import { AssetDashboard } from './pages/assets/AssetDashboard';
+import { AssetList } from './pages/assets/AssetList';
+import { AssetDepreciation } from './pages/assets/AssetDepreciation';
+import { AssetDisposals } from './pages/assets/AssetDisposals';
+import { BudgetDashboard } from './pages/budgets/BudgetDashboard';
+import { BudgetList } from './pages/budgets/BudgetList';
+import { BudgetEditor } from './pages/budgets/BudgetEditor';
+import { CostCenterList } from './pages/budgets/CostCenterList';
 
 // Route-level permission guard wrappers — UI supplement; backend RLS is authoritative.
 function G({ component: Comp, resource, action = 'view' }: {
@@ -164,6 +181,10 @@ function GuardedRoutes() {
 
       {/* Inventory */}
       <Route path="/erp/inventory">{() => <G component={InventoryList} resource="inventory" />}</Route>
+      <Route path="/erp/inventory/warehouse-transfers">{() => <G component={WarehouseTransfers} resource="inventory" />}</Route>
+      <Route path="/erp/inventory/stock-adjustments">{() => <G component={StockAdjustments} resource="inventory" />}</Route>
+      <Route path="/erp/inventory/cycle-count">{() => <G component={CycleCount} resource="inventory" />}</Route>
+      <Route path="/erp/inventory/reorder-alerts">{() => <G component={ReorderAlerts} resource="inventory" />}</Route>
 
       {/* Products */}
       <Route path="/erp/products">{() => <G component={ProductList} resource="products" />}</Route>
@@ -172,6 +193,7 @@ function GuardedRoutes() {
 
       {/* Customers & Suppliers */}
       <Route path="/erp/customers">{() => <G component={CustomerList} resource="customers" />}</Route>
+      <Route path="/erp/customers/:id">{() => <G component={CustomerDetail} resource="customers" />}</Route>
       <Route path="/erp/suppliers">{() => <G component={SupplierList} resource="procurement" />}</Route>
 
       {/* Procurement */}
@@ -189,6 +211,11 @@ function GuardedRoutes() {
       <Route path="/erp/sales/payments">{() => <G component={PaymentSubmissionList} resource="sales" />}</Route>
       <Route path="/erp/sales/targets">{() => <G component={SalesTargets} resource="sales" />}</Route>
       <Route path="/erp/sales/returns">{() => <G component={SalesReturnList} resource="sales" />}</Route>
+
+      {/* Commission Engine */}
+      <Route path="/erp/commission/rules">{() => <G component={CommissionRules} resource="sales" />}</Route>
+      <Route path="/erp/commission/periods">{() => <G component={CommissionPeriods} resource="sales" />}</Route>
+      <Route path="/erp/commission/earnings/:periodId">{() => <G component={CommissionEarnings} resource="sales" />}</Route>
 
       {/* Finance */}
       <Route path="/erp/finance/expenses">{() => <G component={ExpenseList} resource="finance" />}</Route>
@@ -218,9 +245,25 @@ function GuardedRoutes() {
       <Route path="/erp/field-sales/my-stock">{() => <G component={RepStockView} resource="field_sales" />}</Route>
       <Route path="/erp/field-sales/stock-transfers">{() => <G component={StockTransferManager} resource="field_sales" />}</Route>
 
+      {/* Fixed Assets */}
+      <Route path="/erp/assets">{() => <G component={AssetDashboard} resource="finance" />}</Route>
+      <Route path="/erp/assets/list">{() => <G component={AssetList} resource="finance" />}</Route>
+      <Route path="/erp/assets/depreciation">{() => <G component={AssetDepreciation} resource="finance" />}</Route>
+      <Route path="/erp/assets/disposals">{() => <G component={AssetDisposals} resource="finance" />}</Route>
+
+      {/* Budgets & Cost Control */}
+      <Route path="/erp/budgets">{() => <G component={BudgetDashboard} resource="finance" />}</Route>
+      <Route path="/erp/budgets/list">{() => <G component={BudgetList} resource="finance" />}</Route>
+      <Route path="/erp/budgets/editor">{() => <G component={BudgetEditor} resource="finance" action="create" />}</Route>
+      <Route path="/erp/budgets/editor/:id">{() => <G component={BudgetEditor} resource="finance" />}</Route>
+      <Route path="/erp/budgets/cost-centers">{() => <G component={CostCenterList} resource="finance" />}</Route>
+
       {/* Website Requests */}
       <Route path="/erp/requests/products">{() => <G component={ProductRequests} resource="website" />}</Route>
       <Route path="/erp/requests/messages">{() => <G component={ContactMessages} resource="website" />}</Route>
+
+      {/* Approvals */}
+      <Route path="/erp/approvals">{() => <G component={ApprovalsPage} resource="finance" />}</Route>
 
       {/* Settings */}
       <Route path="/erp/settings">{() => <G component={CompanySettings} resource="settings" />}</Route>
