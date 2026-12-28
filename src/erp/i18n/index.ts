@@ -19,6 +19,9 @@ const dict: Dict = {
   // Navigation — sub-items
   'nav.inventoryList':       { en: 'Inventory',          ar: 'المخزون' },
   'nav.warehouseTransfers':  { en: 'Warehouse Transfers', ar: 'تحويلات المستودعات' },
+  'nav.stockAdjustments':   { en: 'Stock Adjustments',  ar: 'تعديلات المخزون' },
+  'nav.cycleCount':         { en: 'Cycle Count',         ar: 'الجرد الدوري' },
+  'nav.reorderAlerts':      { en: 'Reorder Alerts',      ar: 'تنبيهات إعادة الطلب' },
   'nav.productList':    { en: 'Product List',        ar: 'قائمة المنتجات' },
   'nav.pricelist':      { en: 'Price List',          ar: 'قائمة الأسعار' },
   'nav.dilution':       { en: 'Dilution Calc',       ar: 'حساب التخفيف' },

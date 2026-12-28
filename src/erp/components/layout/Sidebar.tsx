@@ -8,6 +8,7 @@ import {
   TrendingUp, Scale, Waves, Clock, Landmark,
   MapPin, Briefcase, Percent, CalendarCheck,
   Smartphone, ArrowLeftRight, Archive, CheckSquare,
+  Trash2, ClipboardList, Bell,
 } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useRoute, useLocation } from 'wouter';
@@ -38,8 +39,11 @@ const NAV: NavGroup[] = [
   {
     key: 'inventory', labelKey: 'nav.inventory', icon: Warehouse,
     children: [
-      { labelKey: 'nav.inventoryList',       path: '/erp/inventory',                        icon: Warehouse },
-      { labelKey: 'nav.warehouseTransfers',  path: '/erp/inventory/warehouse-transfers',    icon: ArrowLeftRight },
+      { labelKey: 'nav.inventoryList',       path: '/erp/inventory',                          icon: Warehouse },
+      { labelKey: 'nav.warehouseTransfers',  path: '/erp/inventory/warehouse-transfers',      icon: ArrowLeftRight },
+      { labelKey: 'nav.stockAdjustments',   path: '/erp/inventory/stock-adjustments',         icon: Trash2 },
+      { labelKey: 'nav.cycleCount',         path: '/erp/inventory/cycle-count',               icon: ClipboardList },
+      { labelKey: 'nav.reorderAlerts',      path: '/erp/inventory/reorder-alerts',            icon: Bell },
     ],
   },
   { key: 'customers',  labelKey: 'nav.customers',  icon: Users,     path: '/erp/customers' },
