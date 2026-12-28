@@ -46,7 +46,7 @@ CREATE TABLE IF NOT EXISTS public.cycle_counts (
 
 CREATE TRIGGER cycle_counts_updated_at
   BEFORE UPDATE ON public.cycle_counts
-  FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
+  FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
 
 ALTER TABLE public.cycle_counts ENABLE ROW LEVEL SECURITY;
 
@@ -102,8 +102,8 @@ BEGIN
       v_prefix := 'QUO-';
     WHEN 'SO' THEN
       UPDATE company_settings
-         SET next_so_number = next_so_number + 1
-       RETURNING next_so_number - 1 INTO v_number;
+         SET next_sales_order_number = next_sales_order_number + 1
+       RETURNING next_sales_order_number - 1 INTO v_number;
       v_prefix := 'SO-';
     WHEN 'PO' THEN
       UPDATE company_settings
