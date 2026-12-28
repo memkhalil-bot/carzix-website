@@ -55,6 +55,7 @@ import { RepMobileInvoice } from './pages/field-sales/RepMobileInvoice';
 import { RepStockView } from './pages/field-sales/RepStockView';
 import { StockTransferManager } from './pages/field-sales/StockTransferManager';
 import { ApprovalsPage } from './pages/approvals/ApprovalsPage';
+import { CustomerDetail } from './pages/crm/CustomerDetail';
 import { WarehouseTransfers } from './pages/inventory/WarehouseTransfers';
 import { StockAdjustments } from './pages/inventory/StockAdjustments';
 import { CycleCount } from './pages/inventory/CycleCount';
@@ -181,6 +182,7 @@ function GuardedRoutes() {
 
       {/* Customers & Suppliers */}
       <Route path="/erp/customers">{() => <G component={CustomerList} resource="customers" />}</Route>
+      <Route path="/erp/customers/:id">{() => <G component={CustomerDetail} resource="customers" />}</Route>
       <Route path="/erp/suppliers">{() => <G component={SupplierList} resource="procurement" />}</Route>
 
       {/* Procurement */}

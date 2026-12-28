@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Plus, Pencil, Trash2 } from 'lucide-react';
+import { Plus, Pencil, Trash2, Eye } from 'lucide-react';
+import { Link } from 'wouter';
 import { Shell } from '../../components/layout/Shell';
 import { DataTable, type Column } from '../../components/ui/DataTable';
 import { StatusPill } from '../../components/ui/StatusPill';
@@ -96,6 +97,13 @@ export function CustomerList() {
       key: 'id', header: '',
       render: r => (
         <div className="flex items-center gap-1 justify-end">
+          <Link href={`/erp/customers/${r.id}`}>
+            <a aria-label={isAr ? 'عرض' : 'View'}
+              className="p-1.5 rounded hover:bg-erp-primary/10 text-erp-muted hover:text-erp-primary transition-colors"
+              onClick={e => e.stopPropagation()}>
+              <Eye size={14} />
+            </a>
+          </Link>
           <button aria-label={isAr ? 'تعديل' : 'Edit'}
             onClick={e => { e.stopPropagation(); openEdit(r); }}
             className="p-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-700 text-erp-muted hover:text-erp-primary transition-colors">

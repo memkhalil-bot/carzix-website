@@ -40,6 +40,33 @@ export interface CycleCountItem {
 }
 export type CreditNoteReasonCode = 'return' | 'price_correction' | 'damaged_goods' | 'billing_error' | 'discount_adjustment' | 'other';
 
+export interface CustomerContact {
+  id: string;
+  customer_id: string;
+  full_name: string;
+  job_title: string | null;
+  phone: string | null;
+  email: string | null;
+  is_primary: boolean;
+  created_at: string;
+}
+
+export type ActivityType = 'call' | 'email' | 'meeting' | 'note' | 'task' | 'whatsapp';
+
+export interface CustomerActivity {
+  id: string;
+  customer_id: string;
+  activity_type: ActivityType;
+  subject: string;
+  body: string | null;
+  activity_date: string;
+  completed_at: string | null;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+  employees?: { id: string; full_name: string; full_name_ar: string | null } | null;
+}
+
 export interface Category { id: string; name: string; name_ar: string | null; }
 
 export interface Product {
