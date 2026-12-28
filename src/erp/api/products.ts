@@ -150,3 +150,28 @@ export async function deleteCartonDiscountTier(id: string): Promise<void> {
   const { error } = await supabase.from('carton_discount_tiers').delete().eq('id', id);
   if (error) throw error;
 }
+
+export interface PriceHistoryRow {
+  id: string;
+  variant_price_id: string;
+  variant_id: string;
+  price_tier_id: string;
+  old_unit_price: number | null;
+  new_unit_price: number | null;
+  old_cost_price: number | null;
+  new_cost_price: number | null;
+  changed_by: string | null;
+  changed_at: string;
+  change_source: string | null;
+}
+
+export async function fetchPriceHistory(variantId: string): Promise<PriceHistoryRow[]> {
+  const { data, error } = await supabase
+    .from('product_price_history')
+    .select('*')
+    .eq('variant_id', variantId)
+    .order('changed_at', { ascending: false })
+    .limit(30);
+  if (error) throw error;
+  return (data ?? []) as PriceHistoryRow[];
+}
