@@ -114,10 +114,33 @@ export async function createPurchaseOrder(fields: {
 }
 
 export async function deletePurchaseOrder(id: string): Promise<void> {
-  const { error } = await supabase
-    .from('purchase_orders')
-    .delete()
-    .eq('id', id);
+  // Check for linked GRNs
+  const { data: grns, error: grErr } = await supabase
+    .from('goods_receipts')
+    .select('id, status')
+    .eq('po_id', id);
+  if (grErr) throw grErr;
+
+  const confirmedGrns = (grns ?? []).filter(g => g.status === 'confirmed');
+  if (confirmedGrns.length > 0) {
+    throw new Error(
+      'لا يمكن حذف أمر الشراء لأنه مرتبط بإيصال استلام مؤكد / Cannot delete: linked to a confirmed GRN'
+    );
+  }
+
+  // Cascade delete draft GRNs first
+  const draftGrnIds = (grns ?? []).map(g => g.id);
+  if (draftGrnIds.length > 0) {
+    const { error: giErr } = await supabase.from('goods_receipt_items').delete().in('grn_id', draftGrnIds);
+    if (giErr) throw giErr;
+    const { error: gErr } = await supabase.from('goods_receipts').delete().in('id', draftGrnIds);
+    if (gErr) throw gErr;
+  }
+
+  // Delete PO line items then the PO itself
+  const { error: piErr } = await supabase.from('purchase_order_items').delete().eq('po_id', id);
+  if (piErr) throw piErr;
+  const { error } = await supabase.from('purchase_orders').delete().eq('id', id);
   if (error) throw error;
 }
 
