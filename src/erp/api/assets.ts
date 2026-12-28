@@ -83,6 +83,7 @@ export async function fetchAsset(id: string): Promise<Asset> {
   return data as Asset;
 }
 
+
 export async function fetchAssets(): Promise<Asset[]> {
   const { data, error } = await supabase
     .from('assets')

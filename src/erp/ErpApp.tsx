@@ -251,6 +251,11 @@ function GuardedRoutes() {
       <Route path="/erp/commission/periods">{() => <G component={CommissionPeriods} resource="sales" />}</Route>
       <Route path="/erp/commission/earnings/:periodId">{() => <G component={CommissionEarnings} resource="sales" />}</Route>
 
+      {/* Commission Engine */}
+      <Route path="/erp/commission/rules">{() => <G component={CommissionRules} resource="sales" />}</Route>
+      <Route path="/erp/commission/periods">{() => <G component={CommissionPeriods} resource="sales" />}</Route>
+      <Route path="/erp/commission/earnings/:periodId">{() => <G component={CommissionEarnings} resource="sales" />}</Route>
+
       {/* Finance */}
       <Route path="/erp/finance/expenses">{() => <G component={ExpenseList} resource="finance" />}</Route>
       <Route path="/erp/finance/expenses/:id">{() => <G component={ExpenseDetail} resource="finance" />}</Route>
@@ -305,6 +310,7 @@ function GuardedRoutes() {
       {/* Website Management */}
       <Route path="/erp/website/catalog">{() => <G component={WebsiteCatalog} resource="website" />}</Route>
       <Route path="/erp/website/clients">{() => <G component={WebsiteClients} resource="website" />}</Route>
+
 
       {/* Website Requests */}
       <Route path="/erp/requests/products">{() => <G component={ProductRequests} resource="website" />}</Route>

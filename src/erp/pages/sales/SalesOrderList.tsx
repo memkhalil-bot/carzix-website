@@ -288,6 +288,37 @@ export function SalesOrderList() {
         </div>
       </Drawer>
 
+      <ConfirmDialog open={!!closingTarget} onClose={() => setClosingTarget(null)} onConfirm={handleClose} loading={closing}
+        title={lang === 'ar' ? 'إغلاق الطلب' : 'Close Order'}
+        message={lang === 'ar' ? `هل تريد إغلاق الطلب ${(closingTarget as any)?.order_number} وأرشفته؟` : `Archive and close order ${(closingTarget as any)?.order_number}?`}
+        confirmLabel={lang === 'ar' ? 'إغلاق' : 'Close Order'} />
+
+      <Drawer open={!!cancelTarget} onClose={() => { setCancelTarget(null); setCancelReason(''); }}
+        title={lang === 'ar' ? 'إلغاء أمر البيع' : 'Cancel Sales Order'} width="w-[420px]"
+        footer={<>
+          <button onClick={() => { setCancelTarget(null); setCancelReason(''); }}
+            className="px-4 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg text-gray-700 dark:text-gray-300">
+            {t('common.cancel', lang)}
+          </button>
+          <button onClick={handleCancel} disabled={cancelling}
+            className="px-4 py-2 text-sm bg-red-600 hover:bg-red-700 text-white rounded-lg font-medium disabled:opacity-50">
+            {cancelling ? t('common.loading', lang) : (lang === 'ar' ? 'تأكيد الإلغاء' : 'Confirm Cancel')}
+          </button>
+        </>}>
+        <div className="space-y-3">
+          <p className="text-sm text-erp-muted">
+            {lang === 'ar'
+              ? `إلغاء الطلب ${(cancelTarget as any)?.order_number} وتحرير المخزون المحجوز.`
+              : `Cancel order ${(cancelTarget as any)?.order_number} and release any reserved stock.`}
+          </p>
+          <FormField as="custom" label={lang === 'ar' ? 'سبب الإلغاء' : 'Cancel Reason'}>
+            <input type="text" value={cancelReason} onChange={e => setCancelReason(e.target.value)}
+              placeholder={lang === 'ar' ? 'اختياري' : 'Optional'}
+              className="w-full border border-erp-border dark:border-gray-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-gray-800 text-erp-text dark:text-white focus:outline-none focus:ring-2 focus:ring-erp-primary" />
+          </FormField>
+        </div>
+      </Drawer>
+
       <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)} title={lang === 'ar' ? 'أمر بيع جديد' : 'New Sales Order'} width="w-[600px]"
         footer={<>
           <button onClick={() => setDrawerOpen(false)} className="px-4 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg text-gray-700 dark:text-gray-300">{t('common.cancel', lang)}</button>
