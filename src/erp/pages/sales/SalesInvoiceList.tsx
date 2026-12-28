@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useLocation } from 'wouter';
 import { Plus, CheckCircle, CreditCard, Printer, List } from 'lucide-react';
 import { calculateCartonPolicy } from '../../lib/cartonDiscount';
 import { CartonDiscountControl } from '../../components/ui/CartonDiscountControl';
@@ -25,6 +26,7 @@ interface LineItem { variant_id: string; quantity: number; unit_price: number; d
 
 export function SalesInvoiceList() {
   const { lang, isAr } = useLang();
+  const [, navigate] = useLocation();
   const [rows, setRows] = useState<SalesInvoice[]>([]);
   const [customers, setCustomers] = useState<any[]>([]);
   const [variants, setVariants] = useState<any[]>([]);
@@ -191,7 +193,7 @@ export function SalesInvoiceList() {
             <Plus size={15} /> {t('sales.addInvoice', lang)}
           </button>
         </div>
-        <DataTable data={filtered as any[]} columns={columns as any} keyField="id" loading={loading} emptyMessage={t('common.noData', lang)} stickyHeader defaultPageSize={25} exportFilename="sales-invoices" lang={lang} />
+        <DataTable data={filtered as any[]} columns={columns as any} keyField="id" loading={loading} emptyMessage={t('common.noData', lang)} stickyHeader defaultPageSize={25} exportFilename="sales-invoices" lang={lang} onRowClick={(row: any) => navigate(`/erp/sales/invoices/${row.id}`)} />
       </div>
 
       <Drawer open={!!printData} onClose={()=>setPrintData(null)} title={isAr?'معاينة الفاتورة':'Invoice preview'} width="w-[600px]" footer={<>

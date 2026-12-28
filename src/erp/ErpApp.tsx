@@ -26,6 +26,7 @@ import { DiscountPolicies } from './pages/sales/DiscountPolicies';
 import { QuotationList } from './pages/sales/QuotationList';
 import { SalesOrderList } from './pages/sales/SalesOrderList';
 import { SalesInvoiceList } from './pages/sales/SalesInvoiceList';
+import { SalesInvoiceDetail } from './pages/sales/SalesInvoiceDetail';
 import { DeliveryNoteList } from './pages/sales/DeliveryNoteList';
 import { PaymentSubmissionList } from './pages/sales/PaymentSubmissionList';
 import { SalesTargets } from './pages/sales/SalesTargets';
@@ -213,6 +214,7 @@ function GuardedRoutes() {
       <Route path="/erp/sales/quotations">{() => <G component={QuotationList} resource="sales" />}</Route>
       <Route path="/erp/sales/orders">{() => <G component={SalesOrderList} resource="sales" />}</Route>
       <Route path="/erp/sales/invoices">{() => <G component={SalesInvoiceList} resource="sales" />}</Route>
+      <Route path="/erp/sales/invoices/:id">{() => <G component={SalesInvoiceDetail} resource="sales" />}</Route>
       <Route path="/erp/sales/delivery-notes">{() => <G component={DeliveryNoteList} resource="sales" />}</Route>
       <Route path="/erp/sales/payments">{() => <G component={PaymentSubmissionList} resource="sales" />}</Route>
       <Route path="/erp/sales/targets">{() => <G component={SalesTargets} resource="sales" />}</Route>
