@@ -73,6 +73,12 @@ const dict: Dict = {
   'nav.hrEmployees':    { en: 'Employee Records',    ar: 'بيانات الموظفين' },
   'nav.leaves':         { en: 'Leave Management',    ar: 'إدارة الإجازات' },
   'nav.payroll':        { en: 'Payroll',             ar: 'الرواتب' },
+  // Fixed Assets module
+  'nav.assets':              { en: 'Fixed Assets',        ar: 'الأصول الثابتة' },
+  'nav.assetsDashboard':     { en: 'Assets Dashboard',    ar: 'لوحة الأصول' },
+  'nav.assetsList':          { en: 'Asset Register',      ar: 'سجل الأصول' },
+  'nav.assetsDepreciation':  { en: 'Depreciation Runs',   ar: 'تشغيل الإهلاك' },
+  'nav.assetsDisposals':     { en: 'Asset Disposals',     ar: 'استبعاد الأصول' },
 
   'nav.company':        { en: 'Company Settings',    ar: 'إعدادات الشركة' },
   'nav.permissions':    { en: 'Permissions',         ar: 'الصلاحيات' },

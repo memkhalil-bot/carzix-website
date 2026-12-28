@@ -67,6 +67,10 @@ import { HRDashboard } from './pages/hr/HRDashboard';
 import { EmployeeHRList } from './pages/hr/EmployeeHRList';
 import { LeaveManagement } from './pages/hr/LeaveManagement';
 import { PayrollRuns } from './pages/hr/PayrollRuns';
+import { AssetDashboard } from './pages/assets/AssetDashboard';
+import { AssetList } from './pages/assets/AssetList';
+import { AssetDepreciation } from './pages/assets/AssetDepreciation';
+import { AssetDisposals } from './pages/assets/AssetDisposals';
 
 // Route-level permission guard wrappers — UI supplement; backend RLS is authoritative.
 function G({ component: Comp, resource, action = 'view' }: {
@@ -246,6 +250,12 @@ function GuardedRoutes() {
       <Route path="/erp/hr/employees">{() => <G component={EmployeeHRList} resource="employees" />}</Route>
       <Route path="/erp/hr/leaves">{() => <G component={LeaveManagement} resource="employees" />}</Route>
       <Route path="/erp/hr/payroll">{() => <G component={PayrollRuns} resource="employees" />}</Route>
+
+      {/* Fixed Assets */}
+      <Route path="/erp/assets">{() => <G component={AssetDashboard} resource="finance" />}</Route>
+      <Route path="/erp/assets/list">{() => <G component={AssetList} resource="finance" />}</Route>
+      <Route path="/erp/assets/depreciation">{() => <G component={AssetDepreciation} resource="finance" />}</Route>
+      <Route path="/erp/assets/disposals">{() => <G component={AssetDisposals} resource="finance" />}</Route>
 
       {/* Website Requests */}
       <Route path="/erp/requests/products">{() => <G component={ProductRequests} resource="website" />}</Route>
