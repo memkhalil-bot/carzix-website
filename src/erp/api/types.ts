@@ -211,6 +211,7 @@ export interface SupplierInvoice {
   id: string; si_number: string; supplier_id: string; supplier_name: string;
   grn_id: string | null; po_id: string | null; supplier_ref: string | null;
   status: string;
+  journal_entry_id?: string | null;
   invoice_date: string; due_date: string | null; received_date: string | null;
   currency: CurrencyCode; exchange_rate: number;
   subtotal: number; freight_cost: number; other_costs: number;

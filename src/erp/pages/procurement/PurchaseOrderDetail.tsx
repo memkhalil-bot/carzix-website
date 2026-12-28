@@ -7,7 +7,9 @@ import { StatusPill } from '../../components/ui/StatusPill';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { useLang } from '../../contexts/LangContext';
 import { useAuth } from '../../contexts/AuthContext';
-import { fetchPurchaseOrder, fetchGoodsReceiptsByPO, deletePurchaseOrder } from '../../api/procurement';
+import { fetchPurchaseOrder, fetchGoodsReceiptsByPO, deletePurchaseOrder, linkDraftPurchaseItem } from '../../api/procurement';
+import { fetchAllVariants } from '../../api/products';
+import { procurementError } from '../../lib/procurementValidation';
 import { fmtDate } from '../../lib/format';
 import type { PurchaseOrder, PurchaseOrderLine, GoodsReceipt } from '../../api/types';
 
@@ -36,6 +38,9 @@ export function PurchaseOrderDetail() {
   const [err, setErr] = useState('');
   const [msg, setMsg] = useState('');
   const [deleteDialog, setDeleteDialog] = useState(false);
+  const [variants, setVariants] = useState<Awaited<ReturnType<typeof fetchAllVariants>>>([]);
+  const [linkSelections, setLinkSelections] = useState<Record<string,string>>({});
+  const [linking, setLinking] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
 
   const load = () => {
@@ -50,6 +55,20 @@ export function PurchaseOrderDetail() {
       .finally(() => setLoading(false));
   };
   useEffect(load, [id]);
+  useEffect(() => {
+    if (hasPermission('procurement','edit')) fetchAllVariants().then(setVariants).catch(e => setMsg(procurementError(e, ar)));
+  }, [id, ar]);
+  const linkItem = async (itemId: string) => {
+    const variantId=linkSelections[itemId];
+    if (!variantId) return;
+    setLinking(itemId); setMsg('');
+    try {
+      await linkDraftPurchaseItem(itemId, variantId);
+      const [order, receipts] = await Promise.all([fetchPurchaseOrder(id ?? ''), fetchGoodsReceiptsByPO(id ?? '')]);
+      setPo(order as PODetail); setGrns(receipts);
+    } catch (e) { setMsg(procurementError(e, ar)); }
+    finally { setLinking(null); }
+  };
 
   const handleDelete = async () => {
     if (!po) return;
@@ -170,6 +189,19 @@ export function PurchaseOrderDetail() {
           <div>
             <div className="font-medium text-erp-text text-sm">{name}</div>
             {pv && <div className="text-xs text-erp-muted font-mono">{pv.sku} · {pv.size}</div>}
+            {!l.variant_id && <div className="mt-1 space-y-1">
+              <p className="text-xs text-amber-700">{ar ? 'غير مربوط بالمخزون' : 'Not linked to stock'}</p>
+              {hasPermission('procurement','edit') && l.quantity_received === 0 && !['cancelled','rejected'].includes(po.status) &&
+                <div className="flex flex-wrap items-center gap-1" onClick={e => e.stopPropagation()}>
+                  <select aria-label={ar ? 'اختر صنف المخزون' : 'Select stock item'} className="max-w-60 rounded border border-erp-border px-1 py-1 text-xs"
+                    value={linkSelections[l.id] ?? ''} onChange={e => setLinkSelections(prev => ({...prev, [l.id]: e.target.value}))}>
+                    <option value="">{ar ? 'اختر الصنف والحجم' : 'Select SKU / size'}</option>
+                    {variants.map(v => <option key={v.id} value={v.id}>{ar ? v.products?.name_ar || v.products?.name : v.products?.name} — {v.size} ({v.sku})</option>)}
+                  </select>
+                  <button type="button" disabled={!linkSelections[l.id] || linking !== null} onClick={() => linkItem(l.id)}
+                    className="rounded bg-erp-primary px-2 py-1 text-xs text-white disabled:opacity-50">{ar ? 'ربط' : 'Link'}</button>
+                </div>}
+            </div>}
           </div>
         );
       },

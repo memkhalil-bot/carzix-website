@@ -38,15 +38,15 @@ export default function GoodsReceiptDetail() {
         const prod = pv.products ?? {};
         return (
           <div>
-            <div className="font-medium text-erp-text text-sm">{ar ? (prod.name_ar || prod.name) : prod.name}</div>
-            <div className="text-xs text-erp-muted font-mono">{pv.sku}</div>
+            <div className="font-medium text-erp-text text-sm">{(ar ? (prod.name_ar || prod.name) : prod.name) ?? row.description ?? '—'}</div>
+            <div className="text-xs text-erp-muted font-mono">{pv.sku ?? (ar ? 'غير مربوط بالمخزون' : 'Not linked to stock')}</div>
           </div>
         );
       },
     },
     { key: 'size', header: ar ? 'الحجم' : 'Size', render: (row) => row.product_variants?.size ?? '—' },
     { key: 'qty_received', header: ar ? 'الكمية المستلمة' : 'Qty Received', className: 'text-end', render: (row) => <span className="font-medium text-green-700">{row.quantity_received}</span> },
-    { key: 'unit_cost', header: ar ? 'تكلفة الوحدة' : 'Unit Cost', className: 'text-end tabular-nums', render: (row) => row.unit_cost != null ? row.unit_cost.toFixed(2) : '—' },
+    { key: 'unit_cost', header: ar ? 'تكلفة الوحدة' : 'Unit Cost', className: 'text-end tabular-nums', render: (row) => row.unit_cost_usd != null ? 'USD ' + Number(row.unit_cost_usd).toFixed(2) : '—' },
     { key: 'notes', header: ar ? 'ملاحظات' : 'Notes', render: (row) => row.notes ?? '—' },
   ];
 

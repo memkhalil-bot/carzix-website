@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useLocation } from 'wouter';
-import { Plus, CreditCard, Printer, Paperclip, Trash2 } from 'lucide-react';
+import { Plus, CreditCard, Paperclip, Trash2 } from 'lucide-react';
 import { Shell } from '../../components/layout/Shell';
 import { DataTable, type Column } from '../../components/ui/DataTable';
 import { StatusPill } from '../../components/ui/StatusPill';
@@ -10,6 +10,8 @@ import { FormField } from '../../components/ui/FormField';
 import { Modal } from '../../components/ui/Modal';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { useLang } from '../../contexts/LangContext';
+import { useAuth } from '../../contexts/AuthContext';
+import { canSettleSupplierInvoice, validSupplierPayment, supplierPaymentRate, procurementError } from '../../lib/procurementValidation';
 import { t } from '../../i18n';
 import {
   fetchSupplierInvoices,
@@ -24,8 +26,6 @@ import {
 import { fetchSuppliers } from '../../api/suppliers';
 import type { SupplierInvoice } from '../../api/types';
 import { fmtQAR, fmtDate, todayISO, uuid } from '../../lib/format';
-import { printPaymentVoucher } from '../../lib/vouchers';
-import { getCompanyDisplayName } from '../../api/settings';
 
 const DEFAULT_EXCHANGE_RATE: Record<CurrencyCode, number> = {
   USD: 3.64,
@@ -42,6 +42,7 @@ function fmtAmount(amount: number, currency: string): string {
 export function SupplierInvoiceList() {
   const [, navigate] = useLocation();
   const { lang, isAr } = useLang();
+  const { hasPermission } = useAuth();
   const [rows, setRows] = useState<SupplierInvoice[]>([]);
   const [suppliers, setSuppliers] = useState<any[]>([]);
   const [grns, setGrns] = useState<any[]>([]);
@@ -51,6 +52,7 @@ export function SupplierInvoiceList() {
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [paymentKey, setPaymentKey] = useState('');
   const [payModal, setPayModal] = useState<SupplierInvoice | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<SupplierInvoice | null>(null);
   const [saving, setSaving] = useState(false);
@@ -132,8 +134,11 @@ export function SupplierInvoiceList() {
 
   const handlePay = async () => {
     if (!payModal || !payForm.amount) return;
+    const amount = Number(payForm.amount);
+    if (!canSettleSupplierInvoice(payModal) || !hasPermission('finance','create')) { setMsg(procurementError({message:'SUPPLIER_PAYMENT_INVOICE_NOT_POSTED'},isAr)); return; }
+    if (!validSupplierPayment(amount, Number(payModal.total_amount)-Number(payModal.amount_paid))) { setMsg(procurementError({message:'SUPPLIER_PAYMENT_EXCEEDS_DUE'},isAr)); return; }
     const currency = payModal.currency ?? 'USD';
-    const exchangeRate = payModal.exchange_rate ?? 3.64;
+    const exchangeRate = supplierPaymentRate(currency, payModal.exchange_rate);
     setSaving(true);
     if (attachFile) setUploading(true);
     try {
@@ -144,19 +149,19 @@ export function SupplierInvoiceList() {
       }
       await recordSupplierPayment({
         si_id: payModal.id,
-        amount: parseFloat(payForm.amount),
+        amount,
         currency,
         exchange_rate: exchangeRate,
         method: payForm.method as any,
         payment_date: payForm.payment_date,
         bank_reference: payForm.bank_reference || undefined,
         evidence_url: evidenceUrl,
-        idempotency_key: uuid(),
+        idempotency_key: paymentKey,
       });
       setPayModal(null);
       setAttachFile(null);
       load();
-    } catch (e: any) { setMsg(e.message); setUploading(false); }
+    } catch (e: unknown) { setMsg(procurementError(e,isAr)); setUploading(false); }
     finally { setSaving(false); }
   };
 
@@ -173,6 +178,8 @@ export function SupplierInvoiceList() {
 
   const openPayModal = (r: SupplierInvoice) => {
     const due = r.total_amount - (r.amount_paid ?? 0);
+    setMsg('');
+    setPaymentKey(uuid());
     setPayModal(r);
     setPayForm({ amount: String(due > 0 ? due : 0), method: 'bank_transfer', payment_date: todayISO(), bank_reference: '' });
     setAttachFile(null);
@@ -216,45 +223,19 @@ export function SupplierInvoiceList() {
       header: t('common.actions', lang),
       render: r => (
         <div className="flex gap-2 items-center">
-          {r.status !== 'paid' && r.status !== 'cancelled' && (
+          {canSettleSupplierInvoice(r) && hasPermission('finance','create') && (
             <button
               onClick={e => { e.stopPropagation(); openPayModal(r); }}
               className="inline-flex items-center gap-1 text-xs text-erp-primary hover:underline font-medium">
               <CreditCard size={12} /> {isAr ? 'دفع' : 'Pay'}
             </button>
           )}
-          <button
-            onClick={e => {
-              e.stopPropagation();
-              const siCurrency: string = r.currency ?? 'USD';
-              const siRate: number = r.exchange_rate ?? 3.64;
-              const siAmount: number = r.total_amount ?? 0;
-              const amountQar = siCurrency === 'QAR' ? siAmount : siAmount * siRate;
-              printPaymentVoucher({
-                number: r.si_number,
-                date: r.invoice_date,
-                paidTo: (r.suppliers as any)?.name ?? '—',
-                amount: siAmount,
-                currency: siCurrency,
-                exchangeRate: siRate,
-                amountQar,
-                method: '—',
-                reference: null,
-                invoiceNumber: r.si_number,
-                notes: r.notes ?? null,
-                companyName: getCompanyDisplayName(null, lang),
-              });
-            }}
-            className="inline-flex items-center gap-1 text-xs text-erp-muted hover:text-erp-text"
-            title={isAr ? 'سند صرف' : 'Print payment voucher'}>
-            <Printer size={12} />
-          </button>
-          <button
+          {r.status === 'draft' && !r.journal_entry_id && hasPermission('procurement','delete') && <button
             onClick={e => { e.stopPropagation(); setDeleteTarget(r); }}
             className="inline-flex items-center gap-1 text-xs text-red-500 hover:text-red-700"
             title={isAr ? 'حذف' : 'Delete'}>
             <Trash2 size={12} />
-          </button>
+          </button>}
         </div>
       ),
     },
@@ -408,6 +389,7 @@ export function SupplierInvoiceList() {
         }>
         {payModal && (
           <div className="space-y-3">
+            {msg && <div role="alert" className="rounded bg-red-50 p-2 text-sm text-red-700">{msg}</div>}
             <div className="text-xs text-erp-muted bg-gray-50 dark:bg-gray-800 rounded-lg px-3 py-2 space-y-1">
               <div className="flex justify-between">
                 <span>{isAr ? 'الفاتورة:' : 'Invoice:'}</span>

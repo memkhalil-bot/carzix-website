@@ -51,6 +51,7 @@ export async function createPurchaseOrder(fields: {
   notes?: string;
   items: { variant_id: string | null; description?: string; quantity_ordered: number; unit_cost_usd: number }[];
 }) {
+  if (!fields.items.length || fields.items.some(i => !i.variant_id || !Number.isFinite(i.quantity_ordered) || i.quantity_ordered <= 0 || !Number.isFinite(i.unit_cost_usd) || i.unit_cost_usd <= 0)) throw new Error('GRN_UNLINKED_PRODUCT');
   const currency = fields.currency ?? 'USD';
   const exchange_rate = fields.exchange_rate ?? 3.64;
 
@@ -149,7 +150,7 @@ export async function deletePurchaseOrder(id: string): Promise<void> {
 export async function fetchGoodsReceipt(id: string) {
   const { data, error } = await supabase
     .from('goods_receipts')
-    .select('*, suppliers(id,name,name_ar), purchase_orders(po_number), goods_receipt_lines(*, product_variants(size,sku,products(name,name_ar)))')
+    .select('*, suppliers(id,name,name_ar), purchase_orders(po_number), goods_receipt_lines:goods_receipt_items(*, product_variants(size,sku,products(name,name_ar)))')
     .eq('id', id)
     .single();
   if (error) throw error;
@@ -159,7 +160,7 @@ export async function fetchGoodsReceipt(id: string) {
 export async function fetchSupplierInvoice(id: string) {
   const { data, error } = await supabase
     .from('supplier_invoices')
-    .select('*, suppliers(*), payment_submissions(*)')
+    .select('*, suppliers(*), supplier_payments(*)')
     .eq('id', id)
     .single();
   if (error) throw error;
@@ -169,7 +170,7 @@ export async function fetchSupplierInvoice(id: string) {
 export async function fetchGoodsReceiptsByPO(poId: string): Promise<GoodsReceipt[]> {
   const { data, error } = await supabase
     .from('goods_receipts')
-    .select('*, goods_receipt_lines(*, product_variants(size,sku,products(name,name_ar)))')
+    .select('*, goods_receipt_lines:goods_receipt_items(*, product_variants(size,sku,products(name,name_ar)))')
     .eq('po_id', poId)
     .order('created_at', { ascending: false });
   if (error) throw error;
@@ -193,6 +194,9 @@ export async function createGoodsReceipt(fields: {
   notes?: string;
   items: { po_item_id?: string; variant_id?: string | null; description?: string; quantity_received: number; unit_cost_usd: number }[];
 }) {
+  if (!fields.supplier_id || !fields.warehouse_id || !fields.items.length) throw new Error('GRN_SUPPLIER_WAREHOUSE_REQUIRED');
+  if (fields.items.some(i => !i.variant_id)) throw new Error('GRN_UNLINKED_PRODUCT');
+  if (fields.items.some(i => !Number.isFinite(i.quantity_received) || i.quantity_received <= 0 || !Number.isFinite(i.unit_cost_usd) || i.unit_cost_usd <= 0)) throw new Error('GRN_PO_LINE_MISMATCH');
   const { data: num, error: numErr } = await supabase.rpc('next_document_number', { p_type: 'GRN' });
   if (numErr) throw numErr;
 
@@ -374,4 +378,10 @@ export async function uploadPaymentAttachment(file: File, siId: string): Promise
     .createSignedUrl(path, 60 * 60 * 24 * 3650);
   if (signError) throw signError;
   return data.signedUrl;
+}
+
+/** Link an existing unreceived PO line and related draft GRN lines to a real SKU. */
+export async function linkDraftPurchaseItem(itemId: string, variantId: string): Promise<void> {
+  const { error } = await supabase.rpc('link_draft_purchase_item', { p_item_id: itemId, p_variant_id: variantId });
+  if (error) throw error;
 }
