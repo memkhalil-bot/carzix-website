@@ -25,6 +25,9 @@ const colorMap: Record<string, string> = {
   in_transit:         'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-200',
   inspected:          'bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-200',
   completed:          'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-200',
+  portal_viewed:      'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-200',
+  portal_accepted:    'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-200',
+  portal_rejected:    'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300',
 };
 
 const labelMap: Record<string, { en: string; ar: string }> = {
@@ -52,6 +55,9 @@ const labelMap: Record<string, { en: string; ar: string }> = {
   in_transit:         { en: 'In Transit',        ar: 'قيد الاستلام' },
   inspected:          { en: 'Inspected',         ar: 'تم الفحص' },
   completed:          { en: 'Completed',         ar: 'مكتمل' },
+  portal_viewed:      { en: 'Viewed',            ar: 'فُتح' },
+  portal_accepted:    { en: 'Accepted (Portal)', ar: 'قبل عبر البوابة' },
+  portal_rejected:    { en: 'Rejected (Portal)', ar: 'رفض عبر البوابة' },
 };
 
 interface Props {

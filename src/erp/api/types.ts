@@ -161,6 +161,12 @@ export interface Quotation {
   status: ApprovalStatus; expiry_date: string | null;
   subtotal: number; total_amount: number; notes: string | null; created_at: string;
   customers?: Customer;
+  // Customer portal fields
+  portal_token?: string | null;
+  portal_viewed_at?: string | null;
+  portal_responded_at?: string | null;
+  portal_response?: 'accepted' | 'rejected' | null;
+  portal_rejection_reason?: string | null;
 }
 
 export interface SalesOrder {
