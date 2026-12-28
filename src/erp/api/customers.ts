@@ -19,8 +19,8 @@ export async function fetchCustomer(id: string): Promise<Customer & { customer_c
 
 export async function upsertCustomer(customer: Partial<Customer>): Promise<Customer> {
   if (!customer.name?.trim()) throw new Error('Name is required');
-  const { id, name, name_ar, type, cr_number, vat_number, phone, email, address_line1, address_line2, city, country, credit_limit, payment_terms, price_tier_id, is_active, notes } = customer;
-  const payload = { name, name_ar, type, cr_number, vat_number, phone, email, address_line1, address_line2, city, country, credit_limit, payment_terms, price_tier_id, is_active, notes };
+  const { id, name, name_ar, type, cr_number, vat_number, phone, email, address_line1, address_line2, city, country, credit_limit, payment_terms, price_tier_id, is_active, notes, logo_url, assigned_rep_id } = customer;
+  const payload = { name, name_ar, type, cr_number, vat_number, phone, email, address_line1, address_line2, city, country, credit_limit, payment_terms, price_tier_id, is_active, notes, logo_url, assigned_rep_id };
 
   if (id) {
     const { data, error } = await supabase.from('customers').update(payload).eq('id', id).select().single();

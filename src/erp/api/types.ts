@@ -114,6 +114,8 @@ export interface Customer {
   credit_limit: number; payment_terms: number;
   price_tier_id: string | null;
   is_active: boolean; notes: string | null;
+  logo_url: string | null;
+  assigned_rep_id: string | null;
   created_at: string;
 }
 
