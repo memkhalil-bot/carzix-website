@@ -97,6 +97,16 @@ export async function fetchReturns(statusFilter?: ReturnStatus): Promise<SalesRe
   return (data ?? []) as SalesReturn[];
 }
 
+export async function fetchReturn(id: string): Promise<SalesReturn> {
+  const { data, error } = await supabase
+    .from('sales_returns')
+    .select('*, sales_invoices(invoice_number), credit_notes(cn_number)')
+    .eq('id', id)
+    .single();
+  if (error) throw error;
+  return data as SalesReturn;
+}
+
 export async function fetchReturnItems(returnId: string): Promise<SalesReturnItem[]> {
   const { data, error } = await supabase
     .from('sales_return_items')

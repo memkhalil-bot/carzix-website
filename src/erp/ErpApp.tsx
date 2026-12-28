@@ -28,6 +28,13 @@ import { SalesOrderList } from './pages/sales/SalesOrderList';
 import { SalesInvoiceList } from './pages/sales/SalesInvoiceList';
 import { SalesInvoiceDetail } from './pages/sales/SalesInvoiceDetail';
 import { PurchaseOrderDetail } from './pages/procurement/PurchaseOrderDetail';
+import QuotationDetail from './pages/sales/QuotationDetail';
+import SalesOrderDetail from './pages/sales/SalesOrderDetail';
+import DeliveryNoteDetail from './pages/sales/DeliveryNoteDetail';
+import SalesReturnDetail from './pages/sales/SalesReturnDetail';
+import GoodsReceiptDetail from './pages/procurement/GoodsReceiptDetail';
+import SupplierInvoiceDetail from './pages/procurement/SupplierInvoiceDetail';
+import CreditNoteDetail from './pages/finance/CreditNoteDetail';
 import { DeliveryNoteList } from './pages/sales/DeliveryNoteList';
 import { PaymentSubmissionList } from './pages/sales/PaymentSubmissionList';
 import { SalesTargets } from './pages/sales/SalesTargets';
@@ -208,19 +215,25 @@ function GuardedRoutes() {
       <Route path="/erp/procurement/purchase-orders">{() => <G component={PurchaseOrderList} resource="procurement" />}</Route>
       <Route path="/erp/procurement/purchase-orders/:id">{() => <G component={PurchaseOrderDetail} resource="procurement" />}</Route>
       <Route path="/erp/procurement/goods-receipts">{() => <G component={GoodsReceiptList} resource="procurement" />}</Route>
+      <Route path="/erp/procurement/goods-receipts/:id">{() => <G component={GoodsReceiptDetail} resource="procurement" />}</Route>
       <Route path="/erp/procurement/supplier-invoices">{() => <G component={SupplierInvoiceList} resource="procurement" />}</Route>
+      <Route path="/erp/procurement/supplier-invoices/:id">{() => <G component={SupplierInvoiceDetail} resource="procurement" />}</Route>
       <Route path="/erp/procurement/landed-costs">{() => <G component={LandedCostList} resource="procurement" />}</Route>
 
       {/* Sales */}
       <Route path="/erp/sales/discount-policies">{() => <G component={DiscountPolicies} resource="sales" />}</Route>
       <Route path="/erp/sales/quotations">{() => <G component={QuotationList} resource="sales" />}</Route>
+      <Route path="/erp/sales/quotations/:id">{() => <G component={QuotationDetail} resource="sales" />}</Route>
       <Route path="/erp/sales/orders">{() => <G component={SalesOrderList} resource="sales" />}</Route>
+      <Route path="/erp/sales/orders/:id">{() => <G component={SalesOrderDetail} resource="sales" />}</Route>
       <Route path="/erp/sales/invoices">{() => <G component={SalesInvoiceList} resource="sales" />}</Route>
       <Route path="/erp/sales/invoices/:id">{() => <G component={SalesInvoiceDetail} resource="sales" />}</Route>
       <Route path="/erp/sales/delivery-notes">{() => <G component={DeliveryNoteList} resource="sales" />}</Route>
+      <Route path="/erp/sales/delivery-notes/:id">{() => <G component={DeliveryNoteDetail} resource="sales" />}</Route>
       <Route path="/erp/sales/payments">{() => <G component={PaymentSubmissionList} resource="sales" />}</Route>
       <Route path="/erp/sales/targets">{() => <G component={SalesTargets} resource="sales" />}</Route>
       <Route path="/erp/sales/returns">{() => <G component={SalesReturnList} resource="sales" />}</Route>
+      <Route path="/erp/sales/returns/:id">{() => <G component={SalesReturnDetail} resource="sales" />}</Route>
 
       {/* Commission Engine */}
       <Route path="/erp/commission/rules">{() => <G component={CommissionRules} resource="sales" />}</Route>
@@ -230,6 +243,7 @@ function GuardedRoutes() {
       {/* Finance */}
       <Route path="/erp/finance/expenses">{() => <G component={ExpenseList} resource="finance" />}</Route>
       <Route path="/erp/finance/credit-notes">{() => <G component={CreditNoteList} resource="finance" />}</Route>
+      <Route path="/erp/finance/credit-notes/:id">{() => <G component={CreditNoteDetail} resource="finance" />}</Route>
       <Route path="/erp/finance/journals">{() => <G component={JournalList} resource="finance" />}</Route>
       <Route path="/erp/finance/chart-of-accounts">{() => <G component={ChartOfAccounts} resource="finance" />}</Route>
 

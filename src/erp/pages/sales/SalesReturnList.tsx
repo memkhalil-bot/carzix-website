@@ -1,4 +1,5 @@
 import { useEffect, useState, useMemo } from 'react';
+import { useLocation } from 'wouter';
 import { RotateCcw, Plus, CheckCircle, Eye, PackageCheck, Search, ClipboardCheck, XCircle } from 'lucide-react';
 import { Shell } from '../../components/layout/Shell';
 import { DataTable, type Column } from '../../components/ui/DataTable';
@@ -23,6 +24,7 @@ interface InvoiceOption { id: string; invoice_number: string; customer_name: str
 type ActiveDrawer = 'create' | 'receive' | 'inspect' | null;
 
 export function SalesReturnList() {
+  const [, navigate] = useLocation();
   const { lang } = useLang();
   const ar = lang === 'ar';
 
@@ -342,6 +344,7 @@ export function SalesReturnList() {
         defaultPageSize={25}
         exportFilename="sales-returns"
         lang={lang}
+        onRowClick={(row: any) => navigate(`/erp/sales/returns/${row.id}`)}
       />
 
       {/* ── Create Return Drawer ── */}

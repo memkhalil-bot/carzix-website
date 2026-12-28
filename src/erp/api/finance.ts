@@ -55,6 +55,16 @@ export async function fetchCreditNotes(): Promise<CreditNote[]> {
   return (data ?? []) as any;
 }
 
+export async function fetchCreditNote(id: string): Promise<CreditNote> {
+  const { data, error } = await supabase
+    .from('credit_notes')
+    .select('*, customers(id,name,name_ar,customer_number)')
+    .eq('id', id)
+    .single();
+  if (error) throw error;
+  return data as any;
+}
+
 export async function createCreditNote(fields: {
   customer_id: string; customer_name: string;
   invoice_id?: string; reason_code: CreditNoteReasonCode;

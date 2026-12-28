@@ -239,7 +239,7 @@ export function SalesOrderList() {
             <Plus size={15} /> {lang === 'ar' ? 'أمر بيع جديد' : 'New Order'}
           </button>
         </div>
-        <DataTable data={filtered as any[]} columns={columns as any} keyField="id" loading={loading} emptyMessage={t('common.noData', lang)} stickyHeader defaultPageSize={25} exportFilename="sales-orders" lang={lang} />
+        <DataTable data={filtered as any[]} columns={columns as any} keyField="id" loading={loading} emptyMessage={t('common.noData', lang)} stickyHeader defaultPageSize={25} exportFilename="sales-orders" lang={lang} onRowClick={(row: any) => navigate(`/erp/sales/orders/${row.id}`)} />
       </div>
 
       <Drawer open={!!reserveTarget} onClose={() => { setReserveTarget(null); setReserveWarehouseId(''); }}

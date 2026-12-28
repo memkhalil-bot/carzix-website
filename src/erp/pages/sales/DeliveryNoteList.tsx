@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useLocation } from 'wouter';
 import { Plus, Truck, Printer, CheckCircle2 } from 'lucide-react';
 import { Shell } from '../../components/layout/Shell';
 import { DataTable, type Column } from '../../components/ui/DataTable';
@@ -19,6 +20,7 @@ import { printDeliveryNote } from '../../lib/vouchers';
 import { getCompanyDisplayName } from '../../api/settings';
 
 export function DeliveryNoteList() {
+  const [, navigate] = useLocation();
   const { lang, isAr } = useLang();
   const [rows, setRows] = useState<DeliveryNote[]>([]);
   const [customers, setCustomers] = useState<any[]>([]);
@@ -193,7 +195,7 @@ export function DeliveryNoteList() {
             <Plus size={15} /> {lang === 'ar' ? 'مذكرة تسليم جديدة' : 'New Delivery Note'}
           </button>
         </div>
-        <DataTable data={filtered as any[]} columns={columns as any} keyField="id" loading={loading} emptyMessage={t('common.noData', lang)} stickyHeader defaultPageSize={25} exportFilename="delivery-notes" lang={lang} />
+        <DataTable data={filtered as any[]} columns={columns as any} keyField="id" loading={loading} emptyMessage={t('common.noData', lang)} stickyHeader defaultPageSize={25} exportFilename="delivery-notes" lang={lang} onRowClick={(row: any) => navigate(`/erp/sales/delivery-notes/${row.id}`)} />
       </div>
 
       <ConfirmDialog open={!!dispatchTarget} onClose={() => setDispatchTarget(null)} onConfirm={handleDispatch} loading={saving}

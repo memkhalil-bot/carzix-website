@@ -146,6 +146,26 @@ export async function deletePurchaseOrder(id: string): Promise<void> {
 
 // ─── Goods Receipts ───────────────────────────────────────────────────────────
 
+export async function fetchGoodsReceipt(id: string) {
+  const { data, error } = await supabase
+    .from('goods_receipts')
+    .select('*, suppliers(id,name,name_ar), purchase_orders(po_number), goods_receipt_lines(*, product_variants(size,sku,products(name,name_ar)))')
+    .eq('id', id)
+    .single();
+  if (error) throw error;
+  return data as any;
+}
+
+export async function fetchSupplierInvoice(id: string) {
+  const { data, error } = await supabase
+    .from('supplier_invoices')
+    .select('*, suppliers(*), payment_submissions(*)')
+    .eq('id', id)
+    .single();
+  if (error) throw error;
+  return data as any;
+}
+
 export async function fetchGoodsReceiptsByPO(poId: string): Promise<GoodsReceipt[]> {
   const { data, error } = await supabase
     .from('goods_receipts')
