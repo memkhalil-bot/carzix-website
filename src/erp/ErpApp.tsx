@@ -16,6 +16,7 @@ import { PriceList } from './pages/products/PriceList';
 import { DilutionCalc } from './pages/products/DilutionCalc';
 import { CustomerList } from './pages/customers/CustomerList';
 import { SupplierList } from './pages/suppliers/SupplierList';
+import { SupplierDetail } from './pages/suppliers/SupplierDetail';
 import { PurchaseOrderList } from './pages/procurement/PurchaseOrderList';
 import { GoodsReceiptList } from './pages/procurement/GoodsReceiptList';
 import { SupplierInvoiceList } from './pages/procurement/SupplierInvoiceList';
@@ -197,6 +198,7 @@ function GuardedRoutes() {
       <Route path="/erp/customers">{() => <G component={CustomerList} resource="customers" />}</Route>
       <Route path="/erp/customers/:id">{() => <G component={CustomerDetail} resource="customers" />}</Route>
       <Route path="/erp/suppliers">{() => <G component={SupplierList} resource="procurement" />}</Route>
+      <Route path="/erp/suppliers/:id">{() => <G component={SupplierDetail} resource="procurement" />}</Route>
 
       {/* Procurement */}
       <Route path="/erp/procurement/purchase-orders">{() => <G component={PurchaseOrderList} resource="procurement" />}</Route>

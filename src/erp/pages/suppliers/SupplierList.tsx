@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useLocation } from 'wouter';
 import { Plus, Pencil, Trash2 } from 'lucide-react';
 import { Shell } from '../../components/layout/Shell';
 import { DataTable, type Column } from '../../components/ui/DataTable';
@@ -14,6 +15,7 @@ import type { Supplier } from '../../api/types';
 
 export function SupplierList() {
   const { lang, isAr } = useLang();
+  const [, navigate] = useLocation();
   const [rows, setRows] = useState<Supplier[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -109,7 +111,8 @@ export function SupplierList() {
         </div>
         <DataTable data={filtered as any[]} columns={columns as any} keyField="id"
           loading={loading} emptyMessage={t('common.noData', lang)}
-          stickyHeader defaultPageSize={25} exportFilename="suppliers" lang={lang} />
+          stickyHeader defaultPageSize={25} exportFilename="suppliers" lang={lang}
+          onRowClick={(row: any) => navigate(`/erp/suppliers/${row.id}`)} />
       </div>
 
       <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)}
