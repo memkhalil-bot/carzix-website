@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Plus, Pencil, Trash2, Eye } from 'lucide-react';
-import { Link } from 'wouter';
+import { Link, useLocation } from 'wouter';
 import { Shell } from '../../components/layout/Shell';
 import { DataTable, type Column } from '../../components/ui/DataTable';
 import { StatusPill } from '../../components/ui/StatusPill';
@@ -15,6 +15,7 @@ import type { Customer } from '../../api/types';
 import { fmtQAR } from '../../lib/format';
 
 export function CustomerList() {
+  const [, navigate] = useLocation();
   const { lang, isAr } = useLang();
   const [rows, setRows] = useState<Customer[]>([]);
   const [loading, setLoading] = useState(true);
@@ -132,7 +133,8 @@ export function CustomerList() {
         </div>
         <DataTable data={filtered} columns={columns} keyField="id"
           loading={loading} emptyMessage={t('common.noData', lang)}
-          stickyHeader defaultPageSize={25} exportFilename="customers" lang={lang} />
+          stickyHeader defaultPageSize={25} exportFilename="customers" lang={lang}
+          onRowClick={(row) => navigate(`/erp/customers/${row.id}`)} />
       </div>
 
       <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)}
