@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { useParams, useLocation } from 'wouter';
 import { ArrowLeft, Package, Tag, Layers, BarChart2, Download } from 'lucide-react';
 import { Shell } from '../../components/layout/Shell';
@@ -12,6 +12,7 @@ import {
 } from '../../api/products';
 import { exportCsv } from '../../lib/export';
 import { fmtQAR, fmtDate } from '../../lib/format';
+import { supabase } from '../../lib/supabase';
 import type { Product, ProductVariant, VariantPrice, PriceTier } from '../../api/types';
 
 type TabId = 'overview' | 'variants' | 'stock';
@@ -30,6 +31,15 @@ export function ProductDetail() {
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<TabId>('overview');
   const [err, setErr] = useState('');
+  const [usdRate, setUsdRate] = useState<number | null>(null);
+  const rateRef = useRef(false);
+
+  useEffect(() => {
+    if (rateRef.current) return;
+    rateRef.current = true;
+    supabase.from('company_settings').select('usd_to_qar_rate').single()
+      .then(({ data }) => { if (data?.usd_to_qar_rate) setUsdRate(Number(data.usd_to_qar_rate)); });
+  }, []);
 
   useEffect(() => {
     if (!id) return;
@@ -247,11 +257,12 @@ export function ProductDetail() {
         ar ? 'المتاح' : 'On Hand',
         ar ? 'المحجوز' : 'Reserved',
         ar ? 'الحد الأدنى' : 'Min Stock',
-        ar ? 'متوسط التكلفة (USD)' : 'Avg Cost (USD)',
+        ar ? 'متوسط التكلفة (ر.ق)' : 'Avg Cost (QAR)',
       ];
       const rows = stock.map(r => [
         r.variant_sku, r.variant_size, r.warehouse_name,
-        r.quantity_on_hand, r.quantity_reserved, r.minimum_stock, r.average_cost_usd,
+        r.quantity_on_hand, r.quantity_reserved, r.minimum_stock,
+        usdRate != null ? (r.average_cost_usd * usdRate).toFixed(2) : r.average_cost_usd,
       ]);
       exportCsv(headers, rows, `product-${product.sku}-stock`);
     };
@@ -275,8 +286,8 @@ export function ProductDetail() {
         render: r => r.quantity_reserved.toLocaleString() },
       { key: 'minimum_stock', header: ar ? 'الحد الأدنى' : 'Min Stock', className: 'text-end',
         render: r => r.minimum_stock.toLocaleString() },
-      { key: 'average_cost_usd', header: ar ? 'متوسط التكلفة' : 'Avg Cost (USD)', className: 'text-end',
-        render: r => `$${r.average_cost_usd.toFixed(2)}` },
+      { key: 'average_cost_usd', header: ar ? 'متوسط التكلفة (ر.ق)' : 'Avg Cost (QAR)', className: 'text-end',
+        render: r => usdRate != null ? fmtQAR(r.average_cost_usd * usdRate) : '—' },
     ];
 
     return (
