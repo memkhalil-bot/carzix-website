@@ -10,6 +10,16 @@ export async function fetchLandedCosts(): Promise<LandedCost[]> {
   return (data ?? []) as any;
 }
 
+export async function fetchLandedCost(id: string): Promise<LandedCost> {
+  const { data, error } = await supabase
+    .from('landed_costs')
+    .select('*, goods_receipts(id,grn_number,receipt_date)')
+    .eq('id', id)
+    .single();
+  if (error) throw error;
+  return data as any;
+}
+
 export async function fetchLandedCostLines(lcId: string) {
   const { data, error } = await supabase
     .from('landed_cost_lines')

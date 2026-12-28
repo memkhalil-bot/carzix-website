@@ -74,6 +74,15 @@ import { WarehouseTransfers } from './pages/inventory/WarehouseTransfers';
 import { StockAdjustments } from './pages/inventory/StockAdjustments';
 import { CycleCount } from './pages/inventory/CycleCount';
 import { ReorderAlerts } from './pages/inventory/ReorderAlerts';
+import { HRDashboard } from './pages/hr/HRDashboard';
+import { EmployeeHRList } from './pages/hr/EmployeeHRList';
+import { LeaveManagement } from './pages/hr/LeaveManagement';
+import { PayrollRuns } from './pages/hr/PayrollRuns';
+import { ExecutiveDashboard } from './pages/reports/ExecutiveDashboard';
+import LandedCostDetail from './pages/procurement/LandedCostDetail';
+import ExpenseDetail from './pages/finance/ExpenseDetail';
+import AssetDetail from './pages/assets/AssetDetail';
+import PaymentSubmissionDetail from './pages/finance/PaymentSubmissionDetail';
 import { AssetDashboard } from './pages/assets/AssetDashboard';
 import { AssetList } from './pages/assets/AssetList';
 import { AssetDepreciation } from './pages/assets/AssetDepreciation';
@@ -219,6 +228,7 @@ function GuardedRoutes() {
       <Route path="/erp/procurement/supplier-invoices">{() => <G component={SupplierInvoiceList} resource="procurement" />}</Route>
       <Route path="/erp/procurement/supplier-invoices/:id">{() => <G component={SupplierInvoiceDetail} resource="procurement" />}</Route>
       <Route path="/erp/procurement/landed-costs">{() => <G component={LandedCostList} resource="procurement" />}</Route>
+      <Route path="/erp/procurement/landed-costs/:id">{() => <G component={LandedCostDetail} resource="procurement" />}</Route>
 
       {/* Sales */}
       <Route path="/erp/sales/discount-policies">{() => <G component={DiscountPolicies} resource="sales" />}</Route>
@@ -231,6 +241,7 @@ function GuardedRoutes() {
       <Route path="/erp/sales/delivery-notes">{() => <G component={DeliveryNoteList} resource="sales" />}</Route>
       <Route path="/erp/sales/delivery-notes/:id">{() => <G component={DeliveryNoteDetail} resource="sales" />}</Route>
       <Route path="/erp/sales/payments">{() => <G component={PaymentSubmissionList} resource="sales" />}</Route>
+      <Route path="/erp/finance/payments/:id">{() => <G component={PaymentSubmissionDetail} resource="finance" />}</Route>
       <Route path="/erp/sales/targets">{() => <G component={SalesTargets} resource="sales" />}</Route>
       <Route path="/erp/sales/returns">{() => <G component={SalesReturnList} resource="sales" />}</Route>
       <Route path="/erp/sales/returns/:id">{() => <G component={SalesReturnDetail} resource="sales" />}</Route>
@@ -242,12 +253,14 @@ function GuardedRoutes() {
 
       {/* Finance */}
       <Route path="/erp/finance/expenses">{() => <G component={ExpenseList} resource="finance" />}</Route>
+      <Route path="/erp/finance/expenses/:id">{() => <G component={ExpenseDetail} resource="finance" />}</Route>
       <Route path="/erp/finance/credit-notes">{() => <G component={CreditNoteList} resource="finance" />}</Route>
       <Route path="/erp/finance/credit-notes/:id">{() => <G component={CreditNoteDetail} resource="finance" />}</Route>
       <Route path="/erp/finance/journals">{() => <G component={JournalList} resource="finance" />}</Route>
       <Route path="/erp/finance/chart-of-accounts">{() => <G component={ChartOfAccounts} resource="finance" />}</Route>
 
       {/* Financial Reports */}
+      <Route path="/erp/reports/executive">{() => <G component={ExecutiveDashboard} resource="reports" />}</Route>
       <Route path="/erp/reports/trial-balance">{() => <G component={TrialBalance} resource="reports" />}</Route>
       <Route path="/erp/reports/profit-loss">{() => <G component={ProfitLoss} resource="reports" />}</Route>
       <Route path="/erp/reports/balance-sheet">{() => <G component={BalanceSheet} resource="reports" />}</Route>
@@ -269,9 +282,16 @@ function GuardedRoutes() {
       <Route path="/erp/field-sales/my-stock">{() => <G component={RepStockView} resource="field_sales" />}</Route>
       <Route path="/erp/field-sales/stock-transfers">{() => <G component={StockTransferManager} resource="field_sales" />}</Route>
 
+      {/* HR */}
+      <Route path="/erp/hr">{() => <G component={HRDashboard} resource="hr" />}</Route>
+      <Route path="/erp/hr/employees">{() => <G component={EmployeeHRList} resource="hr" />}</Route>
+      <Route path="/erp/hr/leaves">{() => <G component={LeaveManagement} resource="hr" />}</Route>
+      <Route path="/erp/hr/payroll">{() => <G component={PayrollRuns} resource="hr" />}</Route>
+
       {/* Fixed Assets */}
       <Route path="/erp/assets">{() => <G component={AssetDashboard} resource="finance" />}</Route>
       <Route path="/erp/assets/list">{() => <G component={AssetList} resource="finance" />}</Route>
+      <Route path="/erp/assets/list/:id">{() => <G component={AssetDetail} resource="finance" />}</Route>
       <Route path="/erp/assets/depreciation">{() => <G component={AssetDepreciation} resource="finance" />}</Route>
       <Route path="/erp/assets/disposals">{() => <G component={AssetDisposals} resource="finance" />}</Route>
 

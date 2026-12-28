@@ -1,6 +1,16 @@
 import { supabase } from '../lib/supabase';
 import type { PaymentSubmission, PaymentMethod, CurrencyCode } from './types';
 
+export async function fetchPaymentSubmission(id: string): Promise<PaymentSubmission> {
+  const { data, error } = await supabase
+    .from('payment_submissions')
+    .select('*, sales_invoices(invoice_number,customers(name,name_ar)), supplier_invoices(invoice_number,suppliers(name,name_ar))')
+    .eq('id', id)
+    .single();
+  if (error) throw error;
+  return data as any;
+}
+
 export async function fetchPaymentSubmissions(): Promise<PaymentSubmission[]> {
   const { data, error } = await supabase
     .from('payment_submissions')

@@ -7,6 +7,16 @@ export async function fetchExpenseCategories() {
   return data ?? [];
 }
 
+export async function fetchExpense(id: string): Promise<Expense> {
+  const { data, error } = await supabase
+    .from('expenses')
+    .select('*, expense_categories(id,name,name_ar), chart_of_accounts(id,code,name,name_ar), cost_centers(id,name,name_ar), suppliers(id,name,name_ar)')
+    .eq('id', id)
+    .single();
+  if (error) throw error;
+  return data as any;
+}
+
 export async function fetchExpenses(): Promise<Expense[]> {
   const { data, error } = await supabase
     .from('expenses')

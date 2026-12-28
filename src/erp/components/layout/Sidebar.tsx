@@ -9,6 +9,7 @@ import {
   MapPin, Briefcase, Percent, CalendarCheck,
   Smartphone, ArrowLeftRight, Archive, CheckSquare,
   Trash2, ClipboardList, Bell, PiggyBank, Building,
+  HeartPulse, Banknote,
 } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useRoute, useLocation } from 'wouter';
@@ -117,6 +118,15 @@ const NAV: NavGroup[] = [
   },
   { key: 'approvals', labelKey: 'nav.approvals', icon: CheckSquare, path: '/erp/approvals' },
   {
+    key: 'hr', labelKey: 'nav.hr', icon: HeartPulse,
+    children: [
+      { labelKey: 'nav.hrDashboard',  path: '/erp/hr',                 icon: LayoutDashboard },
+      { labelKey: 'nav.hrEmployees',  path: '/erp/hr/employees',        icon: Users },
+      { labelKey: 'nav.leaves',       path: '/erp/hr/leaves',           icon: CalendarCheck },
+      { labelKey: 'nav.payroll',      path: '/erp/hr/payroll',          icon: Banknote },
+    ],
+  },
+  {
     key: 'website', labelKey: 'nav.website', icon: Globe,
     children: [
       { labelKey: 'nav.websiteCatalog',  path: '/erp/website/catalog',   icon: Package },
@@ -128,6 +138,7 @@ const NAV: NavGroup[] = [
   {
     key: 'reports', labelKey: 'nav.reports', icon: BarChart2,
     children: [
+      { labelKey: 'nav.execDashboard',       path: '/erp/reports/executive',           icon: LayoutDashboard },
       { labelKey: 'nav.profitLoss',         path: '/erp/reports/profit-loss',        icon: TrendingUp },
       { labelKey: 'nav.balanceSheet',       path: '/erp/reports/balance-sheet',      icon: Scale },
       { labelKey: 'nav.cashFlow',           path: '/erp/reports/cash-flow',          icon: Waves },

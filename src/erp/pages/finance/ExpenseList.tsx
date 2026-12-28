@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useLocation } from 'wouter';
 import { Plus, CheckCircle } from 'lucide-react';
 import { Shell } from '../../components/layout/Shell';
 import { DataTable, type Column } from '../../components/ui/DataTable';
@@ -15,6 +16,7 @@ import type { Expense } from '../../api/types';
 import { fmtQAR, fmtDate, todayISO } from '../../lib/format';
 
 export function ExpenseList() {
+  const [, navigate] = useLocation();
   const { lang } = useLang();
   const isAr = lang === 'ar';
   const [rows, setRows] = useState<Expense[]>([]);
@@ -125,7 +127,7 @@ export function ExpenseList() {
             <Plus size={15} /> {lang === 'ar' ? 'إضافة مصروف' : 'Add Expense'}
           </button>
         </div>
-        <DataTable data={filtered as any[]} columns={columns as any} keyField="id" loading={loading} emptyMessage={t('common.noData', lang)} stickyHeader defaultPageSize={25} exportFilename="expenses" lang={lang} />
+        <DataTable data={filtered as any[]} columns={columns as any} keyField="id" loading={loading} emptyMessage={t('common.noData', lang)} stickyHeader defaultPageSize={25} exportFilename="expenses" lang={lang} onRowClick={(row: any) => navigate(`/erp/finance/expenses/${row.id}`)} />
       </div>
 
       <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)} title={lang === 'ar' ? 'إضافة مصروف' : 'Add Expense'}

@@ -1,4 +1,5 @@
 import { useEffect, useState, useMemo } from 'react';
+import { useLocation } from 'wouter';
 import { Plus, Edit, Trash2, Calculator } from 'lucide-react';
 import { Shell } from '../../components/layout/Shell';
 import { DataTable, type Column } from '../../components/ui/DataTable';
@@ -21,6 +22,7 @@ const emptyForm = {
 };
 
 export function AssetList() {
+  const [, navigate] = useLocation();
   const { lang, isAr } = useLang();
   const [assets, setAssets] = useState<Asset[]>([]);
   const [categories, setCategories] = useState<AssetCategory[]>([]);
@@ -171,7 +173,8 @@ export function AssetList() {
 
         <div className="bg-white rounded-xl border border-erp-border">
           <DataTable columns={cols} data={filtered} loading={loading} keyField="id" lang={lang} defaultPageSize={25}
-            emptyMessage={isAr ? 'لا توجد أصول' : 'No assets found'} />
+            emptyMessage={isAr ? 'لا توجد أصول' : 'No assets found'}
+            onRowClick={(row) => navigate(`/erp/assets/list/${row.id}`)} />
         </div>
       </div>
 
