@@ -17,10 +17,13 @@ export function HRDashboard() {
   const [pendingLeaves, setPendingLeaves] = useState(0);
   const [lastPayroll, setLastPayroll] = useState<string | null>(null);
   const [alerts, setAlerts] = useState<Alert[]>([]);
+  const [error, setError] = useState(false);
+  const [reload, setReload] = useState(0);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     setLoading(true);
+    setError(false);
     const in60 = new Date(Date.now() + 60 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
 
     Promise.all([
@@ -29,6 +32,7 @@ export function HRDashboard() {
       supabase.from('payroll_runs').select('period,status').order('period', { ascending: false }).limit(1).maybeSingle(),
       supabase.from('employees').select('id,full_name,iqama_expiry,passport_expiry').eq('status', 'active').or(`iqama_expiry.lte.${in60},passport_expiry.lte.${in60}`),
     ]).then(([hc, lv, pr, docs]) => {
+      if ([hc, lv, pr, docs].some(r => r.error)) throw new Error("HR_DATA_UNAVAILABLE");
       setHeadcount(hc.count ?? 0);
       setPendingLeaves(lv.count ?? 0);
       setLastPayroll((pr.data as any)?.period ?? null);
@@ -46,9 +50,10 @@ export function HRDashboard() {
       }
       a.sort((x, y) => x.daysLeft - y.daysLeft);
       setAlerts(a);
-    }).finally(() => setLoading(false));
-  }, [ar]);
+    }).catch(() => setError(true)).finally(() => setLoading(false));
+  }, [ar, reload]);
 
+  if (error) return <Shell title={ar ? 'الموارد البشرية' : 'Human Resources'}><div role="alert" className="p-6 text-red-600">{ar ? 'تعذر تحميل بيانات الموارد البشرية.' : 'HR data could not be loaded.'} <button onClick={() => setReload(x => x + 1)} className="underline">{ar ? 'إعادة المحاولة' : 'Retry'}</button></div></Shell>;
   const alertCols: Column<Alert>[] = [
     { key: 'name', header: ar ? 'الموظف' : 'Employee', render: r => <span className="font-medium">{r.name}</span> },
     { key: 'field', header: ar ? 'المستند' : 'Document' },

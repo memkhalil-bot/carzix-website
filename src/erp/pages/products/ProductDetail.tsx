@@ -37,7 +37,7 @@ export function ProductDetail() {
   useEffect(() => {
     if (rateRef.current) return;
     rateRef.current = true;
-    supabase.from('company_settings').select('usd_to_qar_rate').single()
+    supabase.rpc('erp_document_settings')
       .then(({ data }) => { if (data?.usd_to_qar_rate) setUsdRate(Number(data.usd_to_qar_rate)); });
   }, []);
 

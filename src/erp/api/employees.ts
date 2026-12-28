@@ -1,5 +1,11 @@
 import { supabase } from '../lib/supabase';
 
+export async function fetchPermissionCatalog(): Promise<string[]> {
+  const {data,error} = await supabase.from('permissions').select('resource,action').order('resource').order('action');
+  if (error) throw error;
+  return (data ?? []).map(p => `${p.resource}.${p.action}`);
+}
+
 export async function fetchPermissionOverrides(employeeId?: string) {
   let q = supabase.from('employee_permission_overrides').select('*').order('resource');
   if (employeeId) q = q.eq('employee_id', employeeId);
@@ -34,7 +40,7 @@ export async function deletePermissionOverride(employeeId: string, permissionKey
     .delete()
     .eq('employee_id', employeeId)
     .eq('resource', resource)
-    .eq('action', action);
+    .eq('action', action).select('id').single();
   if (error) throw error;
 }
 

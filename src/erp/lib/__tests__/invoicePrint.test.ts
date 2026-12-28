@@ -23,3 +23,11 @@ describe('invoice printing',()=>{
     expect(html).toContain('٣٫٠٠');
   });
 });
+it('uses the saved company identity and images without accepting executable image URLs',()=>{
+ const html=buildInvoicePrint(invoice,lines,{legal_name_en:'Doha International Trading',legal_name_ar:'الدوحة العالمية',logo_url:'https://carzix.qa/logo-custom.png',letterhead_url:'https://carzix.qa/letterhead.png'},'en');
+ expect(html).toContain('Doha International Trading');
+ expect(html).toContain('https://carzix.qa/logo-custom.png');
+ expect(html).toContain('https://carzix.qa/letterhead.png');
+ const invalid=buildInvoicePrint(invoice,lines,{legal_name_en:'CARZIX',legal_name_ar:'كارزيكس',logo_url:'javascript:alert(1)'},'en');
+ expect(invalid).not.toContain('javascript:alert(1)');
+});

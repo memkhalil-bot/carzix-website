@@ -136,3 +136,10 @@ jobs:
           psql --host localhost --username postgres --dbname carzix_expense_fixture --set ON_ERROR_STOP=1 --file supabase/tests/supplier_advance_fixture.sql
           psql --host localhost --username postgres --dbname carzix_expense_fixture --set ON_ERROR_STOP=1 --file supabase/migrations/20261228184922_erp_supplier_advances.sql
           psql --host localhost --username postgres --dbname carzix_expense_fixture --set ON_ERROR_STOP=1 --file supabase/tests/supplier_advance_test.sql
+
+          psql --host localhost --username postgres --dbname carzix_roles_fixture --set ON_ERROR_STOP=1 --file supabase/tests/hr_document_access_fixture.sql
+          psql --host localhost --username postgres --dbname carzix_roles_fixture --set ON_ERROR_STOP=1 --file supabase/migrations/20261228190732_erp_hr_document_access.sql
+          psql --host localhost --username postgres --dbname carzix_roles_fixture --set ON_ERROR_STOP=1 --file supabase/tests/hr_document_access_test.sql
+          psql --host localhost --username postgres --dbname carzix_roles_fixture --set ON_ERROR_STOP=1 --file supabase/tests/shipment_registry_fixture.sql
+          psql --host localhost --username postgres --dbname carzix_roles_fixture --set ON_ERROR_STOP=1 --file supabase/migrations/20261228191311_erp_shipment_registry.sql
+          psql --host localhost --username postgres --dbname carzix_roles_fixture --set ON_ERROR_STOP=1 --file supabase/tests/shipment_registry_test.sql

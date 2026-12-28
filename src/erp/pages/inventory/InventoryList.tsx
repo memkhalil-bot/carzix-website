@@ -80,7 +80,7 @@ export function InventoryList() {
     let active = true;setLoading(true);setError('');
     Promise.all([
       supabase.rpc('erp_inventory_rows'),
-      supabase.from('company_settings').select('usd_to_qar_rate').limit(1).maybeSingle(),
+      supabase.rpc('erp_document_settings'),
     ]).then(([stock, settings]) => {
       if (!active) return;
       if (stock.error) { setError(stock.error.message); return; }

@@ -5,26 +5,17 @@ import { DataTable, type Column } from '../../components/ui/DataTable';
 import { FormField } from '../../components/ui/FormField';
 import { Modal } from '../../components/ui/Modal';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
+import { useAuth } from '../../contexts/AuthContext';
 import { useLang } from '../../contexts/LangContext';
 import { t } from '../../i18n';
-import { fetchPermissionOverrides, upsertPermissionOverride, deletePermissionOverride, fetchAllEmployees } from '../../api/employees';
+import { fetchPermissionCatalog, fetchPermissionOverrides, upsertPermissionOverride, deletePermissionOverride, fetchAllEmployees } from '../../api/employees';
 import type { PermissionOverride } from '../../api/types';
-
-const PERMISSION_KEYS = [
-  'inventory.view', 'inventory.adjust',
-  'sales.view', 'sales.create', 'sales.confirm', 'sales.invoice',
-  'procurement.view', 'procurement.create', 'procurement.approve',
-  'finance.view', 'finance.expenses', 'finance.journals',
-  'payments.submit', 'payments.verify', 'payments.approve',
-  'customers.view', 'customers.edit',
-  'suppliers.view', 'suppliers.edit',
-  'employees.view', 'employees.edit',
-  'settings.view', 'settings.edit',
-  'reports.view',
-];
 
 export function PermissionMatrix() {
   const { lang } = useLang();
+  const { employee, hasPermission } = useAuth();
+  const canEdit = hasPermission("settings","edit") && hasPermission("employees","edit");
+  const [permissionKeys, setPermissionKeys] = useState<string[]>([]);
   const [rows, setRows] = useState<PermissionOverride[]>([]);
   const [employees, setEmployees] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -34,17 +25,18 @@ export function PermissionMatrix() {
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState('');
 
+  const canTarget = (id: string) => { const e = employees.find(e => e.id === id); return canEdit && !!e && id !== employee?.id && !e.roles?.includes("owner") && (employee?.roles.includes("owner") || !e.roles?.includes("admin")); };
   const load = () => {
     setLoading(true);
-    Promise.all([fetchPermissionOverrides(), fetchAllEmployees()])
-      .then(([po, emp]) => { setRows(po); setEmployees(emp); })
+    Promise.all([fetchPermissionOverrides(), fetchAllEmployees(), fetchPermissionCatalog()])
+      .then(([po, emp, keys]) => { setRows(po); setEmployees(emp); setPermissionKeys(keys); })
       .catch(e => setMsg(e.message))
       .finally(() => setLoading(false));
   };
   useEffect(load, []);
 
   const handleSave = async () => {
-    if (!form.employee_id || !form.permission_key) return;
+    if (!canTarget(form.employee_id) || !permissionKeys.includes(form.permission_key)) return;
     setSaving(true);
     try {
       await upsertPermissionOverride({ employee_id: form.employee_id, permission_key: form.permission_key, is_granted: form.is_granted === 'true' });
@@ -55,7 +47,7 @@ export function PermissionMatrix() {
   };
 
   const handleDelete = async () => {
-    if (!deleteTarget) return;
+    if (!deleteTarget || !canTarget(deleteTarget.employee_id)) return;
     try { await deletePermissionOverride(deleteTarget.employee_id, `${deleteTarget.resource}.${deleteTarget.action}`); setDeleteTarget(null); load(); }
     catch (e: any) { setMsg(e.message); }
   };
@@ -69,7 +61,7 @@ export function PermissionMatrix() {
       </span>
     ) },
     { key: 'id', header: '', render: r => (
-      <button onClick={e => { e.stopPropagation(); setDeleteTarget(r); }} className="text-gray-400 hover:text-red-500"><Trash2 size={14} /></button>
+      <button disabled={!canTarget(r.employee_id)} onClick={e => { e.stopPropagation(); setDeleteTarget(r); }} className="text-gray-400 hover:text-red-500"><Trash2 size={14} /></button>
     ) },
   ];
 
@@ -81,7 +73,7 @@ export function PermissionMatrix() {
           {lang === 'ar' ? 'تتجاوز هذه الإعدادات الصلاحيات المحددة للدور. المنع يتجاوز المنح دائماً.' : 'These overrides take precedence over role-based permissions. Deny always beats Grant.'}
         </div>
         <div className="flex justify-end">
-          <button onClick={() => { setForm({ employee_id: '', permission_key: '', is_granted: 'true' }); setAddOpen(true); }}
+          <button disabled={!canEdit || loading || !permissionKeys.length} onClick={() => { setForm({ employee_id: '', permission_key: '', is_granted: 'true' }); setAddOpen(true); }}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-erp-primary hover:bg-erp-primary-hover text-white text-sm font-medium">
             <Plus size={15} /> {lang === 'ar' ? 'إضافة استثناء' : 'Add Override'}
           </button>
@@ -101,11 +93,11 @@ export function PermissionMatrix() {
         <div className="space-y-3">
           <FormField as="select" label={lang === 'ar' ? 'الموظف' : 'Employee'} required value={form.employee_id} onChange={e => setForm(p => ({ ...p, employee_id: e.target.value }))}>
             <option value="">—</option>
-            {employees.map(e => <option key={e.id} value={e.id}>{e.full_name}</option>)}
+            {employees.filter(e => canTarget(e.id)).map(e => <option key={e.id} value={e.id}>{e.full_name}</option>)}
           </FormField>
           <FormField as="select" label={lang === 'ar' ? 'الصلاحية' : 'Permission'} required value={form.permission_key} onChange={e => setForm(p => ({ ...p, permission_key: e.target.value }))}>
             <option value="">—</option>
-            {PERMISSION_KEYS.map(k => <option key={k} value={k}>{k}</option>)}
+            {permissionKeys.map(k => <option key={k} value={k}>{k}</option>)}
           </FormField>
           <FormField as="select" label={lang === 'ar' ? 'النوع' : 'Type'} value={form.is_granted} onChange={e => setForm(p => ({ ...p, is_granted: e.target.value }))}>
             <option value="true">{lang === 'ar' ? 'منح' : 'Grant'}</option>

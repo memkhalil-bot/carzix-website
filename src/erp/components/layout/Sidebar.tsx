@@ -32,6 +32,7 @@ const NAV: NavGroup[] = [
   {
     key: 'products', labelKey: 'nav.products', icon: Package,
     children: [
+      { labelKey: 'nav.websiteCatalog',  path: '/erp/website/catalog',   icon: Package },
       { labelKey: 'nav.productList',   path: '/erp/products',           icon: Package },
       { labelKey: 'nav.pricelist',     path: '/erp/products/prices',    icon: Tag },
       { labelKey: 'nav.dilution',      path: '/erp/products/dilution',  icon: FlaskConical },
@@ -83,6 +84,7 @@ const NAV: NavGroup[] = [
   {
     key: 'procurement', labelKey: 'nav.procurement', icon: Truck,
     children: [
+      { labelKey: 'nav.shipments', path: '/erp/procurement/shipments', icon: Truck },
       { labelKey: 'nav.purchaseOrders',    path: '/erp/procurement/purchase-orders',   icon: FileText },
       { labelKey: 'nav.goodsReceipts',     path: '/erp/procurement/goods-receipts',    icon: ArrowDownToLine },
       { labelKey: 'nav.supplierInvoices',  path: '/erp/procurement/supplier-invoices', icon: Receipt },
@@ -130,7 +132,6 @@ const NAV: NavGroup[] = [
   {
     key: 'website', labelKey: 'nav.website', icon: Globe,
     children: [
-      { labelKey: 'nav.websiteCatalog',  path: '/erp/website/catalog',   icon: Package },
       { labelKey: 'nav.websiteClients',  path: '/erp/website/clients',   icon: Users },
       { labelKey: 'nav.productRequests', path: '/erp/requests/products', icon: Boxes },
       { labelKey: 'nav.messages',        path: '/erp/requests/messages', icon: MessageSquare },

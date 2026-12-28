@@ -21,12 +21,13 @@ interface Settings {
   next_quotation_number: number;
   invoice_prefix: string;
   quotation_prefix: string;
+  logo_url: string | null;
   letterhead_url: string | null;
   stamp_url: string | null;
   signature_url: string | null;
 }
 
-type AssetKey = 'letterhead_url' | 'stamp_url' | 'signature_url';
+type AssetKey = 'logo_url' | 'letterhead_url' | 'stamp_url' | 'signature_url';
 
 export function CompanySettings() {
   const { lang, isAr } = useLang();
@@ -36,12 +37,13 @@ export function CompanySettings() {
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState('');
   const [uploading, setUploading] = useState<AssetKey | null>(null);
+  const logoRef = useRef<HTMLInputElement | null>(null);
   const lhRef = useRef<HTMLInputElement | null>(null);
   const stRef = useRef<HTMLInputElement | null>(null);
   const sgRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
-    supabase.from('company_settings').select('id,company_name,company_name_ar,cr_number,vat_number,phone,email,website,usd_to_qar_rate,default_vat_rate,default_payment_terms,next_invoice_number,next_quotation_number,invoice_prefix,quotation_prefix,letterhead_url,stamp_url,signature_url').single().then(({ data, error }) => {
+    supabase.from('company_settings').select('id,company_name,company_name_ar,cr_number,vat_number,phone,email,website,usd_to_qar_rate,default_vat_rate,default_payment_terms,next_invoice_number,next_quotation_number,invoice_prefix,quotation_prefix,logo_url,letterhead_url,stamp_url,signature_url').single().then(({ data, error }) => {
       if (error) setError(error.message);
       if (data) setForm(data as Settings);
       setLoading(false);
@@ -64,19 +66,19 @@ export function CompanySettings() {
     setUploading(key);
     setError('');
     try {
-      const ext = file.name.split('.').pop() ?? 'png';
-      const filename = key.replace('_url', '') + '.' + ext;
+      if (!form.id) throw new Error('Company settings not loaded');
+      const types: Record<string,string> = {'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif'};
+      if (!types[file.type] || file.size > 5*1024*1024) throw new Error(isAr ? 'صورة بحد أقصى 5 ميجابايت' : 'Image required, maximum 5 MB');
+      const filename = key.replace('_url', '') + '-' + crypto.randomUUID() + '.' + types[file.type];
       const { error: upErr } = await supabase.storage
         .from('company-assets')
         .upload(filename, file, { upsert: true, contentType: file.type });
       if (upErr) throw upErr;
       const { data } = supabase.storage.from('company-assets').getPublicUrl(filename);
       const url = data.publicUrl + '?v=' + Date.now();
+      const {error} = await supabase.from('company_settings').update({ [key]: url }).eq('id', form.id).select('id').single();
+      if (error) { await supabase.storage.from('company-assets').remove([filename]); throw error; }
       setForm(f => ({ ...f, [key]: url }));
-      // persist immediately
-      if (form.id) {
-        await supabase.from('company_settings').update({ [key]: url }).eq('id', form.id);
-      }
     } catch (e: any) {
       setError(e.message);
     } finally {
@@ -85,10 +87,10 @@ export function CompanySettings() {
   };
 
   const removeAsset = async (key: AssetKey) => {
+    if (!form.id) return;
+    const {error} = await supabase.from('company_settings').update({ [key]: null }).eq('id', form.id).select('id').single();
+    if (error) { setError(error.message); return; }
     setForm(f => ({ ...f, [key]: null }));
-    if (form.id) {
-      await supabase.from('company_settings').update({ [key]: null }).eq('id', form.id);
-    }
   };
 
   const field = (key: keyof Settings, label: string, type: string = 'text') => (
@@ -178,6 +180,7 @@ export function CompanySettings() {
                 ? 'تُستخدم هذه الصور تلقائيًا عند طباعة عروض الأسعار والفواتير. الختم والتوقيع اختياريان.'
                 : 'These images appear automatically when printing quotations and invoices. Stamp and signature are optional.'}
             </p>
+            <AssetUpload assetKey="logo_url" label={isAr ? 'شعار الشركة' : 'Company logo'} inputRef={logoRef} />
             <AssetUpload assetKey="letterhead_url" label={isAr ? 'ورق الشركة (الهيدر)' : 'Company Letterhead (Header Image)'} inputRef={lhRef} />
             <AssetUpload assetKey="stamp_url"      label={isAr ? 'الختم الرسمي' : 'Company Stamp / Seal'} inputRef={stRef} />
             <AssetUpload assetKey="signature_url"  label={isAr ? 'التوقيع المعتمد' : 'Authorized Signature'} inputRef={sgRef} />

@@ -36,3 +36,25 @@ describe('employee workspace isolation',()=>{
   expect(canAccessPath('/erp/settings',[],check('settings'))).toBe(false);
  });
 });
+
+describe('HR and executive access',()=>{
+ it('uses real HR permission and denies default accountant/representative',()=>{
+  expect(canAccessPath('/erp/hr/payroll',['owner'],check('employees'))).toBe(true);
+  expect(canAccessPath('/erp/hr/payroll',['finance'],check('finance'))).toBe(false);
+  expect(canAccessPath('/erp/hr/employees',['finance'],check('employees'))).toBe(true);
+  expect(canAccessPath('/erp/hr',['sales_rep'],check('field_sales'))).toBe(false);
+ });
+ it('permits invoice detail and website catalogue only with the actual permissions',()=>{
+  expect(canAccessPath('/erp/sales/invoices/abc',['finance'],check('sales'))).toBe(true);
+  expect(canAccessPath('/erp/procurement/supplier-invoices/abc',['finance'],check('procurement'))).toBe(true);
+  expect(canAccessPath('/erp/website/catalog',['sales'],check('website'))).toBe(true);
+  expect(canAccessPath('/erp/website/catalog',['sales_rep'],check('field_sales'))).toBe(false);
+  expect(canAccessPath('/erp/procurement/shipments',['finance'],check('procurement','finance'))).toBe(true);
+  expect(canAccessPath('/erp/procurement/shipments',['sales_rep'],check('field_sales'))).toBe(false);
+ });
+ it('keeps sensitive executive reports restricted',()=>{
+  expect(canAccessPath('/erp/reports/executive',['finance'],check('finance','reports'))).toBe(false);
+  expect(canAccessPath('/erp/reports/executive',['admin'],check('finance','reports'))).toBe(true);
+  expect(canAccessPath('/erp/reports/executive',['admin'],check('reports'))).toBe(false);
+ });
+});

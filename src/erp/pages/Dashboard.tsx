@@ -177,8 +177,8 @@ export function ErpDashboard() {
       if (error) throw error;
       if (d) {
         let overview = d as Overview;
-        if (hasPermission('settings', 'view') && hasPermission('inventory', 'view')) {
-          const { data: rateRow } = await supabase.from('company_settings').select('usd_to_qar_rate').single();
+        if (hasPermission('inventory', 'view')) {
+          const { data: rateRow } = await supabase.rpc('erp_document_settings');
           const rate = Number(rateRow?.usd_to_qar_rate);
           if (Number.isFinite(rate) && rate > 0 && overview.inventory_value_usd != null) overview = { ...overview, inventory_value_qar: Number(overview.inventory_value_usd) * rate };
         }
@@ -217,10 +217,10 @@ export function ErpDashboard() {
   const valueOf = (n: number | undefined, format: (n: number) => string = fmt) => loading || n == null ? '—' : format(Number(n));
 
   return (
-    <Shell title={t('dashboard.title', lang)}>
+    <Shell title={lang === 'ar' ? 'لوحة العمليات' : 'Operations Dashboard'}>
       <div className="erp-dashboard-print space-y-6">
         <style>{`@media print { body:has(.erp-dashboard-print) { background: white !important; color:#111827 !important; } .erp-shell:has(.erp-dashboard-print) { display: block !important; height: auto !important; overflow: visible !important; } .erp-shell:has(.erp-dashboard-print) aside, .erp-shell:has(.erp-dashboard-print) header { display: none !important; } .erp-shell:has(.erp-dashboard-print) main, .erp-shell:has(.erp-dashboard-print) > div { display:block !important; overflow:visible !important; height:auto !important; } .erp-dashboard-print .print-hide { display:none !important; } .erp-dashboard-print section { break-inside: avoid; } }`}</style>
-        <h1 className="hidden print:block text-xl font-semibold">{t('dashboard.title', lang)} — CARZIX</h1>
+        <h1 className="hidden print:block text-xl font-semibold">{lang === 'ar' ? 'لوحة العمليات' : 'Operations Dashboard'} — CARZIX</h1>
         {msg && (
           <div className="p-3 bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400 rounded-lg text-sm">
             {msg}

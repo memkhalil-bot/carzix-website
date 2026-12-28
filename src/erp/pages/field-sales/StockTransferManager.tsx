@@ -62,7 +62,7 @@ export function StockTransferManager() {
     try {
       const { data: capabilities, error: capabilityError } = await supabase.rpc('erp_field_sales_capabilities');
       setTransfersReady(!capabilityError && capabilities?.transfers === true);
-      const [custody,settings]=await Promise.all([supabase.from('rep_stock_custody').select('employee_id,quantity_held,average_cost_usd').gt('quantity_held',0),supabase.from('company_settings').select('usd_to_qar_rate').limit(1).maybeSingle()]);
+      const [custody,settings]=await Promise.all([supabase.from('rep_stock_custody').select('employee_id,quantity_held,average_cost_usd').gt('quantity_held',0),supabase.rpc('erp_document_settings')]);
       setCustodyUnavailable(!!custody.error);
       if(!custody.error){
         const rate=Number(settings.data?.usd_to_qar_rate),valid=!settings.error&&Number.isFinite(rate)&&rate>0;

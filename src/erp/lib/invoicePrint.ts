@@ -1,3 +1,4 @@
+import { documentImageUrl } from './documentBrand';
 import type { SalesInvoice, SalesInvoiceItem } from '../api/types';
 import { fmtPrintDate, fmtPrintQAR } from './print';
 
@@ -10,7 +11,7 @@ const esc = (v: unknown) =>
 export function buildInvoicePrint(
   invoice: InvoicePrintData,
   lines: InvoicePrintLine[],
-  company: { legal_name_en: string; legal_name_ar: string; phone?: string; email?: string; website?: string; vat_number?: string | null; commercial_registration?: string } | null,
+  company: { legal_name_en: string; legal_name_ar: string; phone?: string; email?: string; website?: string; vat_number?: string | null; commercial_registration?: string; logo_url?: string | null; letterhead_url?: string | null } | null,
   lang: 'ar' | 'en',
   payments: {method:string;amount:number;currency:string;payment_date:string}[] = [],
 ): string {
@@ -37,7 +38,7 @@ export function buildInvoicePrint(
 
   const companyNameEn = company?.legal_name_en || 'CARZIX';
   const companyNameAr = company?.legal_name_ar || company?.legal_name_en || 'كارزيكس';
-  const _companyName = ar ? companyNameAr : companyNameEn; void _companyName;
+  const companyName = ar ? companyNameAr : companyNameEn;
   const phone = company?.phone || '';
   const email = company?.email || '';
   const website = company?.website || '';
@@ -53,9 +54,8 @@ export function buildInvoicePrint(
     : invoice.status === 'draft' ? lbl('مسودة – غير صادرة', 'Draft – not issued')
     : lbl('ملغاة', 'Cancelled');
 
-  const logo = typeof window !== 'undefined'
-    ? new URL('/logo-en.png', window.location.origin).href
-    : '/logo-en.png';
+  const logo = documentImageUrl(company?.logo_url) || documentImageUrl('/logo-en.png') || '/logo-en.png';
+  const letterhead = documentImageUrl(company?.letterhead_url);
 
   const lineRows = lines.map((l, i) => {
     const desc = esc(ar ? (l.description_ar || l.description) : l.description);
@@ -163,7 +163,9 @@ ${ar ? '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="pr
 
   <!-- LETTERHEAD -->
   <div class="letterhead">
+    ${letterhead ? `<img src="${esc(letterhead)}" alt="${esc(companyName)}" style="width:100%;height:auto;max-height:160px;object-fit:contain"/>` : ''}
     <img src="${esc(logo)}" alt="${esc(companyNameEn)}" onerror="this.style.display='none'"/>
+    <div class="company-sub">${esc(companyName)}</div>
     ${vatNum || crNum ? `<div class="company-sub">${vatNum ? esc(lbl('رقم ضريبي: ', 'VAT: ') + vatNum) : ''}${vatNum && crNum ? ' &nbsp;|&nbsp; ' : ''}${crNum ? esc(lbl('سجل تجاري: ', 'CR: ') + crNum) : ''}</div>` : ''}
     ${phone || email || website ? `<div class="company-contact">${[phone, email, website].filter(Boolean).map(esc).join(' &nbsp;·&nbsp; ')}</div>` : ''}
   </div>

@@ -16,7 +16,7 @@ import { useLang } from '../../contexts/LangContext';
 import { t } from '../../i18n';
 import { fetchQuotations, fetchQuotation, createQuotation, deleteQuotation, convertQuotationToOrder } from '../../api/sales';
 import { fetchCustomers, upsertCustomer } from '../../api/customers';
-import { supabase } from '../../lib/supabase';
+import { fetchCompanySettings } from '../../api/settings';
 import { buildQuotationPrintHtml } from '../../lib/quotationPrint';
 import { fetchAllVariants, fetchAllPrices, fetchPriceTiers } from '../../api/products';
 import type { Quotation, ProductRequest } from '../../api/types';
@@ -161,18 +161,19 @@ export function QuotationList() {
 
   const handlePrint = async (id: string) => {
     if (printing) return;
+    const win = window.open('', '_blank');
+    if (!win) { setMsg(isAr ? 'يرجى السماح بالنوافذ المنبثقة.' : 'Please allow pop-ups.'); return; }
+    win.opener = null;
     setPrinting(id);
     try {
-      const [quotationData, settingsRes] = await Promise.all([
+      const [quotationData, company] = await Promise.all([
         fetchQuotation(id),
-        supabase.from('company_settings').select('company_name,company_name_ar,cr_number,phone,email,website,letterhead_url,stamp_url,signature_url').single(),
+        fetchCompanySettings(),
       ]);
-      const company = settingsRes.data ?? null;
       const html = buildQuotationPrintHtml({ quotation: quotationData, company, lang });
-      const win = window.open('', '_blank');
-      if (win) { win.document.write(html); win.document.close(); }
+      win.document.write(html); win.document.close();
     } catch (e: any) {
-      setMsg(e.message);
+      win.close(); setMsg(e.message);
     } finally { setPrinting(null); }
   };
 
