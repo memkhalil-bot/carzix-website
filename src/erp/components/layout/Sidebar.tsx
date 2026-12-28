@@ -8,7 +8,7 @@ import {
   TrendingUp, Scale, Waves, Clock, Landmark, TrendingDown,
   MapPin, Briefcase, Percent, CalendarCheck,
   Smartphone, ArrowLeftRight, Archive, CheckSquare,
-  Trash2, ClipboardList, Bell, UserCheck,
+  Trash2, ClipboardList, Bell,
 } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useRoute, useLocation } from 'wouter';
@@ -95,15 +95,6 @@ const NAV: NavGroup[] = [
       // nav.commissions: hidden until Sales Representatives module implements the commission engine
       { labelKey: 'nav.journals',       path: '/erp/finance/journals',         icon: BookOpen },
       { labelKey: 'nav.chartOfAccounts',path: '/erp/finance/chart-of-accounts',icon: PieChart },
-    ],
-  },
-  {
-    key: 'hr', labelKey: 'nav.hr', icon: UserCheck,
-    children: [
-      { labelKey: 'nav.hrDashboard', path: '/erp/hr',           icon: LayoutDashboard },
-      { labelKey: 'nav.hrEmployees', path: '/erp/hr/employees', icon: Users },
-      { labelKey: 'nav.leaves',      path: '/erp/hr/leaves',    icon: CalendarCheck },
-      { labelKey: 'nav.payroll',     path: '/erp/hr/payroll',   icon: DollarSign },
     ],
   },
   {
