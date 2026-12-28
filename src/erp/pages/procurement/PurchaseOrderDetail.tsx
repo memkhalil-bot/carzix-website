@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useParams, useLocation } from 'wouter';
 import { ArrowLeft, Printer, Trash2, Package, Truck } from 'lucide-react';
+import { SupplierAdvancePanel } from '../../components/procurement/SupplierAdvancePanel';
 import { Shell } from '../../components/layout/Shell';
 import { DataTable, type Column } from '../../components/ui/DataTable';
 import { StatusPill } from '../../components/ui/StatusPill';
@@ -329,6 +330,7 @@ export function PurchaseOrderDetail() {
           </div>
         </div>
 
+        <SupplierAdvancePanel poId={po.id} orderStatus={po.status} />
         {/* Tabs */}
         <div className="flex gap-1 border-b border-erp-border">
           {tabs.map(t => (

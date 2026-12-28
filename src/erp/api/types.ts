@@ -227,6 +227,8 @@ export interface Expense {
   expense_date: string; receipt_url: string | null; reference: string | null;
   status: ApprovalStatus;
   approved_by: string | null; created_at: string;
+  account_id: string | null; cost_center_id: string | null; supplier_id: string | null;
+  method: PaymentMethod; receipt_object_path: string | null; paid_workflow: boolean; journal_entry_id: string | null;
   expense_categories?: { id: string; name: string; name_ar: string | null };
 }
 

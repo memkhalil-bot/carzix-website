@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useParams, useLocation } from 'wouter';
 import { ArrowLeft, DollarSign, CheckCircle, AlertCircle, Globe, Printer } from 'lucide-react';
+import { SupplierAdvancePanel } from '../../components/procurement/SupplierAdvancePanel';
 import { Shell } from '../../components/layout/Shell';
 import { StatusPill } from '../../components/ui/StatusPill';
 import { DataTable, type Column } from '../../components/ui/DataTable';
@@ -116,7 +117,7 @@ export default function SupplierInvoiceDetail() {
 
         {error && <div className="bg-red-50 border border-red-200 text-red-700 rounded-lg p-3 text-sm">{error}</div>}
 
-        {!si.journal_entry_id && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{ar ? 'الفاتورة غير مرحلة. تسجيل دفعة مقدمة يحتاج مسار الدفعات المقدمة المستقل.' : 'Invoice not posted. An advance requires a separate advance-payment workflow.'}</p>}
+        {!si.journal_entry_id && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{ar ? 'الفاتورة غير مرحلة. يمكن تسجيل دفعة مقدمة من أمر الشراء المرتبط.' : 'Invoice not posted. Record an advance from the linked purchase order.'}</p>}
         {/* KPI Cards */}
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
           <StatCard title={ar ? 'المبلغ الإجمالي' : 'Total Amount'} value={displayAmount(si.total_amount)} icon={DollarSign} />
@@ -125,6 +126,7 @@ export default function SupplierInvoiceDetail() {
           <StatCard title={ar ? 'العملة' : 'Currency'} value={si.currency} icon={Globe} />
         </div>
 
+        <SupplierAdvancePanel poId={si.po_id} grnId={si.grn_id} invoiceId={si.id} eligible={canSettleSupplierInvoice(si)} outstanding={outstanding} onApplied={() => { fetchSupplierInvoice(si.id).then(setSi).catch(e=>setError(procurementError(e,ar))); }} />
         {/* Details */}
         <div className="bg-white rounded-xl border border-erp-border p-6">
           <h2 className="text-lg font-semibold text-erp-text mb-4">{ar ? 'تفاصيل الفاتورة' : 'Invoice Details'}</h2>

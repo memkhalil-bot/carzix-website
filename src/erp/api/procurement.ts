@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabase';
+import { newDocumentRate } from './settings';
 import type { PurchaseOrder, GoodsReceipt, SupplierInvoice, PaymentMethod } from './types';
 
 export type CurrencyCode = 'QAR' | 'USD' | 'EUR' | 'GBP';
@@ -53,7 +54,7 @@ export async function createPurchaseOrder(fields: {
 }) {
   if (!fields.items.length || fields.items.some(i => !i.variant_id || !Number.isFinite(i.quantity_ordered) || i.quantity_ordered <= 0 || !Number.isFinite(i.unit_cost_usd) || i.unit_cost_usd <= 0)) throw new Error('GRN_UNLINKED_PRODUCT');
   const currency = fields.currency ?? 'USD';
-  const exchange_rate = fields.exchange_rate ?? 3.64;
+  const exchange_rate = await newDocumentRate(currency, fields.exchange_rate);
 
   const [{ data: num, error: numErr }, { data: sup, error: supErr }] = await Promise.all([
     supabase.rpc('next_document_number', { p_type: 'PO' }),
@@ -291,6 +292,7 @@ export async function createSupplierInvoice(fields: {
   if (!num) throw new Error('Failed to generate SI number');
 
   const supplierName: string = (sup as { name: string } | null)?.name ?? '';
+  const exchangeRate = await newDocumentRate(fields.currency, fields.exchange_rate);
   const freight = fields.freight_cost ?? 0;
   const other = fields.other_costs ?? 0;
   const subtotal = fields.total_amount - freight - other;
@@ -307,7 +309,7 @@ export async function createSupplierInvoice(fields: {
       invoice_date: fields.invoice_date,
       due_date: fields.due_date ?? null,
       currency: fields.currency,
-      exchange_rate: fields.exchange_rate,
+      exchange_rate: exchangeRate,
       subtotal,
       freight_cost: freight,
       other_costs: other,

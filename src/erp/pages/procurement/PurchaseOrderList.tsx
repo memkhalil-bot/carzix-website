@@ -12,6 +12,7 @@ import { useLang } from '../../contexts/LangContext';
 import { t } from '../../i18n';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { fetchPurchaseOrders, createPurchaseOrder, deletePurchaseOrder, type CurrencyCode } from '../../api/procurement';
+import { fetchCurrentUsdRate } from '../../api/settings';
 import { fetchSuppliers } from '../../api/suppliers';
 import { fetchAllVariants } from '../../api/products';
 import type { PurchaseOrder } from '../../api/types';
@@ -36,21 +37,25 @@ export function PurchaseOrderList() {
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [settingsUsdRate, setSettingsUsdRate] = useState(3.64);
-  const DEFAULT_RATES: Record<string, number> = { USD: settingsUsdRate, EUR: 3.97, GBP: 4.60, QAR: 1.0 };
-  const [form, setForm] = useState({ supplier_id: '', order_date: todayISO(), expected_date: '', currency: 'USD' as CurrencyCode, exchange_rate: 3.64 });
+  const [settingsUsdRate, setSettingsUsdRate] = useState<number | null>(null);
+  const DEFAULT_RATES: Record<string, number> = { USD: settingsUsdRate ?? 0, EUR: 0, GBP: 0, QAR: 1.0 };
+  const [form, setForm] = useState({ supplier_id: '', order_date: todayISO(), expected_date: '', currency: 'USD' as CurrencyCode, exchange_rate: 0 });
   const [items, setItems] = useState<LineItem[]>([{ variant_id: null, quantity_ordered: 1, unit_cost_usd: 0 }]);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<PurchaseOrder | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    import('../../lib/supabase').then(({ supabase }) => {
-      supabase.from('company_settings').select('usd_to_qar_rate').single()
-        .then(({ data }) => { if (data?.usd_to_qar_rate) setSettingsUsdRate(Number(data.usd_to_qar_rate)); });
+  const refreshUsdRate = () => {
+    fetchCurrentUsdRate().then(rate => {
+      setSettingsUsdRate(rate);
+      setForm(p => p.currency === 'USD' ? {...p, exchange_rate: rate} : p);
+    }).catch(() => {
+      setSettingsUsdRate(null);
+      setForm(p => p.currency === 'USD' ? {...p,exchange_rate:0} : p);
     });
-  }, []);
+  };
+  useEffect(refreshUsdRate, []);
 
   const load = () => {
     setLoading(true);
@@ -121,6 +126,7 @@ export function PurchaseOrderList() {
 
   const handleSave = async () => {
     if (!form.supplier_id) return;
+    if (!form.exchange_rate || form.exchange_rate <= 0) { setMsg(isAr ? 'اضبط سعر الصرف الصحيح أولًا؛ الدولار من إعدادات الشركة.' : 'Set a valid rate first; USD comes from company settings.'); return; }
     const validItems = items.filter(i => i.description && i.description.trim() && i.quantity_ordered > 0);
     if (!validItems.length || validItems.length !== items.length || validItems.some(i => !i.variant_id || !Number.isFinite(i.unit_cost_usd) || i.unit_cost_usd <= 0)) { setMsg(isAr ? 'اربط كل بند بصنف المخزون وحدد كمية وتكلفة صحيحتين قبل الحفظ.' : 'Link every line to a stock item and enter a valid quantity and cost before saving.'); return; }
     setSaving(true);
@@ -179,7 +185,7 @@ export function PurchaseOrderList() {
               title={isAr ? 'إلى تاريخ' : 'To date'}
               className="rounded-lg border border-erp-border dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-erp-text dark:text-white focus:outline-none focus:ring-2 focus:ring-erp-primary" />
           </div>
-          <button onClick={() => { setForm({ supplier_id: '', order_date: todayISO(), expected_date: '', currency: 'USD' as CurrencyCode, exchange_rate: 3.64 }); setItems([{ variant_id: null, description: '', quantity_ordered: 1, unit_cost_usd: 0 }]); setMsg(''); setDrawerOpen(true); }}
+          <button onClick={() => { setForm({ supplier_id: '', order_date: todayISO(), expected_date: '', currency: 'USD' as CurrencyCode, exchange_rate: settingsUsdRate ?? 0 }); refreshUsdRate(); setItems([{ variant_id: null, description: '', quantity_ordered: 1, unit_cost_usd: 0 }]); setMsg(''); setDrawerOpen(true); }}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-erp-primary hover:bg-erp-primary-hover text-white text-sm font-medium">
             <Plus size={15} /> {t('procurement.addPO', lang)}
           </button>
@@ -227,8 +233,8 @@ export function PurchaseOrderList() {
               <option value="QAR">QAR – ريال</option>
             </FormField>
             <FormField label={isAr ? 'سعر الصرف (QAR)' : 'Exchange Rate (QAR)'}
-              hint={form.currency === 'USD' ? (isAr ? `من إعدادات الشركة: ${settingsUsdRate}` : `From company settings: ${settingsUsdRate}`) : undefined}
-              type="number" value={form.exchange_rate} step="0.0001" min="0.0001"
+              hint={form.currency === 'USD' ? (settingsUsdRate ? (isAr ? 'من إعدادات الشركة' : 'From company settings') : (isAr ? 'لم يتم تحميل السعر المركزي' : 'Central rate unavailable')) : undefined}
+              type="number" value={form.exchange_rate || ''} step="0.0001" min="0.0001" readOnly={form.currency === 'USD' || form.currency === 'QAR'}
               onChange={e => setForm(p => ({ ...p, exchange_rate: parseFloat(e.target.value) || p.exchange_rate }))} />
           </div>
 

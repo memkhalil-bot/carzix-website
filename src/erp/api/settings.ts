@@ -40,3 +40,19 @@ export function getCompanyDisplayName(
     ? settings.legal_name_ar || settings.legal_name_en || 'CARZIX'
     : settings.legal_name_en || 'CARZIX';
 }
+
+/** Read current USD rate at document creation; never reuse a stale settings cache. */
+export async function fetchCurrentUsdRate(): Promise<number> {
+  const { data, error } = await supabase.from('company_settings').select('usd_to_qar_rate').single();
+  if (error) throw error;
+  const rate = Number(data?.usd_to_qar_rate);
+  if (!Number.isFinite(rate) || rate <= 0) throw new Error('USD_RATE_NOT_CONFIGURED');
+  return rate;
+}
+
+export async function newDocumentRate(currency: string, otherRate?: number): Promise<number> {
+  if (currency === 'QAR') return 1;
+  if (currency === 'USD') return fetchCurrentUsdRate();
+  if (!otherRate || !Number.isFinite(otherRate) || otherRate <= 0) throw new Error('INVALID_EXCHANGE_RATE');
+  return otherRate;
+}
