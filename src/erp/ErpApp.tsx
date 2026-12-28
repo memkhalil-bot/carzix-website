@@ -55,6 +55,7 @@ import { RepMobileInvoice } from './pages/field-sales/RepMobileInvoice';
 import { RepStockView } from './pages/field-sales/RepStockView';
 import { StockTransferManager } from './pages/field-sales/StockTransferManager';
 import { ApprovalsPage } from './pages/approvals/ApprovalsPage';
+import { WarehouseTransfers } from './pages/inventory/WarehouseTransfers';
 
 // Route-level permission guard wrappers — UI supplement; backend RLS is authoritative.
 function G({ component: Comp, resource, action = 'view' }: {
@@ -165,6 +166,7 @@ function GuardedRoutes() {
 
       {/* Inventory */}
       <Route path="/erp/inventory">{() => <G component={InventoryList} resource="inventory" />}</Route>
+      <Route path="/erp/inventory/warehouse-transfers">{() => <G component={WarehouseTransfers} resource="inventory" />}</Route>
 
       {/* Products */}
       <Route path="/erp/products">{() => <G component={ProductList} resource="products" />}</Route>

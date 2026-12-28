@@ -35,7 +35,13 @@ const NAV: NavGroup[] = [
       { labelKey: 'nav.dilution',      path: '/erp/products/dilution',  icon: FlaskConical },
     ],
   },
-  { key: 'inventory',  labelKey: 'nav.inventory',  icon: Warehouse, path: '/erp/inventory' },
+  {
+    key: 'inventory', labelKey: 'nav.inventory', icon: Warehouse,
+    children: [
+      { labelKey: 'nav.inventoryList',       path: '/erp/inventory',                        icon: Warehouse },
+      { labelKey: 'nav.warehouseTransfers',  path: '/erp/inventory/warehouse-transfers',    icon: ArrowLeftRight },
+    ],
+  },
   { key: 'customers',  labelKey: 'nav.customers',  icon: Users,     path: '/erp/customers' },
   { key: 'suppliers',  labelKey: 'nav.suppliers',  icon: Building2, path: '/erp/suppliers' },
   {

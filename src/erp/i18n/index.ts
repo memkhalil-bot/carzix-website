@@ -17,6 +17,8 @@ const dict: Dict = {
   'nav.settings':       { en: 'Settings',            ar: 'الإعدادات' },
   'nav.reports':        { en: 'Reports',             ar: 'التقارير' },
   // Navigation — sub-items
+  'nav.inventoryList':       { en: 'Inventory',          ar: 'المخزون' },
+  'nav.warehouseTransfers':  { en: 'Warehouse Transfers', ar: 'تحويلات المستودعات' },
   'nav.productList':    { en: 'Product List',        ar: 'قائمة المنتجات' },
   'nav.pricelist':      { en: 'Price List',          ar: 'قائمة الأسعار' },
   'nav.dilution':       { en: 'Dilution Calc',       ar: 'حساب التخفيف' },

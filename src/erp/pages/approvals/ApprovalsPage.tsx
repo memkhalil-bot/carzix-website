@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { CheckCircle, XCircle, Clock, AlertTriangle } from 'lucide-react';
+import { Shell } from '../../components/layout/Shell';
 import { useLang } from '../../contexts/LangContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { DataTable } from '../../components/ui/DataTable';
@@ -354,25 +355,20 @@ export function ApprovalsPage() {
     },
   ];
 
+  const title = ar ? 'الاعتمادات والموافقات' : 'Approvals';
+
   return (
-    <div className="p-6 space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-erp-text">
-            {ar ? 'الاعتمادات والموافقات' : 'Approvals'}
-          </h1>
-          <p className="text-sm text-erp-muted mt-0.5">
-            {ar ? 'إدارة طلبات الاعتماد وقواعد الصلاحيات' : 'Manage approval requests and rules'}
-          </p>
-        </div>
-        {pending.length > 0 && (
+    <Shell title={title}>
+    <div className="space-y-6">
+      {/* Summary badge */}
+      {pending.length > 0 && (
+        <div className="flex justify-end">
           <span className="flex items-center gap-1.5 bg-yellow-50 text-yellow-700 border border-yellow-200 px-3 py-1.5 rounded-full text-sm font-medium">
             <Clock size={14} />
             {pending.length} {ar ? 'بانتظار الاعتماد' : 'pending'}
           </span>
-        )}
-      </div>
+        </div>
+      )}
 
       {msg && (
         <div className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg px-4 py-2 flex items-center gap-2">
@@ -492,5 +488,6 @@ export function ApprovalsPage() {
         />
       )}
     </div>
+    </Shell>
   );
 }
