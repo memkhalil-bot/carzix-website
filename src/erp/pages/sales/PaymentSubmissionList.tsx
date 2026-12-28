@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useLocation } from 'wouter';
 import { Plus, CheckCircle, Shield } from 'lucide-react';
 import { Shell } from '../../components/layout/Shell';
 import { DataTable, type Column } from '../../components/ui/DataTable';
@@ -14,6 +15,7 @@ import type { PaymentSubmission } from '../../api/types';
 import { fmtQAR, fmtDate, todayISO, uuid } from '../../lib/format';
 
 export function PaymentSubmissionList() {
+  const [, navigate] = useLocation();
   const { lang } = useLang();
   const [rows, setRows] = useState<PaymentSubmission[]>([]);
   const [invoices, setInvoices] = useState<any[]>([]);
@@ -115,7 +117,7 @@ export function PaymentSubmissionList() {
             <Plus size={15} /> {lang === 'ar' ? 'تقديم دفعة' : 'Submit Payment'}
           </button>
         </div>
-        <DataTable data={filtered as any[]} columns={columns as any} keyField="id" loading={loading} emptyMessage={t('common.noData', lang)} stickyHeader defaultPageSize={25} exportFilename="payments" lang={lang} />
+        <DataTable data={filtered as any[]} columns={columns as any} keyField="id" loading={loading} emptyMessage={t('common.noData', lang)} stickyHeader defaultPageSize={25} exportFilename="payments" lang={lang} onRowClick={(row: any) => navigate(`/erp/finance/payments/${row.id}`)} />
       </div>
 
       <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)} title={lang === 'ar' ? 'تقديم دفعة جديدة' : 'Submit Payment'} width="w-[440px]"

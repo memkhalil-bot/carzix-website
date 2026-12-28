@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useLocation } from 'wouter';
 import { Plus, CheckCircle, Download, Trash2 } from 'lucide-react';
 import { Shell } from '../../components/layout/Shell';
 import { DataTable, type Column } from '../../components/ui/DataTable';
@@ -23,6 +24,7 @@ interface LineItem {
 }
 
 export function GoodsReceiptList() {
+  const [, navigate] = useLocation();
   const { lang, isAr } = useLang();
   const [rows, setRows] = useState<GoodsReceipt[]>([]);
   const [pos, setPos] = useState<any[]>([]);
@@ -222,7 +224,7 @@ export function GoodsReceiptList() {
             <Plus size={15} /> {t('procurement.addGRN', lang)}
           </button>
         </div>
-        <DataTable data={filtered as any[]} columns={columns as any} keyField="id" loading={loading} emptyMessage={t('common.noData', lang)} stickyHeader defaultPageSize={25} exportFilename="goods-receipts" lang={lang} />
+        <DataTable data={filtered as any[]} columns={columns as any} keyField="id" loading={loading} emptyMessage={t('common.noData', lang)} stickyHeader defaultPageSize={25} exportFilename="goods-receipts" lang={lang} onRowClick={(row: any) => navigate(`/erp/procurement/goods-receipts/${row.id}`)} />
       </div>
 
       <Modal open={!!confirmModal} onClose={() => setConfirmModal(null)}

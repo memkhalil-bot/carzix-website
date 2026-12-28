@@ -12,11 +12,12 @@ import { useLang } from '../../contexts/LangContext';
 import { t } from '../../i18n';
 import { fetchProducts, fetchCategories, upsertProduct, togglePublished, deleteProducts } from '../../api/products';
 import type { Product, Category } from '../../api/types';
-import { Link } from 'wouter';
+import { Link, useLocation } from 'wouter';
 
 export function ProductList() {
   const { lang, isAr } = useLang();
   const { hasPermission } = useAuth();
+  const [, navigate] = useLocation();
   const canDelete = hasPermission('products', 'delete');
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [deleteIds, setDeleteIds] = useState<string[]>([]);
@@ -160,7 +161,7 @@ export function ProductList() {
           </div>
         </div>
         <DataTable data={filtered as any[]} columns={columns as any} keyField="id" loading={loading}
-          emptyMessage={t('common.noData', lang)} onRowClick={p => openEdit(p as unknown as Product)} stickyHeader
+          emptyMessage={t('common.noData', lang)} onRowClick={p => navigate(`/erp/products/${(p as unknown as Product).id}`)} stickyHeader
           defaultPageSize={25} exportFilename="products" lang={lang} selectable={canDelete} selectedKeys={selected} onSelectionChange={setSelected}
           renderBulkActions={keys => <button className="text-red-600 text-sm font-medium" onClick={() => setDeleteIds([...keys])}>{isAr ? 'حذف المحدد' : 'Delete selected'}</button>} />
       </div>

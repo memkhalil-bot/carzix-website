@@ -1,4 +1,5 @@
 import { useEffect, useState, useRef } from 'react';
+import { useLocation } from 'wouter';
 import { Plus, Trash2, Upload, Download } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { Shell } from '../../components/layout/Shell';
@@ -24,6 +25,7 @@ interface LineItem { variant_id: string | null; description?: string; quantity_o
 
 export function PurchaseOrderList() {
   const { lang, isAr } = useLang();
+  const [, navigate] = useLocation();
   const [rows, setRows] = useState<PurchaseOrder[]>([]);
   const [suppliers, setSuppliers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -172,7 +174,7 @@ export function PurchaseOrderList() {
             <Plus size={15} /> {t('procurement.addPO', lang)}
           </button>
         </div>
-        <DataTable data={filtered as any[]} columns={columns as any} keyField="id" loading={loading} emptyMessage={t('common.noData', lang)} stickyHeader defaultPageSize={25} exportFilename="purchase-orders" lang={lang} />
+        <DataTable data={filtered as any[]} columns={columns as any} keyField="id" loading={loading} emptyMessage={t('common.noData', lang)} stickyHeader defaultPageSize={25} exportFilename="purchase-orders" lang={lang} onRowClick={(row: any) => navigate(`/erp/procurement/purchase-orders/${row.id}`)} />
       </div>
 
       <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)} title={t('procurement.addPO', lang)} width="w-[600px]"

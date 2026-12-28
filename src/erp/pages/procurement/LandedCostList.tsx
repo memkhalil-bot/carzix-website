@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useLocation } from 'wouter';
 import { Plus, Package } from 'lucide-react';
 import { Shell } from '../../components/layout/Shell';
 import { DataTable, type Column } from '../../components/ui/DataTable';
@@ -15,6 +16,7 @@ import type { LandedCost } from '../../api/types';
 import { fmtUSD, fmtDate } from '../../lib/format';
 
 export function LandedCostList() {
+  const [, navigate] = useLocation();
   const { lang } = useLang();
   const [rows, setRows] = useState<LandedCost[]>([]);
   const [grns, setGrns] = useState<any[]>([]);
@@ -85,7 +87,7 @@ export function LandedCostList() {
             <Plus size={15} /> {t('procurement.addLC', lang)}
           </button>
         </div>
-        <DataTable data={(search ? rows.filter(r => r.lc_number?.toLowerCase().includes(search.toLowerCase()) || r.status?.toLowerCase().includes(search.toLowerCase())) : rows) as any[]} columns={columns as any} keyField="id" loading={loading} emptyMessage={t('common.noData', lang)} stickyHeader defaultPageSize={25} exportFilename="landed-costs" lang={lang} />
+        <DataTable data={(search ? rows.filter(r => r.lc_number?.toLowerCase().includes(search.toLowerCase()) || r.status?.toLowerCase().includes(search.toLowerCase())) : rows) as any[]} columns={columns as any} keyField="id" loading={loading} emptyMessage={t('common.noData', lang)} stickyHeader defaultPageSize={25} exportFilename="landed-costs" lang={lang} onRowClick={(row: any) => navigate(`/erp/procurement/landed-costs/${row.id}`)} />
       </div>
 
       <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)} title={t('procurement.addLC', lang)}

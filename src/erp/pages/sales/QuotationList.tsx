@@ -323,7 +323,7 @@ export function QuotationList() {
             <Plus size={15} /> {lang === 'ar' ? 'عرض سعر جديد' : 'New Quotation'}
           </button>}
         </div>
-        <DataTable data={filtered as any[]} columns={columns as any} keyField="id" loading={loading} emptyMessage={t('common.noData', lang)} stickyHeader defaultPageSize={25} exportFilename="quotations" lang={lang} />
+        <DataTable data={filtered as any[]} columns={columns as any} keyField="id" loading={loading} emptyMessage={t('common.noData', lang)} stickyHeader defaultPageSize={25} exportFilename="quotations" lang={lang} onRowClick={(row: any) => navigate(`/erp/sales/quotations/${row.id}`)} />
       </div>
 
       <ConfirmDialog open={!!deleteId} onClose={() => setDeleteId(null)} onConfirm={handleDelete} loading={deleting}

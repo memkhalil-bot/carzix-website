@@ -259,6 +259,16 @@ export async function createDeliveryNote(fields: {
   return dn;
 }
 
+export async function fetchDeliveryNote(id: string) {
+  const { data, error } = await supabase
+    .from('delivery_notes')
+    .select('*, customers(*), sales_orders(order_number), delivery_note_items(*, product_variants(size,sku,products(name,name_ar)))')
+    .eq('id', id)
+    .single();
+  if (error) throw error;
+  return data as any;
+}
+
 export async function dispatchDeliveryNote(dnId: string): Promise<void> {
   const { error } = await supabase.rpc('dispatch_delivery_note', { p_dn_id: dnId });
   if (error) throw error;

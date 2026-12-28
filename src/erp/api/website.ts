@@ -43,3 +43,70 @@ export async function markMessageRead(id: string): Promise<void> {
   const { error } = await supabase.from('contact_messages').update({ is_read: true }).eq('id', id);
   if (error) throw error;
 }
+
+// ── Website Catalog ──────────────────────────────────────────────────────────
+
+export interface WebsiteCatalogItem {
+  id: string;
+  name: string;
+  name_ar: string | null;
+  category: string | null;
+  description: string | null;
+  description_ar: string | null;
+  features: string[] | null;
+  features_ar: string[] | null;
+  sizes: string[] | null;
+  suitable_for: string | null;
+  dilution_ratio: string | null;
+  image_url: string | null;
+  display_order: number;
+  is_featured: boolean;
+  status: string;
+  price: number | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export async function fetchWebsiteCatalog(): Promise<WebsiteCatalogItem[]> {
+  const { data, error } = await supabase
+    .from('website_catalog')
+    .select('*')
+    .order('display_order', { ascending: true });
+  if (error) throw error;
+  return (data ?? []) as WebsiteCatalogItem[];
+}
+
+export async function upsertWebsiteCatalogItem(
+  item: Partial<WebsiteCatalogItem> & { id?: string },
+): Promise<void> {
+  const { error } = await supabase.from('website_catalog').upsert(item);
+  if (error) throw error;
+}
+
+export async function deleteWebsiteCatalogItem(id: string): Promise<void> {
+  const { error } = await supabase.from('website_catalog').delete().eq('id', id);
+  if (error) throw error;
+}
+
+// ── Website Clients (leads) ───────────────────────────────────────────────────
+
+export interface WebsiteClient {
+  id: string;
+  name: string | null;
+  email: string | null;
+  phone: string | null;
+  company: string | null;
+  city: string | null;
+  country: string | null;
+  source: string | null;
+  created_at: string;
+}
+
+export async function fetchWebsiteClients(): Promise<WebsiteClient[]> {
+  const { data, error } = await supabase
+    .from('website_clients')
+    .select('*')
+    .order('created_at', { ascending: false });
+  if (error) throw error;
+  return (data ?? []) as WebsiteClient[];
+}

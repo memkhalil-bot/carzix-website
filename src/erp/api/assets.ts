@@ -73,6 +73,17 @@ export async function fetchAssetCategories(): Promise<AssetCategory[]> {
   return data ?? [];
 }
 
+export async function fetchAsset(id: string): Promise<Asset> {
+  const { data, error } = await supabase
+    .from('assets')
+    .select('*, category:asset_categories(id,name,name_ar,depreciation_method,useful_life_years,salvage_rate,is_active)')
+    .eq('id', id)
+    .single();
+  if (error) throw error;
+  return data as Asset;
+}
+
+
 export async function fetchAssets(): Promise<Asset[]> {
   const { data, error } = await supabase
     .from('assets')
