@@ -18,6 +18,7 @@ import {
   createSupplierInvoice,
   deleteSupplierInvoice,
   fetchGoodsReceipts,
+  fetchPurchaseOrders,
   recordSupplierPayment,
   uploadPaymentAttachment,
   CURRENCIES,
@@ -25,7 +26,7 @@ import {
 } from '../../api/procurement';
 import { fetchCurrentUsdRate } from '../../api/settings';
 import { fetchSuppliers } from '../../api/suppliers';
-import type { SupplierInvoice } from '../../api/types';
+import type { SupplierInvoice, PurchaseOrder } from '../../api/types';
 import { fmtQAR, fmtDate, todayISO, uuid } from '../../lib/format';
 
 
@@ -40,6 +41,7 @@ export function SupplierInvoiceList() {
   const { hasPermission } = useAuth();
   const [rows, setRows] = useState<SupplierInvoice[]>([]);
   const [suppliers, setSuppliers] = useState<any[]>([]);
+  const [orders,setOrders]=useState<PurchaseOrder[]>([]);
   const [grns, setGrns] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -58,6 +60,7 @@ export function SupplierInvoiceList() {
   const [usdRate, setUsdRate] = useState<number | null>(null);
   const [form, setForm] = useState({
     supplier_id: '',
+    po_id: '',
     grn_id: '',
     supplier_ref: '',
     invoice_date: todayISO(),
@@ -74,12 +77,13 @@ export function SupplierInvoiceList() {
     method: 'bank_transfer',
     payment_date: todayISO(),
     bank_reference: '',
+    bank_name: '',
   });
 
   const load = () => {
     setLoading(true);
-    Promise.all([fetchSupplierInvoices(), fetchSuppliers(), fetchGoodsReceipts()])
-      .then(([si, sup, grn]) => { setRows(si); setSuppliers(sup); setGrns(grn); })
+    Promise.all([fetchSupplierInvoices(), fetchSuppliers(), fetchGoodsReceipts(), fetchPurchaseOrders()])
+      .then(([si, sup, grn, po]) => { setRows(si); setSuppliers(sup); setGrns(grn); setOrders(po); })
       .catch(e => setMsg(e.message))
       .finally(() => setLoading(false));
   };
@@ -101,7 +105,7 @@ export function SupplierInvoiceList() {
   });
 
   const resetForm = () => setForm({
-    supplier_id: '', grn_id: '', supplier_ref: '',
+    supplier_id: '', po_id: '', grn_id: '', supplier_ref: '',
     invoice_date: todayISO(), due_date: '',
     currency: 'USD', exchange_rate: usdRate ? String(usdRate) : '',
     total_amount: '', freight_cost: '', notes: '',
@@ -119,6 +123,7 @@ export function SupplierInvoiceList() {
       await createSupplierInvoice({
         supplier_id: form.supplier_id,
         grn_id: form.grn_id || undefined,
+        po_id: form.po_id || undefined,
         supplier_ref: form.supplier_ref || undefined,
         invoice_date: form.invoice_date,
         due_date: form.due_date || undefined,
@@ -138,6 +143,7 @@ export function SupplierInvoiceList() {
   const handlePay = async () => {
     if (!payModal || !payForm.amount) return;
     const amount = Number(payForm.amount);
+    if(['cheque','bank_transfer'].includes(payForm.method)&&(!payForm.bank_name.trim()||!payForm.bank_reference.trim())) {setMsg(isAr?'ادخل اسم البنك ورقم الشيك أو الحوالة.':'Enter bank name and cheque/transfer number.');return;}
     if (!canSettleSupplierInvoice(payModal) || !hasPermission('finance','create')) { setMsg(procurementError({message:'SUPPLIER_PAYMENT_INVOICE_NOT_POSTED'},isAr)); return; }
     if (!validSupplierPayment(amount, Number(payModal.total_amount)-Number(payModal.amount_paid))) { setMsg(procurementError({message:'SUPPLIER_PAYMENT_EXCEEDS_DUE'},isAr)); return; }
     const currency = payModal.currency ?? 'USD';
@@ -157,7 +163,7 @@ export function SupplierInvoiceList() {
         exchange_rate: exchangeRate,
         method: payForm.method as any,
         payment_date: payForm.payment_date,
-        bank_reference: payForm.bank_reference || undefined,
+        bank_reference: [payForm.bank_name.trim(),payForm.bank_reference.trim()].filter(Boolean).join(' — ') || undefined,
         evidence_url: evidenceUrl,
         idempotency_key: paymentKey,
       });
@@ -184,7 +190,7 @@ export function SupplierInvoiceList() {
     setMsg('');
     setPaymentKey(uuid());
     setPayModal(r);
-    setPayForm({ amount: String(due > 0 ? due : 0), method: 'bank_transfer', payment_date: todayISO(), bank_reference: '' });
+    setPayForm({ amount: String(due > 0 ? due : 0), method: 'bank_transfer', payment_date: todayISO(), bank_reference: '', bank_name:'' });
     setAttachFile(null);
   };
 
@@ -312,15 +318,23 @@ export function SupplierInvoiceList() {
         }>
         <div className="space-y-4">
           <FormField as="select" label={t('procurement.supplier', lang)} required
-            value={form.supplier_id} onChange={e => setForm(p => ({ ...p, supplier_id: e.target.value }))}>
+            value={form.supplier_id} onChange={e => setForm(p => ({ ...p, supplier_id: e.target.value, po_id:'', grn_id:'' }))}>
             <option value="">— {isAr ? 'اختر المورد' : 'Select Supplier'} —</option>
             {suppliers.map(s => <option key={s.id} value={s.id}>{isAr ? s.name_ar || s.name : s.name}</option>)}
           </FormField>
 
+          <FormField as="select" label={isAr ? 'أمر الشراء' : 'Purchase order'} value={form.po_id} onChange={e => {
+            const po = orders.find(o=>o.id===e.target.value);
+            setForm(p=>({...p,po_id:e.target.value,grn_id:'',supplier_id:po?.supplier_id||p.supplier_id,currency:po?.currency||p.currency,
+              exchange_rate:po?.currency==='QAR'?'1':po?.currency==='USD'?String(usdRate??''):p.exchange_rate,total_amount:po?String(po.total_amount):'',freight_cost:''}));
+          }}>
+            <option value="">{isAr?'بدون أمر شراء':'Without PO'}</option>
+            {orders.filter(o=>!['draft','cancelled'].includes(o.status)&&(!form.supplier_id||o.supplier_id===form.supplier_id)).map(o=><option key={o.id} value={o.id}>{o.po_number} — {fmtAmount(o.total_amount,o.currency)}</option>)}
+          </FormField>
           <FormField as="select" label={t('procurement.grnNumber', lang)}
             value={form.grn_id} onChange={e => setForm(p => ({ ...p, grn_id: e.target.value }))}>
             <option value="">— {isAr ? 'بدون وصل استلام' : 'Without GRN'} —</option>
-            {grns.map(g => <option key={g.id} value={g.id}>{g.grn_number} — {fmtDate(g.receipt_date)}</option>)}
+            {grns.filter(g=>(!form.supplier_id||g.supplier_id===form.supplier_id)&&(!form.po_id||g.po_id===form.po_id)).map(g => <option key={g.id} value={g.id}>{g.grn_number} — {fmtDate(g.receipt_date)}</option>)}
           </FormField>
 
           <FormField label={isAr ? 'رقم فاتورة المورد' : 'Supplier Invoice Ref.'}
@@ -339,7 +353,7 @@ export function SupplierInvoiceList() {
               value={form.currency} onChange={e => handleCurrencyChange(e.target.value as CurrencyCode)}>
               {CURRENCIES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
             </FormField>
-            {form.currency !== 'QAR' && (
+            {['EUR','GBP'].includes(form.currency) && (
               <FormField
                 label={isAr ? `سعر الصرف (${form.currency}/ر.ق)` : `Rate (${form.currency}/QAR)`}
                 type="number" min="0.01" step="0.0001"
@@ -430,7 +444,8 @@ export function SupplierInvoiceList() {
             <FormField label={isAr ? 'تاريخ الدفع' : 'Payment Date'} type="date"
               value={payForm.payment_date} onChange={e => setPayForm(p => ({ ...p, payment_date: e.target.value }))} />
 
-            <FormField label={t('common.reference', lang)}
+            {['cheque','bank_transfer'].includes(payForm.method)&&<FormField label={isAr?'اسم البنك':'Bank name'} required value={payForm.bank_name} onChange={e=>setPayForm(p=>({...p,bank_name:e.target.value}))}/>}
+            <FormField label={payForm.method==='cheque'?(isAr?'رقم الشيك':'Cheque number'):payForm.method==='bank_transfer'?(isAr?'رقم الحوالة':'Transfer reference'):t('common.reference',lang)}
               value={payForm.bank_reference} onChange={e => setPayForm(p => ({ ...p, bank_reference: e.target.value }))} />
 
             <div>

@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState, useMemo } from 'react';
-import { Save, Download, Upload, FileText, History, TrendingUp, X } from 'lucide-react';
+import { Save, Download, Upload, FileText, History, TrendingUp, X, Trash2 } from 'lucide-react';
+import { useAuth } from '../../contexts/AuthContext';
+import { supabase } from '../../lib/supabase';
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { Shell } from '../../components/layout/Shell';
 import { useLang } from '../../contexts/LangContext';
 import { t } from '../../i18n';
@@ -55,6 +58,10 @@ export function PriceList() {
   const { lang, isAr } = useLang();
   const ar = lang === 'ar';
 
+  const {hasPermission}=useAuth();
+  const canDelete=hasPermission("finance","edit");
+  const [selected,setSelected]=useState<string[]>([]);
+  const [deleteIds,setDeleteIds]=useState<string[]>([]);
   const [rows, setRows] = useState<PriceRow[]>([]);
   const [tiers, setTiers] = useState<PriceTier[]>([]);
   const [loading, setLoading] = useState(true);
@@ -98,6 +105,17 @@ export function PriceList() {
     return acc;
   }, [rows, isAr]);
 
+  const groupIds=Object.values(grouped).map(g=>g[0].variant_id);
+  const removePrices=async()=>{
+    setSaving(true);
+    try{
+      const {error}=await supabase.rpc('erp_delete_unused_prices',{p_variants:deleteIds});
+      if(error)throw error;
+      const refreshed=await fetchAllPrices();setRows(refreshed as unknown as PriceRow[]);
+      setSelected([]);setEditing({});setDeleteIds([]);setMsg({type:'ok',text:ar?'تم حذف الأسعار غير المستخدمة':'Unused prices deleted'});
+    }catch(e){setMsg({type:'err',text:ar?'تعذر حذف أسعار معتمدة أو لها سجل تغييرات.':'Approved prices or prices with history cannot be deleted.'});setDeleteIds([]);}
+    finally{setSaving(false);}
+  };
   // --- Inline price editing ---
   const handleField = (id: string, field: 'unit_price' | 'cost_price' | 'min_price', val: string) => {
     const n = parseFloat(val);
@@ -294,7 +312,8 @@ export function PriceList() {
     return (
       <Shell title={t('products.priceList', lang)}>
         <div className="text-sm text-erp-muted p-8">{t('common.loading', lang)}</div>
-      </Shell>
+        <ConfirmDialog open={deleteIds.length>0} onClose={()=>setDeleteIds([])} onConfirm={removePrices} loading={saving} title={ar?"حذف الأسعار":"Delete prices"} message={ar?"سيتم حذف الأسعار غير المعتمدة التي لا تحتوي على سجل تغييرات فقط، وليس المنتج نفسه.":"Only unapproved prices without change history can be deleted, not the product."}/>
+    </Shell>
     );
   }
 
@@ -368,6 +387,7 @@ export function PriceList() {
               {ar ? 'تعديل جماعي' : 'Bulk Edit'}
             </button>
 
+            {canDelete&&selected.length>0&&<button onClick={()=>setDeleteIds(selected)} disabled={saving||Object.keys(editing).length>0} className="inline-flex gap-2 items-center rounded-lg border border-red-200 px-3 py-2 text-red-700 text-sm"><Trash2 size={14}/>{ar?'حذف الأسعار المحددة':'Delete selected prices'} ({selected.length})</button>}
             {/* Save */}
             <button
               onClick={handleSave}
@@ -385,6 +405,7 @@ export function PriceList() {
           <table className="w-full text-sm">
             <thead className="bg-gray-50 border-b border-erp-border">
               <tr>
+                {canDelete&&<th className="p-3"><input type="checkbox" aria-label={ar?'تحديد الكل':'Select all'} checked={groupIds.length>0&&groupIds.every(id=>selected.includes(id))} onChange={e=>setSelected(e.target.checked?groupIds:[])}/></th>}
                 <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wide text-erp-muted">
                   {ar ? 'المنتج' : 'Product'}
                 </th>
@@ -427,6 +448,7 @@ export function PriceList() {
 
                 return (
                   <tr key={key} className="hover:bg-gray-50/50">
+                    {canDelete&&<td className="p-3"><input type="checkbox" aria-label={ar?'تحديد الصنف':'Select product'} checked={selected.includes(refRow.variant_id)} onChange={e=>setSelected(p=>e.target.checked?[...p,refRow.variant_id]:p.filter(id=>id!==refRow.variant_id))}/></td>}
                     <td className="px-4 py-3 font-medium text-erp-text">{variantName}</td>
                     <td className="px-4 py-3 text-erp-muted tabular-nums">
                       <div>{v?.size ?? '—'}</div>
@@ -509,6 +531,7 @@ export function PriceList() {
                       >
                         <History size={15} />
                       </button>
+                      {canDelete&&<button className="p-1 text-red-600" aria-label={ar?'حذف الأسعار':'Delete prices'} disabled={saving||Object.keys(editing).length>0} onClick={()=>setDeleteIds([refRow.variant_id])}><Trash2 size={15}/></button>}
                     </td>
                   </tr>
                 );
@@ -672,6 +695,7 @@ export function PriceList() {
           </div>
         </div>
       )}
+      <ConfirmDialog open={deleteIds.length>0} onClose={()=>setDeleteIds([])} onConfirm={removePrices} loading={saving} title={ar?"حذف الأسعار":"Delete prices"} message={ar?"سيتم حذف الأسعار غير المعتمدة التي لا تحتوي على سجل تغييرات فقط، وليس المنتج نفسه.":"Only unapproved prices without change history can be deleted, not the product."}/>
     </Shell>
   );
 }

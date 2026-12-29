@@ -130,6 +130,7 @@ export interface Supplier {
 
 export interface PurchaseOrder {
   id: string; po_number: string; supplier_id: string;
+  warehouse_id?: string | null;
   status: string; order_date: string; expected_date: string | null;
   currency: CurrencyCode; total_amount: number; created_at: string;
   suppliers?: Supplier;

@@ -1,3 +1,7 @@
+import { supabase } from '../../lib/supabase';
+import { Trash2 } from 'lucide-react';
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
+import { useAuth } from '../../contexts/AuthContext';
 import { useEffect, useState } from 'react';
 import { Shell } from '../../components/layout/Shell';
 import { DataTable } from '../../components/ui/DataTable';
@@ -10,6 +14,23 @@ import { Plus, Edit } from 'lucide-react';
 export function CostCenterList() {
   const { lang, isAr } = useLang();
   const [items, setItems] = useState<CostCenter[]>([]);
+  const {hasPermission}=useAuth();
+  const [deleteId,setDeleteId]=useState<string|null>(null);
+  const [deleting,setDeleting]=useState(false);
+  const canDelete=hasPermission('finance','create');
+  const handleDelete=async()=>{
+    if(!deleteId||!canDelete)return;
+    setDeleting(true);
+    try {
+      const {error}=await supabase.rpc('erp_delete_unused_master',{p_kind:'cost_centers',p_id:deleteId});
+      if(error)throw error;
+      setItems(p=>p.filter(r=>r.id!==deleteId));
+      setDeleteId(null);
+    } catch(e) {
+      setError(isAr?'تعذر الحذف؛ تأكد أن السجل غير مرتبط بأي معاملات.':'Cannot delete; ensure the record is not linked to transactions.');
+      setDeleteId(null);
+    } finally {setDeleting(false);}
+  };
   const [loading, setLoading] = useState(true);
   const [modal, setModal] = useState(false);
   const [editing, setEditing] = useState<CostCenter | null>(null);
@@ -22,7 +43,7 @@ export function CostCenterList() {
 
   useEffect(() => {
     fetchCostCenters()
-      .then(setItems)
+      .then(setItems).catch(e=>setError(e.message))
       .finally(() => setLoading(false));
   }, []);
 
@@ -101,9 +122,12 @@ export function CostCenterList() {
       ) },
     { key: 'actions', header: '',
       render: (r: CostCenter) => (
+        <div className="flex gap-2 justify-end">
         <button onClick={() => openEdit(r)} className="p-1 hover:text-erp-primary text-erp-muted transition-colors">
           <Edit size={15} />
         </button>
+        {canDelete&&<button onClick={e=>{e.stopPropagation();setDeleteId(r.id);}} className="p-1 text-red-600" title={isAr?'حذف':'Delete'} aria-label={isAr?'حذف':'Delete'}><Trash2 size={15}/></button>}
+        </div>
       ) },
   ];
 
@@ -123,6 +147,7 @@ export function CostCenterList() {
           </button>
         </div>
 
+        {error&&!modal&&<p role="alert" className="text-red-700 text-sm">{error}</p>}
         <div className="bg-white rounded-xl border border-erp-border">
           <DataTable
             columns={columns}
@@ -160,7 +185,7 @@ export function CostCenterList() {
                 maxLength={10}
               />
             </FormField>
-            <FormField as="select" label={isAr ? 'الحالة' : 'Status'}>
+            <FormField as="custom" label={isAr ? 'الحالة' : 'Status'}>
               <select
                 className="w-full border border-erp-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-erp-primary"
                 value={form.is_active ? 'active' : 'inactive'}
@@ -191,7 +216,7 @@ export function CostCenterList() {
             />
           </FormField>
 
-          <FormField as="select" label={isAr ? 'المركز الأصلي' : 'Parent Center'}>
+          <FormField as="custom" label={isAr ? 'المركز الأصلي' : 'Parent Center'}>
             <select
               className="w-full border border-erp-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-erp-primary"
               value={form.parent_id}
@@ -231,6 +256,7 @@ export function CostCenterList() {
           </div>
         </div>
       </Modal>
+      <ConfirmDialog open={!!deleteId} onClose={()=>setDeleteId(null)} onConfirm={handleDelete} loading={deleting} title={isAr?'حذف السجل':'Delete record'} message={isAr?'سيتم حذف السجل فقط إذا لم يرتبط بأي معاملات.':'Only unused records can be deleted.'}/>
     </Shell>
   );
 }

@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 import { useParams, useLocation } from 'wouter';
-import { ArrowLeft, DollarSign, Calendar, CheckCircle, AlertCircle } from 'lucide-react';
+import { ArrowLeft, DollarSign, Calendar, CheckCircle, AlertCircle, Paperclip } from 'lucide-react';
 import { Shell } from '../../components/layout/Shell';
 import { StatusPill } from '../../components/ui/StatusPill';
 import { StatCard } from '../../components/ui/StatCard';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { useLang } from '../../contexts/LangContext';
 import { useAuth } from '../../contexts/AuthContext';
-import { fetchExpense, approveExpense, expenseReceiptLink, expenseError } from '../../api/finance';
+import { fetchExpense, approveExpense, expenseReceiptLink, expenseError, uploadExpenseReceipt } from '../../api/finance';
+import { supabase } from '../../lib/supabase';
 import { fmtQAR } from '../../lib/format';
 
 export default function ExpenseDetail() {
@@ -22,6 +23,7 @@ export default function ExpenseDetail() {
   const [error, setError] = useState('');
   const [showApproveConfirm, setShowApproveConfirm] = useState(false);
   const [receiptLink, setReceiptLink] = useState('');
+  const [uploading,setUploading]=useState(false);
   const [approving, setApproving] = useState(false);
 
   useEffect(() => {
@@ -89,8 +91,18 @@ export default function ExpenseDetail() {
         {error && <div className="bg-red-50 border border-red-200 text-red-700 rounded-lg p-3 text-sm">{error}</div>}
 
         {!expense.paid_workflow && !expense.journal_entry_id && <p className="bg-amber-50 p-3 rounded text-sm text-amber-900">{ar ? 'سجل تاريخي غير مرحّل؛ يحتاج مراجعة محاسبية لمنع التكرار.' : 'Historical unposted record; reconcile before posting to avoid duplicates.'}</p>}
+        {!expense.journal_entry_id && !expense.receipt_object_path && hasPermission('finance','edit') && <div className="bg-white border border-erp-border rounded-lg p-4">
+          <label className="inline-flex gap-2 items-center cursor-pointer text-sm text-erp-primary"><Paperclip size={16}/>{uploading?(ar?'جارٍ رفع المرفق':'Uploading'):(ar?'إرفاق فاتورة أو إيصال':'Attach invoice or receipt')}
+            <input disabled={uploading} type="file" accept="application/pdf,image/jpeg,image/png,image/webp" className="sr-only" onChange={async e=>{
+              const file=e.target.files?.[0];if(!file)return;
+              setUploading(true);setError('');
+              try{const path=await uploadExpenseReceipt(file);const {error}=await supabase.rpc('erp_attach_unposted_expense_receipt',{p_id:expense.id,p_path:path});if(error)throw error;setExpense(await fetchExpense(expense.id));}
+              catch(err){setError(expenseError(err,ar));}finally{setUploading(false);}
+            }}/>
+          </label>
+        </div>}
         {/* KPI Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <StatCard title={ar ? 'المبلغ (ر.ق)' : 'Amount (QAR)'} value={fmtQAR(expense.amount_qar)} icon={DollarSign} />
           <StatCard title={ar ? 'المبلغ الأصلي' : 'Original Amount'} value={expense.currency !== 'QAR' ? `${expense.currency} ${Number(expense.amount).toFixed(2)}` : fmtQAR(expense.amount)} icon={DollarSign} />
           <StatCard title={ar ? 'التاريخ' : 'Date'} value={expense.expense_date} icon={Calendar} />
@@ -100,7 +112,7 @@ export default function ExpenseDetail() {
         {/* Details */}
         <div className="bg-white rounded-xl border border-erp-border p-6">
           <h2 className="text-lg font-semibold text-erp-text mb-4">{ar ? 'تفاصيل المصروف' : 'Expense Details'}</h2>
-          <dl className="grid grid-cols-2 md:grid-cols-3 gap-4">
+          <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4 break-words [&>div]:min-w-0">
             <div><dt className="text-xs text-erp-muted mb-1">{ar ? 'رقم المصروف' : 'Expense #'}</dt><dd className="text-sm font-medium">{expense.expense_number}</dd></div>
             <div><dt className="text-xs text-erp-muted mb-1">{ar ? 'الفئة' : 'Category'}</dt><dd className="text-sm font-medium">{ar ? (category?.name_ar ?? category?.name) : (category?.name ?? '—')}</dd></div>
             <div><dt className="text-xs text-erp-muted mb-1">{ar ? 'التاريخ' : 'Date'}</dt><dd className="text-sm font-medium">{expense.expense_date}</dd></div>

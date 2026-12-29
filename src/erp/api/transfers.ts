@@ -71,39 +71,12 @@ export async function fetchTransfers(status?: TransferStatus): Promise<Warehouse
   return (data ?? []) as unknown as WarehouseTransfer[];
 }
 
-export async function createTransfer(payload: CreateTransferPayload): Promise<WarehouseTransfer> {
-  const { data: user } = await supabase.auth.getUser();
-  if (!user.user) throw new Error('Not authenticated');
-
-  const { data: numData, error: numErr } = await supabase
-    .rpc('next_document_number', { p_type: 'WT' });
-  if (numErr) throw numErr;
-
-  const { data: transfer, error: tErr } = await supabase
-    .from('warehouse_transfers')
-    .insert({
-      transfer_number: numData as string,
-      from_warehouse_id: payload.from_warehouse_id,
-      to_warehouse_id: payload.to_warehouse_id,
-      notes: payload.notes || null,
-      status: 'draft',
-      created_by: user.user.id,
-    })
-    .select()
-    .single();
-  if (tErr) throw tErr;
-
-  const items = payload.items.map(item => ({
-    transfer_id: transfer.id,
-    variant_id: item.variant_id,
-    quantity_requested: item.quantity_requested,
-    notes: item.notes || null,
-  }));
-
-  const { error: iErr } = await supabase.from('warehouse_transfer_items').insert(items);
-  if (iErr) throw iErr;
-
-  return transfer as WarehouseTransfer;
+export async function createTransfer(payload: CreateTransferPayload): Promise<void> {
+  const { error } = await supabase.rpc('erp_create_warehouse_transfer', {
+    p_from: payload.from_warehouse_id, p_to: payload.to_warehouse_id,
+    p_notes:payload.notes??null, p_items:payload.items,
+  });
+  if(error)throw error;
 }
 
 export async function submitTransferForApproval(id: string): Promise<void> {
@@ -142,27 +115,13 @@ export async function receiveTransfer(
   id: string,
   receivedItems: { item_id: string; quantity_received: number }[],
 ): Promise<void> {
-  const { data: user } = await supabase.auth.getUser();
-
-  await Promise.all(
-    receivedItems.map(item =>
-      supabase
-        .from('warehouse_transfer_items')
-        .update({ quantity_received: item.quantity_received })
-        .eq('id', item.item_id),
-    ),
-  );
-
-  const { error } = await supabase
-    .from('warehouse_transfers')
-    .update({
-      status: 'received',
-      received_by: user.user?.id,
-      received_at: new Date().toISOString(),
-    })
-    .eq('id', id)
-    .in('status', ['in_transit', 'approved']);
-  if (error) throw error;
+  if (!receivedItems.length) throw new Error('TRANSFER_NO_ITEMS');
+  const { data, error } = await supabase.from('warehouse_transfers').update({status:'received'}).eq('id',id).eq('status','in_transit').select('id').single();
+  if(error || !data) throw error ?? new Error('TRANSFER_NOT_RECEIVED');
+}
+export async function deleteDraftTransfer(id:string):Promise<void>{
+  const {data,error}=await supabase.from('warehouse_transfers').delete().eq('id',id).eq('status','draft').select('id').single();
+  if(error||!data)throw error??new Error('TRANSFER_NOT_DRAFT');
 }
 
 export async function cancelTransfer(id: string): Promise<void> {

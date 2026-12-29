@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback } from 'react';
-import { Plus, ArrowRight, Package, AlertTriangle } from 'lucide-react';
+import { Plus, ArrowRight, Package, AlertTriangle, Trash2 } from 'lucide-react';
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { Shell } from '../../components/layout/Shell';
 import { DataTable, type Column } from '../../components/ui/DataTable';
 import { StatusPill } from '../../components/ui/StatusPill';
@@ -18,6 +19,7 @@ import {
   markInTransit,
   receiveTransfer,
   cancelTransfer,
+  deleteDraftTransfer,
   type WarehouseTransfer,
   type TransferStatus,
 } from '../../api/transfers';
@@ -47,6 +49,7 @@ export function WarehouseTransfers() {
 
   const [rows, setRows] = useState<WarehouseTransfer[]>([]);
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
+  const [balances,setBalances] = useState<{warehouse_id:string;variant_id:string;quantity_on_hand:number;quantity_reserved:number}[]>([]);
   const [variants, setVariants] = useState<Variant[]>([]);
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
@@ -54,6 +57,7 @@ export function WarehouseTransfers() {
 
   const [filterStatus, setFilterStatus] = useState<TransferStatus | 'all'>('all');
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [deleteId,setDeleteId]=useState<string|null>(null);
   const [viewTransfer, setViewTransfer] = useState<WarehouseTransfer | null>(null);
 
   const [form, setForm] = useState({ from_warehouse_id: '', to_warehouse_id: '', notes: '' });
@@ -64,14 +68,17 @@ export function WarehouseTransfers() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [transfers, whData, varData] = await Promise.all([
+      const [transfers, whData, varData, stockData] = await Promise.all([
         fetchTransfers(),
-        supabase.from('warehouses').select('id,name').order('name'),
+        supabase.from('warehouses').select('id,name').eq('is_active',true).order('name'),
         supabase
           .from('product_variants')
           .select('id,sku,size,products(name,name_ar)')
           .order('sku'),
+        supabase.from('inventory').select('warehouse_id,variant_id,quantity_on_hand,quantity_reserved'),
       ]);
+      if(whData.error||varData.error||stockData.error) throw whData.error||varData.error||stockData.error;
+      setBalances(stockData.data??[]);
       setRows(transfers);
       setWarehouses(whData.data ?? []);
       setVariants((varData.data ?? []) as unknown as Variant[]);
@@ -84,6 +91,8 @@ export function WarehouseTransfers() {
 
   useEffect(() => { load(); }, [load]);
 
+  const available=(id:string)=>balances.filter(b=>b.warehouse_id===form.from_warehouse_id&&b.variant_id===id).reduce((s,b)=>s+Math.max(0,Number(b.quantity_on_hand)-Number(b.quantity_reserved)),0);
+  const availableVariants=variants.filter(v=>available(v.id)>0);
   const handleCreate = async () => {
     if (!form.from_warehouse_id || !form.to_warehouse_id) {
       setMsg({ type: 'err', text: ar ? 'يرجى اختيار المستودعين' : 'Please select both warehouses' });
@@ -94,10 +103,11 @@ export function WarehouseTransfers() {
       return;
     }
     const validItems = items.filter(i => i.variant_id && i.quantity_requested > 0);
-    if (!validItems.length) {
+    if (!validItems.length || validItems.length!==items.length) {
       setMsg({ type: 'err', text: ar ? 'أضف عنصراً واحداً على الأقل' : 'Add at least one item' });
       return;
     }
+    if(validItems.some(i=>validItems.filter(x=>x.variant_id===i.variant_id).reduce((s,x)=>s+x.quantity_requested,0)>available(i.variant_id))) {setMsg({type:'err',text:ar?'الكمية المطلوبة تتجاوز الرصيد المتاح في المستودع المصدر':'Requested quantity exceeds available source stock'});return;}
     setSaving(true);
     try {
       await createTransfer({
@@ -134,6 +144,7 @@ export function WarehouseTransfers() {
         await receiveTransfer(id, received);
       }
       if (action === 'cancel')    await cancelTransfer(id);
+      if (action === 'delete') { await deleteDraftTransfer(id); setDeleteId(null); }
       setViewTransfer(null);
       setMsg({ type: 'ok', text: ar ? 'تم تحديث الحالة' : 'Status updated' });
       await load();
@@ -196,12 +207,15 @@ export function WarehouseTransfers() {
       key: 'actions',
       header: '',
       render: r => (
+        <div className="flex gap-2 justify-end">
         <button
           onClick={() => setViewTransfer(r)}
           className="text-xs text-erp-primary hover:underline"
         >
           {ar ? 'عرض' : 'View'}
         </button>
+        {r.status==='draft'&&hasPermission('inventory','edit')&&<button aria-label={ar?'حذف':'Delete'} title={ar?'حذف':'Delete'} className="text-red-600" onClick={()=>setDeleteId(r.id)}><Trash2 size={15}/></button>}
+        </div>
       ),
     },
   ];
@@ -278,10 +292,12 @@ export function WarehouseTransfers() {
         title={ar ? 'تحويل مخزون جديد' : 'New Stock Transfer'}
       >
         <div className="space-y-4">
+          {msg?.type==='err'&&<p role="alert" className="text-red-700 text-sm">{msg.text}</p>}
+          {form.from_warehouse_id&&availableVariants.length===0&&<p className="text-erp-muted text-sm">{ar?'لا توجد أرصدة متاحة للتحويل من هذا المستودع.':'No available stock in this warehouse.'}</p>}
           <FormField as="custom" label={ar ? 'من المستودع' : 'From Warehouse'} required>
             <select
               value={form.from_warehouse_id}
-              onChange={e => setForm(p => ({ ...p, from_warehouse_id: e.target.value }))}
+              onChange={e => {setForm(p => ({ ...p, from_warehouse_id: e.target.value, to_warehouse_id: p.to_warehouse_id===e.target.value?'':p.to_warehouse_id }));setItems([{variant_id:'',quantity_requested:1}]);}}
               className="w-full border border-erp-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-erp-primary"
             >
               <option value="">{ar ? '-- اختر المستودع --' : '-- Select Warehouse --'}</option>
@@ -326,15 +342,16 @@ export function WarehouseTransfers() {
                     className="flex-1 border border-erp-border rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-erp-primary"
                   >
                     <option value="">{ar ? '-- اختر صنفاً --' : '-- Product --'}</option>
-                    {variants.map(v => (
+                    {availableVariants.map(v => (
                       <option key={v.id} value={v.id}>
-                        {ar ? v.products.name_ar || v.products.name : v.products.name} {v.size ? `(${v.size})` : ''} — {v.sku}
+                        {ar ? v.products.name_ar || v.products.name : v.products.name} {v.size ? `(${v.size})` : ''} — {v.sku} — {ar?'متاح':'Available'}: {available(v.id)}
                       </option>
                     ))}
                   </select>
                   <input
                     type="number"
                     min={1}
+                    max={available(item.variant_id)}
                     value={item.quantity_requested}
                     onChange={e => setItems(p => p.map((x, j) => j === i ? { ...x, quantity_requested: parseInt(e.target.value) || 1 } : x))}
                     className="w-20 border border-erp-border rounded-lg px-2 py-1.5 text-sm text-end focus:outline-none focus:ring-2 focus:ring-erp-primary tabular-nums"
@@ -498,6 +515,7 @@ export function WarehouseTransfers() {
           </div>
         </Drawer>
       )}
+      <ConfirmDialog open={!!deleteId} onClose={()=>setDeleteId(null)} onConfirm={()=>{if(deleteId)void handleAction("delete",deleteId)}} loading={saving} title={ar?"حذف مسودة التحويل":"Delete transfer draft"} message={ar?"سيتم حذف المسودة غير المرحلة فقط.":"Only an unposted draft will be deleted."}/>
     </Shell>
   );
 }

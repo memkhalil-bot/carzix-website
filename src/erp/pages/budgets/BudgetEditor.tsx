@@ -49,8 +49,9 @@ export function BudgetEditor() {
       setPeriods(p);
       setCostCenters(cc);
       setAccounts(acc);
-    });
-  }, []);
+      setForm(f => ({ ...f, period_id: f.period_id || p.find(x => x.is_active)?.id || '' }));
+    }).catch(e => setError(e.message || (isAr ? 'تعذر تحميل قوائم الميزانية' : 'Could not load budget options')));
+  }, [isAr]);
 
   useEffect(() => {
     if (!params.id) { setLoading(false); return; }
@@ -257,7 +258,7 @@ export function BudgetEditor() {
                 placeholder="الميزانية التشغيلية السنوية 2026"
               />
             </FormField>
-            <FormField as="select" label={isAr ? 'الفترة المالية' : 'Fiscal Period'} required>
+            <FormField as="custom" label={isAr ? 'الفترة المالية' : 'Fiscal Period'} required>
               <select
                 className="w-full border border-erp-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-erp-primary disabled:bg-gray-50"
                 value={form.period_id}
@@ -270,7 +271,7 @@ export function BudgetEditor() {
                 ))}
               </select>
             </FormField>
-            <FormField as="select" label={isAr ? 'مركز التكلفة' : 'Cost Center'}>
+            <FormField as="custom" label={isAr ? 'مركز التكلفة' : 'Cost Center'}>
               <select
                 className="w-full border border-erp-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-erp-primary disabled:bg-gray-50"
                 value={form.cost_center_id}

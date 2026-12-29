@@ -215,7 +215,7 @@ export async function fetchAccountsForBudget(): Promise<ChartAccount[]> {
   const { data, error } = await supabase
     .from('chart_of_accounts')
     .select('id, code, name, name_ar, account_type')
-    .in('account_type', ['expense', 'revenue', 'income'])
+    .in('account_type', ['expense', 'revenue'])
     .eq('is_active', true)
     .order('code');
   if (error) throw error;

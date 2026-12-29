@@ -41,6 +41,8 @@ export function StockAdjustments() {
   const { hasPermission } = useAuth();
   const canEdit = hasPermission('inventory', 'edit');
 
+  const [warehouses,setWarehouses] = useState<{id:string;name:string}[]>([]);
+  useEffect(()=>{supabase.from('warehouses').select('id,name').eq('is_active',true).order('name').then(({data,error})=>{if(error)setError(error.message);else setWarehouses(data??[]);});},[]);
   const [rows, setRows] = useState<StockRow[]>([]);
   const [history, setHistory] = useState<AdjustmentRow[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(true);
@@ -69,7 +71,7 @@ export function StockAdjustments() {
       `)
       .order('quantity_on_hand', { ascending: false })
       .then(({ data, error: e }) => {
-        if (e) return;
+        if (e) { setError(e.message); return; }
         setRows(
           (data ?? []).map((r: any) => ({
             inventory_id: r.id,
@@ -122,7 +124,7 @@ export function StockAdjustments() {
       setError(ar ? 'الكمية يجب أن تكون أكبر من صفر' : 'Quantity must be greater than zero');
       return;
     }
-    if (selectedRow && qty > selectedRow.quantity_on_hand) {
+    if (!selectedRow || qty > selectedRow.quantity_on_hand) {
       setError(ar ? 'الكمية أكبر من المخزون الحالي' : 'Quantity exceeds current stock');
       return;
     }
@@ -155,10 +157,6 @@ export function StockAdjustments() {
     }
   }
 
-  // Unique warehouses from rows
-  const warehouses = Array.from(
-    new Map(rows.map(r => [r.warehouse_id, r.warehouse_name])).entries()
-  ).map(([id, name]) => ({ id, name }));
 
   // Filter variants by selected warehouse
   const variantsForWarehouse = selectedWarehouse

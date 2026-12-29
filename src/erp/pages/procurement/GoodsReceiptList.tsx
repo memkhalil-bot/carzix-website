@@ -120,7 +120,7 @@ export function GoodsReceiptList() {
       setMsg('');
       // Always sync supplier from PO
       if ((po as any).supplier_id) {
-        setForm(p => ({ ...p, supplier_id: (po as any).supplier_id }));
+        setForm(p => ({ ...p, supplier_id: (po as any).supplier_id, warehouse_id: po.warehouse_id || p.warehouse_id }));
       }
     } catch (e: any) {
       setMsg(e.message);

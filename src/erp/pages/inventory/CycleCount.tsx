@@ -98,7 +98,7 @@ export function CycleCount() {
     try {
       const data = await fetchCycleCountItems(count.id);
       setItems(data);
-    } finally {
+    } catch(e) { setItems([]); setPostError((e as Error).message); } finally {
       setLoadingItems(false);
     }
   }
@@ -116,7 +116,7 @@ export function CycleCount() {
   }
 
   async function handlePostAdjustments() {
-    if (!activeCount) return;
+    if (!activeCount || items.length===0 || items.some(i=>i.counted_qty===null)) { setPostError(ar?'أكمل عدّ جميع الأصناف أولاً.':'Count all items first.'); return; }
     setPosting(true);
     setPostError('');
     setPostSuccess('');
@@ -258,6 +258,10 @@ export function CycleCount() {
             ))}
           </div>
 
+          <div className="rounded-lg border border-erp-border bg-white p-4 text-sm">
+            {activeCount.status==='draft' ? (ar?'الخطوة 1: اضغط بدء الجرد، ثم عدّ كل صنف فعلياً.':'Step 1: Start the count, then physically count each item.') : activeCount.status==='in_progress' ? (ar?'الخطوة 2: أدخل الكمية الفعلية لكل صنف (حتى الصفر)، ثم راجع الفروقات قبل اعتمادها.':'Step 2: Enter actual quantities (including zero), then review variances before posting.') : (ar?'تم إنهاء جلسة الجرد.':'Count session closed.')}
+            {!loadingItems && items.length===0 && <p className="mt-2 text-erp-muted">{ar?'لا توجد أرصدة في هذا المستودع للجرد.':'No stock balances to count in this warehouse.'}</p>}
+          </div>
           {/* Items table */}
           <div className="bg-white rounded-xl border border-erp-border">
             <div className="px-6 py-4 border-b border-erp-border flex items-center justify-between">
@@ -381,7 +385,7 @@ export function CycleCount() {
 
               <button
                 onClick={handlePostAdjustments}
-                disabled={posting || variances.length === 0}
+                disabled={posting || loadingItems || unscanned > 0 || items.length===0}
                 className="bg-erp-primary hover:bg-erp-primary-hover text-white px-6 py-2 rounded-lg font-medium transition-colors disabled:opacity-50"
               >
                 {posting ? (
