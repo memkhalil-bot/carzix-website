@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useMinuteRefresh } from '../../lib/useMinuteRefresh';
+import { useState } from 'react';
 import { useLocation } from 'wouter';
 import { useAuth } from '../../contexts/AuthContext';
 import { Users, MapPin, TrendingUp, FileText, Award, Activity } from 'lucide-react';
@@ -40,13 +41,12 @@ export function FieldSalesDashboard() {
   const [financial, setFinancial] = useState<{today_sales:number; today_collections:number; pending_collections:number; month_commission:number|null} | null>(null);
   const [stats, setStats]         = useState({ activeReps: 0, todayVisits: 0, todaySales: null as number | null, pendingClosings: 0 });
 
-  useEffect(() => {
+  useMinuteRefresh(async () => {
     if (!manager) { setLoading(false); return; }
     const today = new Intl.DateTimeFormat('sv-SE', {timeZone:'Asia/Qatar',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
-    Promise.all([supabase.rpc('erp_field_sales_summary'),supabase.rpc('erp_incentive_progress',{p_own_only:false,p_employee_id:null})]).then(([{data,error},{data:incentives,error:incentiveError}]) => { setFinancial(error || !data ? null : {...data,month_commission:!incentiveError&&incentives?.legacy_verified_commission_month!=null?Number(incentives.legacy_verified_commission_month):null}); });
+    await Promise.all([supabase.rpc('erp_field_sales_summary'),supabase.rpc('erp_incentive_progress',{p_own_only:false,p_employee_id:null})]).then(([{data,error},{data:incentives,error:incentiveError}]) => { setFinancial(error || !data ? null : {...data,month_commission:!incentiveError&&incentives?.legacy_verified_commission_month!=null?Number(incentives.legacy_verified_commission_month):null}); });
 
     const fetchData = async () => {
-      setLoading(true);
       setError('');
       try {
         const [empRes, visitRes, closingRes] = await Promise.all([
@@ -66,7 +66,7 @@ export function FieldSalesDashboard() {
             .from('daily_closings')
             .select('id', { count: 'exact', head: true })
             .eq('closing_date', today)
-            .eq('status', 'draft'),
+            .eq('status', 'submitted'),
         ]);
 
         const failure = empRes.error ?? visitRes.error ?? closingRes.error;
@@ -112,8 +112,8 @@ export function FieldSalesDashboard() {
       }
     };
 
-    fetchData();
-  }, [ar,manager]);
+    await fetchData();
+  }, manager);
 
   const repColumns: Column<RepSummary>[] = [
     { key: 'name', header: ar ? 'المندوب' : 'Representative' },

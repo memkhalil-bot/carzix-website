@@ -42,36 +42,58 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let disposed = false;
     let generation = 0;
     let pending: ReturnType<typeof setTimeout> | undefined;
+    let currentUid: string | null = null;
+    let validated = false;
     const refresh = (nextSession: Session | null) => {
+      const uid = nextSession?.user.id ?? null;
+      const sameIdentity = uid !== null && uid === currentUid;
+      if (!sameIdentity) {
+        validated = false;
+        setEmployee(null);
+        setDbMissing(false);
+      }
+      currentUid = uid;
       const version = ++generation;
       clearTimeout(pending);
       setSession(nextSession);
       setUser(nextSession?.user ?? null);
-      setEmployee(null);
-      setDbMissing(false);
-      setLoading(!!nextSession?.user);
-      if (!nextSession?.user) return;
-      const uid = nextSession.user.id;
-      // Do not run Supabase queries inside the auth callback's session lock.
+      // SIGNED_IN on tab focus and TOKEN_REFRESHED are not a new login.
+      // Keep the mounted workspace and its unsaved form state during a same-user check.
+      if (!sameIdentity || !validated) setLoading(!!uid);
+      if (!uid) return;
       pending = setTimeout(async () => {
+        const latest = () => !disposed && version === generation;
         try {
-          const { data, error } = await supabase.from('employees')
+          const { data, error, status } = await supabase.from('employees')
             .select('id,full_name,full_name_ar,email,job_title,avatar_url,employee_roles!employee_roles_employee_id_fkey(roles(name))')
             .eq('auth_user_id', uid).eq('status','active').maybeSingle();
-          if (disposed || version !== generation) return;
-          if (error || !data) {
-            setDbMissing(error?.code === '42P01');
+          if (!latest()) return;
+          if (error) {
+            if (status === 401 || status === 403 || error.code === '42P01') {
+              validated = false; setEmployee(null); setDbMissing(error.code === '42P01');
+            }
             return;
           }
+          if (!data) {
+            validated = false; setEmployee(null); return;
+          }
           const roles = (data.employee_roles as unknown as {roles?:{name:string}}[]).map(r=>r.roles?.name).filter((r):r is string=>!!r);
-          const { data: permissions, error: permissionError } = await supabase.rpc('erp_current_permissions');
-          if (disposed || version !== generation) return;
-          if (permissionError || !Array.isArray(permissions)) return;
+          const { data: permissions, error: permissionError, status: permissionStatus } = await supabase.rpc('erp_current_permissions');
+          if (!latest()) return;
+          if (permissionError || !Array.isArray(permissions)) {
+            if (!permissionError || permissionStatus === 401 || permissionStatus === 403 || permissionError.code === '42501') {
+              validated = false; setEmployee(null);
+            }
+            return;
+          }
+          validated = true;
+          setDbMissing(false);
           setEmployee({...data,roles,permissions:permissions.filter((p):p is string=>typeof p==='string')});
         } catch {
-          // Fail closed: no stale identity or permissions survive a failed request.
+          // A transient network failure is not a logout. The server still enforces RLS.
+          // Before the first successful identity check, there is no employee to retain.
         } finally {
-          if (!disposed && version === generation) setLoading(false);
+          if (latest()) setLoading(false);
         }
       },0);
     };

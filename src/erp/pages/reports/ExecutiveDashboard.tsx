@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useMinuteRefresh } from '../../lib/useMinuteRefresh';
+import { useState } from 'react';
 import { TrendingUp, TrendingDown, Package, Users, DollarSign, AlertCircle, RefreshCw, Printer } from 'lucide-react';
 import { Shell } from '../../components/layout/Shell';
 import { StatCard } from '../../components/ui/StatCard';
@@ -7,7 +8,7 @@ import { t } from '../../i18n';
 import { supabase } from '../../lib/supabase';
 import { fetchCurrentUsdRate } from '../../api/settings';
 import { fetchProfitLoss, fetchARAgeing, fetchAPAgeing } from '../../api/financials';
-import { fmtQAR, fmtDate } from '../../lib/format';
+import { fmtQAR } from '../../lib/format';
 
 interface DashboardData {
   revenue_mtd: number;
@@ -44,10 +45,9 @@ export function ExecutiveDashboard() {
   const [data, setData] = useState<DashboardData>(EMPTY);
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState('');
-  const [lastRefresh, setLastRefresh] = useState<Date>(new Date());
+  const [lastRefresh, setLastRefresh] = useState<Date|null>(null);
 
   const load = async () => {
-    setLoading(true);
     setMsg('');
     try {
       const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Qatar', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
@@ -92,11 +92,11 @@ export function ExecutiveDashboard() {
     finally { setLoading(false); }
   };
 
-  useEffect(() => { load(); }, []);
+  const refresh = useMinuteRefresh(load);
 
   if (loading) return <Shell title={t('reports.dashboard', lang)}><div className="flex items-center justify-center h-64 text-gray-500 text-sm">{t('common.loading', lang)}</div></Shell>;
 
-  if (msg) return <Shell title={lang === 'ar' ? 'لوحة القيادة التنفيذية' : 'Executive Dashboard'}><div className="p-6 text-red-600" role="alert">{lang==='ar'?'تعذر تحميل المؤشرات المالية.':'Unable to load financial indicators.'} <button className="underline" onClick={load}>{lang==='ar'?'إعادة المحاولة':'Retry'}</button></div></Shell>;
+  if (msg && !lastRefresh) return <Shell title={lang === 'ar' ? 'لوحة القيادة التنفيذية' : 'Executive Dashboard'}><div className="p-6 text-red-600" role="alert">{lang==='ar'?'تعذر تحميل المؤشرات المالية.':'Unable to load financial indicators.'} <button className="underline" onClick={refresh}>{lang==='ar'?'إعادة المحاولة':'Retry'}</button></div></Shell>;
   const margin = data.gross_margin_pct;
 
   return (
@@ -107,8 +107,8 @@ export function ExecutiveDashboard() {
         {msg && <div className="text-sm text-red-600 bg-red-50 dark:bg-red-900/20 px-4 py-2 rounded-lg">{msg}</div>}
 
         <div className="flex items-center justify-between">
-          <p className="text-xs text-gray-500">{lang === 'ar' ? 'آخر تحديث:' : 'Last updated:'} {fmtDate(lastRefresh.toISOString())}</p>
-          <div className="flex gap-4 print-hide"><button onClick={()=>window.print()} className="inline-flex items-center gap-1.5 text-xs text-erp-primary hover:underline"><Printer size={14}/>{lang==='ar'?'طباعة / PDF':'Print / PDF'}</button><button onClick={load} className="inline-flex items-center gap-1.5 text-xs text-erp-primary hover:underline"><RefreshCw size={12} />{lang === 'ar' ? 'تحديث' : 'Refresh'}</button></div>
+          <p className="text-xs text-gray-500">{lang === 'ar' ? 'آخر تحديث:' : 'Last updated:'} {lastRefresh?.toLocaleTimeString(lang==='ar'?'ar-QA':'en-QA',{timeZone:'Asia/Qatar',hour:'2-digit',minute:'2-digit',second:'2-digit'}) ?? '—'} · {lang==='ar'?'تحديث تلقائي كل دقيقة':'Auto-refresh every minute'}</p>
+          <div className="flex gap-4 print-hide"><button onClick={()=>window.print()} className="inline-flex items-center gap-1.5 text-xs text-erp-primary hover:underline"><Printer size={14}/>{lang==='ar'?'طباعة / PDF':'Print / PDF'}</button><button onClick={refresh} className="inline-flex items-center gap-1.5 text-xs text-erp-primary hover:underline"><RefreshCw size={12} />{lang === 'ar' ? 'تحديث' : 'Refresh'}</button></div>
         </div>
 
         <section>

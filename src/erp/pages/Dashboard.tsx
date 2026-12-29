@@ -12,6 +12,7 @@ import { useLang } from '../contexts/LangContext';
 import { useAuth } from '../contexts/AuthContext';
 import { t } from '../i18n';
 import { fmtQAR } from '../lib/format';
+import { useMinuteRefresh } from '../lib/useMinuteRefresh';
 
 interface Overview {
   inventory_value_usd: number;
@@ -50,15 +51,16 @@ function WebsiteActivitySection({ ar }: { ar: boolean }) {
   const [, navigate] = useLocation();
   const [counts, setCounts] = useState<{ messages: number; clients: number; requests: number } | null>(null);
 
-  useEffect(() => {
-    Promise.all([
+  useMinuteRefresh(async () => {
+    await Promise.all([
       supabase.from('contact_messages').select('id', { count: 'exact', head: true }),
       supabase.from('website_clients').select('id', { count: 'exact', head: true }),
-      supabase.from('product_requests').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
+      supabase.from('product_requests').select('id', { count: 'exact', head: true }).eq('status', 'new').eq('is_test',false),
     ]).then(([m, c, r]) => {
+      if (m.error || c.error || r.error) return;
       setCounts({ messages: m.count ?? 0, clients: c.count ?? 0, requests: r.count ?? 0 });
     }).catch(() => {});
-  }, []);
+  });
 
   return (
     <section>
@@ -91,9 +93,10 @@ function PeriodSales({ar, showSensitive, refresh}:{ar:boolean;showSensitive:bool
   const [result,setResult]=useState<{invoices:InvoiceMetric[];items:ProductMetric[];days:string[]}|null>(null);
   const [error,setError]=useState(false);
   const label=(a:string,e:string)=>ar?a:e;
+  useEffect(()=>{setResult(null);},[period]);
   useEffect(()=>{
     let active=true;
-    setResult(null);setError(false);
+    setError(false);
     const days=Array.from({length:period},(_,i)=>qatarDay(new Date(Date.now()-(period-1-i)*86400000)));
     const read=async()=>{
       const invoices:InvoiceMetric[]=[],items:ProductMetric[]=[];
@@ -154,6 +157,7 @@ export function ErpDashboard() {
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState('');
   const [salesRefresh,setSalesRefresh]=useState(0);
+  const [lastRefresh,setLastRefresh]=useState<Date|null>(null);
   const [showSensitive, setShowSensitive] = useState(() => {
     try { return localStorage.getItem('erp-dashboard-sensitive') !== 'hidden'; } catch { return true; }
   });
@@ -170,7 +174,6 @@ export function ErpDashboard() {
 
   const load = async () => {
     setSalesRefresh(n=>n+1);
-    setLoading(true);
     setMsg('');
     try {
       const { data: d, error } = await supabase.rpc('erp_dashboard_overview');
@@ -197,7 +200,7 @@ export function ErpDashboard() {
               inventory_value_qar: field.inventory_value_qar == null ? undefined : Number(field.inventory_value_qar) };
           }
         }
-        setData(overview);
+        setData(overview);setLastRefresh(new Date());
       }
     } catch (e: unknown) {
       setMsg(e instanceof Error ? e.message : String(e));
@@ -206,7 +209,7 @@ export function ErpDashboard() {
     }
   };
 
-  useEffect(() => { load(); }, []);
+  const refresh = useMinuteRefresh(load);
 
   const fmt = (n: number, dec = 0) =>
     new Intl.NumberFormat('en', { maximumFractionDigits: dec }).format(n ?? 0);
@@ -235,7 +238,8 @@ export function ErpDashboard() {
             {showSensitive ? <Eye size={13} /> : <EyeOff size={13} />}
             <span>{showSensitive ? (lang === 'ar' ? 'إخفاء' : 'Hide') : (lang === 'ar' ? 'إظهار' : 'Show')}</span>
           </button>
-          <button onClick={load}
+          <span className="text-xs text-erp-muted">{lang==='ar'?'تحديث تلقائي كل دقيقة':'Auto-refresh every minute'}{lastRefresh ? ' · '+lastRefresh.toLocaleTimeString(lang==='ar'?'ar-QA':'en-QA',{timeZone:'Asia/Qatar',hour:'2-digit',minute:'2-digit',second:'2-digit'}) : ''}</span>
+          <button onClick={refresh}
             className="inline-flex items-center gap-1.5 text-xs text-erp-primary hover:underline disabled:opacity-50"
             disabled={loading}>
             <RefreshCw size={12} className={loading ? 'animate-spin' : ''} />
