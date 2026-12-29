@@ -84,7 +84,7 @@ export default function ExpenseDetail() {
           {expense.status === 'pending' && expense.paid_workflow && hasPermission('finance', 'approve') && (
             <button onClick={() => setShowApproveConfirm(true)} className="bg-erp-primary hover:bg-erp-primary-hover text-white px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-2 transition-colors">
               <CheckCircle size={15} />
-              {ar ? 'اعتماد' : 'Approve'}
+              {ar ? 'اعتماد وترحيل' : 'Approve & post'}
             </button>
           )}
         </div>
@@ -123,6 +123,7 @@ export default function ExpenseDetail() {
             <div><dt className="text-xs text-erp-muted mb-1">{ar ? 'سعر الصرف' : 'Exchange Rate'}</dt><dd className="text-sm font-medium">{expense.exchange_rate}</dd></div>
             {expense.reference && <div><dt className="text-xs text-erp-muted mb-1">{ar ? 'المرجع' : 'Reference'}</dt><dd className="text-sm font-medium">{expense.reference}</dd></div>}
             <div className="col-span-2"><dt className="text-xs text-erp-muted mb-1">{ar ? 'الوصف' : 'Description'}</dt><dd className="text-sm">{expense.description}</dd></div>
+            <div><dt className="text-xs text-erp-muted mb-1">{ar?'مركز التكلفة':'Cost center'}</dt><dd>{ar?expense.cost_centers?.name_ar||expense.cost_centers?.name||'—':expense.cost_centers?.name||'—'}</dd></div>
             <div><dt className="text-xs text-erp-muted mb-1">{ar ? 'طريقة الدفع' : 'Payment method'}</dt><dd>{expense.method === 'cash' ? (ar ? 'نقدي' : 'Cash') : expense.method === 'bank_transfer' ? (ar ? 'تحويل بنكي' : 'Bank transfer') : expense.method}</dd></div>
             <div><dt className="text-xs text-erp-muted mb-1">{ar ? 'الترحيل المحاسبي' : 'Ledger posting'}</dt><dd>{expense.journal_entry_id ? (ar ? 'مرحّل' : 'Posted') : (ar ? 'غير مرحّل' : 'Not posted')}</dd></div>
             {expense.receipt_object_path && <div><dt className="text-xs text-erp-muted mb-1">{ar ? 'المرفق الخاص' : 'Private receipt'}</dt>

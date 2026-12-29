@@ -1,3 +1,4 @@
+import { useMinuteRefresh } from '../../lib/useMinuteRefresh';
 import { useEffect, useState, useRef, useCallback } from 'react';
 import { useLocation } from 'wouter';
 import {
@@ -93,9 +94,7 @@ export function RepWorkspace() {
   }, []);
 
   const load = useCallback(async () => {
-    setLoading(true);
     setMsg('');
-    setSessionActionsReady(false);
     try {
       // Capabilities are issued by the backend after the security migration.
       const { data: readiness, error: readinessError } = await supabase.rpc('erp_field_sales_capabilities');
@@ -176,7 +175,7 @@ export function RepWorkspace() {
     }
   }, [ar, user?.id]);
 
-  useEffect(() => { load(); }, [load]);
+  const refresh = useMinuteRefresh(async () => { if (!working) await load(); }, !!user?.id);
 
   const handleStartWork = async () => {
     if (!sessionActionsReady) return;
@@ -396,7 +395,7 @@ export function RepWorkspace() {
 
         {/* Refresh */}
         <button
-          onClick={load}
+          onClick={refresh}
           className="w-full flex items-center justify-center gap-2 py-2.5 text-sm text-erp-muted hover:text-erp-primary rounded-lg border border-erp-border hover:border-erp-primary transition-colors"
         >
           <RefreshCw className="w-4 h-4" />

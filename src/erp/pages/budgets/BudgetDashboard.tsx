@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useMinuteRefresh } from '../../lib/useMinuteRefresh';
+import { useState } from 'react';
 import { Shell } from '../../components/layout/Shell';
 import { StatCard } from '../../components/ui/StatCard';
 import { DataTable } from '../../components/ui/DataTable';
@@ -23,11 +24,12 @@ export function BudgetDashboard() {
   const [rows, setRows] = useState<BudgetVsActual[]>([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    fetchAllBudgetVsActual()
-      .then(setRows)
+  const [error,setError]=useState(false);
+  useMinuteRefresh(async () => {
+    await fetchAllBudgetVsActual()
+      .then(data=>{setRows(data);setError(false);}).catch(()=>setError(true))
       .finally(() => setLoading(false));
-  }, []);
+  });
 
   // Aggregate by budget
   const summaries = Object.values(
@@ -78,6 +80,7 @@ export function BudgetDashboard() {
 
   return (
     <Shell title={isAr ? 'لوحة الميزانيات' : 'Budget Dashboard'}>
+      {error&&<p role="alert" className="text-red-700 text-sm">{isAr?'تعذر تحديث الميزانيات':'Unable to refresh budgets'}</p>}
       <div className="p-6 space-y-6">
         <h1 className="text-2xl font-bold text-erp-text">
           {isAr ? 'لوحة الميزانيات' : 'Budget Dashboard'}

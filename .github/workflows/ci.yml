@@ -151,6 +151,8 @@ jobs:
 
           psql --host localhost --username postgres --dbname carzix_expense_fixture --set ON_ERROR_STOP=1 --file supabase/migrations/20261229120000_erp_legacy_expense_review.sql
           psql --host localhost --username postgres --dbname carzix_expense_fixture --set ON_ERROR_STOP=1 --file supabase/tests/legacy_expense_review_test.sql
+          psql --host localhost --username postgres --dbname carzix_expense_fixture --set ON_ERROR_STOP=1 --file supabase/migrations/20261229170000_erp_expense_edit_and_cost_center.sql
+          psql --host localhost --username postgres --dbname carzix_expense_fixture --set ON_ERROR_STOP=1 --file supabase/tests/expense_edit_cost_center_test.sql
 
           createdb --host localhost --username postgres carzix_customer_fixture
           psql --host localhost --username postgres --dbname carzix_customer_fixture --set ON_ERROR_STOP=1 --file supabase/tests/customer_registration_fixture.sql

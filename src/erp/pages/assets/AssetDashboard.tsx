@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useMinuteRefresh } from '../../lib/useMinuteRefresh';
+import { useState } from 'react';
 import { Package, TrendingDown, AlertCircle, CheckCircle } from 'lucide-react';
 import { Shell } from '../../components/layout/Shell';
 import { StatCard } from '../../components/ui/StatCard';
@@ -13,13 +14,12 @@ export function AssetDashboard() {
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState('');
 
-  useEffect(() => {
-    setLoading(true);
-    fetchAssets()
-      .then(setAssets)
+  useMinuteRefresh(async () => {
+    await fetchAssets()
+      .then(data=>{setAssets(data);setMsg('');})
       .catch(e => setMsg(e.message))
       .finally(() => setLoading(false));
-  }, []);
+  });
 
   const active       = assets.filter(a => a.status === 'active');
   const totalCost    = assets.reduce((s, a) => s + a.cost, 0);

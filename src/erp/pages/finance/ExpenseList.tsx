@@ -1,16 +1,17 @@
 import { useEffect, useState } from 'react';
 import { useLocation } from 'wouter';
-import { Plus, Paperclip } from 'lucide-react';
+import { Plus, Paperclip, Pencil, Trash2 } from 'lucide-react';
 import { Shell } from '../../components/layout/Shell';
 import { DataTable, type Column } from '../../components/ui/DataTable';
 import { StatusPill } from '../../components/ui/StatusPill';
 import { SearchBar } from '../../components/ui/SearchBar';
 import { Drawer } from '../../components/ui/Drawer';
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { FormField } from '../../components/ui/FormField';
 import { useAuth } from '../../contexts/AuthContext';
 import { useLang } from '../../contexts/LangContext';
 import { t } from '../../i18n';
-import { fetchExpenseCategories, fetchExpenses, createExpense, fetchChartOfAccounts, uploadExpenseReceipt, validateExpenseReceipt, expenseError } from '../../api/finance';
+import { fetchExpenseCategories, fetchExpenses, createExpense, fetchChartOfAccounts, uploadExpenseReceipt, validateExpenseReceipt, expenseError, editUnpostedExpense, deleteUnpostedExpense, isUnpostedExpenseEditable } from '../../api/finance';
 import { fetchCostCenters } from '../../api/budgets';
 import { fetchSuppliers } from '../../api/suppliers';
 import type { Expense } from '../../api/types';
@@ -33,6 +34,8 @@ export function ExpenseList() {
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [editing,setEditing]=useState<Expense|null>(null);
+  const [deleting,setDeleting]=useState<Expense|null>(null);
   const [form, setForm] = useState({ category_id: '', amount_qar: '', description: '', expense_date: todayISO(), receipt_reference: '', account_id: '', cost_center_id: '', supplier_id: '', currency: 'QAR' as 'QAR' | 'USD', method: '' as '' | 'cash' | 'bank_transfer' });
   const [receipt, setReceipt] = useState<File | null>(null);
   const [receiptPath, setReceiptPath] = useState<string | null>(null);
@@ -59,6 +62,15 @@ export function ExpenseList() {
     return matchSearch && matchCat && matchStatus && matchFrom && matchTo;
   });
 
+  const openEdit=(row:Expense)=>{
+    setEditing(row);setReceipt(null);setReceiptPath(null);setMsg('');
+    setForm({category_id:row.category_id??'',amount_qar:String(row.amount),description:row.description,expense_date:row.expense_date,receipt_reference:row.reference??'',account_id:row.account_id??'',cost_center_id:row.cost_center_id??'',supplier_id:row.supplier_id??'',currency:row.currency==='USD'?'USD':'QAR',method:row.method==='cash'||row.method==='bank_transfer'?row.method:''});
+    setDrawerOpen(true);
+  };
+  const handleDelete=async()=>{
+    if(!deleting||saving)return;setSaving(true);setMsg('');
+    try{await deleteUnpostedExpense(deleting.id);setDeleting(null);load();}catch(e){setMsg(expenseError(e,isAr));setDeleting(null);}finally{setSaving(false);}
+  };
   const handleCreate = async () => {
     if (!form.category_id || !form.account_id || !form.description.trim() || !Number.isFinite(Number(form.amount_qar)) || Number(form.amount_qar) <= 0 || !form.expense_date || !form.method) {
       setMsg(expenseError(new Error('EXPENSE_INVALID'),isAr)); return;
@@ -68,7 +80,9 @@ export function ExpenseList() {
     try {
       let path = receiptPath;
       if (receipt && !path) { path = await uploadExpenseReceipt(receipt); setReceiptPath(path); }
-      await createExpense({
+      if(editing){
+        await editUnpostedExpense(editing.id,{category_id:form.category_id,account_id:form.account_id,cost_center_id:form.cost_center_id||undefined,supplier_id:form.supplier_id||undefined,amount:Number(form.amount_qar),method:form.method,expense_date:form.expense_date,description:form.description,reference:form.receipt_reference||undefined,receipt_object_path:path||undefined});
+      }else await createExpense({
         request_id: requestId, currency: form.currency, method: form.method, receipt_object_path: path || undefined,
         category_id: form.category_id,
         amount: parseFloat(form.amount_qar),
@@ -79,7 +93,7 @@ export function ExpenseList() {
         cost_center_id: form.cost_center_id || undefined,
         supplier_id: form.supplier_id || undefined,
       });
-      setDrawerOpen(false);
+      setDrawerOpen(false);setEditing(null);
       load();
     } catch (e: unknown) { setMsg(expenseError(e,isAr)); }
     finally { setSaving(false); }
@@ -93,9 +107,13 @@ export function ExpenseList() {
     { key: 'cost_center_id', header: isAr ? 'مركز التكلفة' : 'Cost Center', render: r => { const cc = (r as any).cost_centers; return cc ? (isAr ? cc.name_ar || cc.name : cc.name) : '—'; } },
     { key: 'reference', header: t('common.reference', lang), render: r => r.reference || '—' },
     { key: 'amount_qar', header: isAr ? 'المبلغ' : 'Amount', align: 'right', sortable: true, render: r => fmtQAR(r.amount_qar) },
-    { key: 'status', header: t('common.status', lang), render: r => <StatusPill status={r.status || 'pending'} label={r.status || 'pending'} /> },
+    { key: 'status', header: t('common.status', lang), render: r => <div className="space-y-1"><StatusPill status={r.journal_entry_id?'approved':r.status || 'pending'} label={r.journal_entry_id?(isAr?'مرحّل':'Posted'):(isAr?'غير مرحّل':'Unposted')} /></div> },
     { key: 'receipt_object_path', header: isAr ? 'المرفق' : 'Receipt', render: r => r.receipt_object_path || r.receipt_url ? <Paperclip size={15} /> : '—' },
-    { key: 'id', header: t('common.actions', lang), render: r => <button onClick={e => { e.stopPropagation(); navigate(`/erp/finance/expenses/${r.id}`); }} className="text-sm text-erp-primary hover:underline">{isAr ? 'التفاصيل' : 'Details'}</button> },
+    { key: 'id', header: t('common.actions', lang), render: r => <div className="flex items-center gap-2 justify-end whitespace-nowrap">
+      <button onClick={e => { e.stopPropagation(); navigate(`/erp/finance/expenses/${r.id}`); }} className="text-sm text-erp-primary hover:underline">{isAr ? 'التفاصيل' : 'Details'}</button>
+      {hasPermission('finance','edit')&&<button type="button" disabled={!isUnpostedExpenseEditable(r)} title={isAr?'تعديل المصروف غير المرحّل':'Edit unposted expense'} aria-label={isAr?'تعديل':'Edit'} onClick={e=>{e.stopPropagation();openEdit(r);}} className="p-1.5 rounded hover:bg-gray-100 text-erp-primary disabled:opacity-30"><Pencil size={16}/></button>}
+      {hasPermission('finance','delete')&&<button type="button" disabled={!isUnpostedExpenseEditable(r)} title={isAr?'حذف المصروف غير المرحّل':'Delete unposted expense'} aria-label={isAr?'حذف':'Delete'} onClick={e=>{e.stopPropagation();setDeleting(r);}} className="p-1.5 rounded hover:bg-red-50 text-red-600 disabled:opacity-30"><Trash2 size={16}/></button>}
+      </div> },
 
   ];
 
@@ -126,7 +144,7 @@ export function ExpenseList() {
               title={lang === 'ar' ? 'إلى تاريخ' : 'To date'}
               className="rounded-lg border border-erp-border dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-erp-text dark:text-white focus:outline-none focus:ring-2 focus:ring-erp-primary" />
           </div>
-          {hasPermission('finance','create') && <button onClick={() => { setRequestId(crypto.randomUUID()); setReceipt(null); setReceiptPath(null); setMsg(''); setForm({ category_id: '', amount_qar: '', description: '', expense_date: todayISO(), receipt_reference: '', account_id: '', cost_center_id: '', supplier_id: '', currency: 'QAR' as 'QAR' | 'USD', method: '' as '' | 'cash' | 'bank_transfer' }); setDrawerOpen(true); }}
+          {hasPermission('finance','create') && <button onClick={() => { setEditing(null); setRequestId(crypto.randomUUID()); setReceipt(null); setReceiptPath(null); setMsg(''); setForm({ category_id: '', amount_qar: '', description: '', expense_date: todayISO(), receipt_reference: '', account_id: '', cost_center_id: '', supplier_id: '', currency: 'QAR' as 'QAR' | 'USD', method: '' as '' | 'cash' | 'bank_transfer' }); setDrawerOpen(true); }}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-erp-primary hover:bg-erp-primary-hover text-white text-sm font-medium">
             <Plus size={15} /> {lang === 'ar' ? 'إضافة مصروف' : 'Add Expense'}
           </button>}
@@ -134,7 +152,7 @@ export function ExpenseList() {
         <DataTable data={filtered as any[]} columns={columns as any} keyField="id" loading={loading} emptyMessage={t('common.noData', lang)} stickyHeader defaultPageSize={25} exportFilename="expenses" lang={lang} onRowClick={(row: any) => navigate(`/erp/finance/expenses/${row.id}`)} />
       </div>
 
-      <Drawer open={drawerOpen} onClose={() => { if (!saving) setDrawerOpen(false); }} title={lang === 'ar' ? 'إضافة مصروف' : 'Add Expense'}
+      <Drawer open={drawerOpen} onClose={() => { if (!saving) setDrawerOpen(false); }} title={editing?(isAr?'تعديل المصروف':'Edit expense'):(isAr?'إضافة مصروف':'Add Expense')}
         footer={<>
           <button disabled={saving} onClick={() => setDrawerOpen(false)} className="px-4 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg text-gray-700 dark:text-gray-300">{t('common.cancel', lang)}</button>
           <button onClick={handleCreate} disabled={saving} className="px-4 py-2 text-sm bg-erp-primary hover:bg-erp-primary-hover text-white rounded-lg font-medium disabled:opacity-50">{saving ? t('common.loading', lang) : t('common.save', lang)}</button>
@@ -150,7 +168,7 @@ export function ExpenseList() {
             <FormField label={`${isAr ? 'المبلغ' : 'Amount'} (${form.currency})`} type="number" min="0" step="0.01" required value={form.amount_qar} onChange={e => setForm(p => ({ ...p, amount_qar: e.target.value }))} />
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <FormField as="select" label={isAr ? 'العملة' : 'Currency'} value={form.currency} onChange={e => setForm(p => ({...p,currency:e.target.value as 'QAR'|'USD'}))}>
+            <FormField as="select" label={isAr ? 'العملة' : 'Currency'} disabled={!!editing} value={form.currency} onChange={e => setForm(p => ({...p,currency:e.target.value as 'QAR'|'USD'}))}>
               <option value="QAR">QAR</option><option value="USD">USD</option>
             </FormField>
             <FormField as="select" label={isAr ? 'طريقة الدفع الفعلية' : 'Actual payment method'} value={form.method} onChange={e => setForm(p => ({...p,method:e.target.value as 'cash'|'bank_transfer'}))}>
@@ -169,7 +187,7 @@ export function ExpenseList() {
           <div className="grid grid-cols-2 gap-3">
             <FormField as="select" label={isAr ? 'مركز التكلفة' : 'Cost Center'} value={form.cost_center_id} onChange={e => setForm(p => ({ ...p, cost_center_id: e.target.value }))}>
               <option value="">—</option>
-              {costCenters.map(cc => <option key={cc.id} value={cc.id}>{isAr ? cc.name_ar || cc.name : cc.name}</option>)}
+              {costCenters.filter(cc=>cc.is_active).map(cc => <option key={cc.id} value={cc.id}>{isAr ? cc.name_ar || cc.name : cc.name}</option>)}
             </FormField>
             <FormField as="select" label={isAr ? 'المورد / الجهة' : 'Supplier / Payee'} value={form.supplier_id} onChange={e => setForm(p => ({ ...p, supplier_id: e.target.value }))}>
               <option value="">—</option>
@@ -179,9 +197,10 @@ export function ExpenseList() {
           <FormField type="file" label={isAr ? 'إرفاق فاتورة أو إيصال' : 'Attach invoice or receipt'} accept="application/pdf,image/jpeg,image/png,image/webp" disabled={saving || !!receiptPath} onChange={e => {
             const file = e.target.files?.[0]; setReceipt(null);
             if (!file) return; try { validateExpenseReceipt(file); setReceipt(file); setMsg(''); } catch (err) { setMsg(expenseError(err,isAr)); e.target.value = ''; }
-          }} hint={isAr ? 'ملف خاص؛ PDF أو صورة، حتى 10 ميغابايت' : 'Private PDF or image, up to 10 MB'} />
+          }} hint={editing?.receipt_object_path?(isAr?'يوجد مرفق محفوظ؛ ارفع ملفًا فقط إذا أردت استبداله.':'Receipt already saved; upload only to replace it.'):(isAr ? 'ملف خاص؛ PDF أو صورة، حتى 10 ميغابايت' : 'Private PDF or image, up to 10 MB')} />
         </div>
       </Drawer>
+      <ConfirmDialog open={!!deleting} onClose={()=>{if(!saving)setDeleting(null);}} onConfirm={handleDelete} loading={saving} title={isAr?'حذف المصروف':'Delete expense'} message={isAr?'سيتم حذف المصروف غير المرحّل من القائمة مع حفظ نسخة في سجل التدقيق. هل تريد المتابعة؟':'Delete the unposted expense from the list? An audit snapshot will be retained.'}/>
     </Shell>
   );
 }
