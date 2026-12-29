@@ -156,3 +156,9 @@ jobs:
           psql --host localhost --username postgres --dbname carzix_customer_fixture --set ON_ERROR_STOP=1 --file supabase/tests/customer_registration_fixture.sql
           psql --host localhost --username postgres --dbname carzix_customer_fixture --set ON_ERROR_STOP=1 --file supabase/migrations/20261229120100_erp_customer_registration_review.sql
           psql --host localhost --username postgres --dbname carzix_customer_fixture --set ON_ERROR_STOP=1 --file supabase/tests/customer_registration_test.sql
+
+          createdb --host localhost --username postgres carzix_returns_shipment_fixture
+          psql --host localhost --username postgres --dbname carzix_returns_shipment_fixture --set ON_ERROR_STOP=1 --file supabase/tests/returns_shipment_fixture.sql
+          psql --host localhost --username postgres --dbname carzix_returns_shipment_fixture --set ON_ERROR_STOP=1 --file supabase/migrations/20261229130000_erp_supplier_returns.sql
+          psql --host localhost --username postgres --dbname carzix_returns_shipment_fixture --set ON_ERROR_STOP=1 --file supabase/migrations/20261229130100_erp_shipment_profitability.sql
+          psql --host localhost --username postgres --dbname carzix_returns_shipment_fixture --set ON_ERROR_STOP=1 --file supabase/tests/returns_shipment_test.sql

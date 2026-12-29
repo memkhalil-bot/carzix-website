@@ -1,3 +1,4 @@
+import { useLocation } from 'wouter';
 import { useEffect, useState } from 'react';
 import { AlertTriangle, RotateCcw, Trash2, CheckCircle } from 'lucide-react';
 import { Shell } from '../../components/layout/Shell';
@@ -36,6 +37,7 @@ interface AdjustmentRow {
 type AdjType = 'write_off' | 'purchase_return';
 
 export function StockAdjustments() {
+  const [,navigate]=useLocation();
   const { isAr } = useLang();
   const ar = isAr;
   const { hasPermission } = useAuth();
@@ -255,7 +257,7 @@ export function StockAdjustments() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setAdjType('purchase_return')}
+                  onClick={() => navigate('/erp/procurement/supplier-invoices')}
                   className={`flex items-center gap-3 p-4 rounded-lg border-2 transition-colors text-start ${
                     adjType === 'purchase_return'
                       ? 'border-orange-500 bg-orange-50'
@@ -265,7 +267,7 @@ export function StockAdjustments() {
                   <RotateCcw className={`w-5 h-5 ${adjType === 'purchase_return' ? 'text-orange-600' : 'text-erp-muted'}`} />
                   <div>
                     <div className="font-medium text-sm">{ar ? 'مرتجع شراء' : 'Purchase Return'}</div>
-                    <div className="text-xs text-erp-muted">{ar ? 'إرجاع للمورد' : 'Return to supplier'}</div>
+                    <div className="text-xs text-erp-muted">{ar ? 'من فاتورة المورد المرتبطة' : 'From linked supplier invoice'}</div>
                   </div>
                 </button>
               </div>

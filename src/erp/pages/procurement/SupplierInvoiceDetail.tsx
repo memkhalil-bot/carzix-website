@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useParams, useLocation } from 'wouter';
 import { ArrowLeft, DollarSign, CheckCircle, AlertCircle, Globe, Printer } from 'lucide-react';
+import { SupplierReturnPanel } from './SupplierReturnPanel';
 import { SupplierAdvancePanel } from '../../components/procurement/SupplierAdvancePanel';
 import { Shell } from '../../components/layout/Shell';
 import { StatusPill } from '../../components/ui/StatusPill';
@@ -64,7 +65,7 @@ export default function SupplierInvoiceDetail() {
 
   const displayAmount = (value: number) => si?.currency === 'QAR' ? fmtQAR(value) : `${si?.currency ?? ''} ${Number(value).toFixed(2)}`;
   const payments: any[] = si?.supplier_payments ?? [];
-  const outstanding = si ? si.total_amount - si.amount_paid : 0;
+  const outstanding = si ? Number(si.amount_due ?? (si.total_amount - si.amount_paid)) : 0;
 
   const printActualPayment = async (row: any) => {
     try {
@@ -120,13 +121,14 @@ export default function SupplierInvoiceDetail() {
         {!si.journal_entry_id && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{ar ? 'الفاتورة غير مرحلة. يمكن تسجيل دفعة مقدمة من أمر الشراء المرتبط.' : 'Invoice not posted. Record an advance from the linked purchase order.'}</p>}
         {/* KPI Cards */}
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-          <StatCard title={ar ? 'المبلغ الإجمالي' : 'Total Amount'} value={displayAmount(si.total_amount)} icon={DollarSign} />
+          <StatCard title={ar ? 'صافي الفاتورة بعد خصم المرتجعات' : 'Invoice net of AP credits'} value={displayAmount(si.total_amount)} icon={DollarSign} />
           <StatCard title={ar ? 'المدفوع' : 'Paid'} value={displayAmount(si.amount_paid)} icon={CheckCircle} />
           <StatCard title={ar ? 'المتبقي' : 'Outstanding'} value={displayAmount(outstanding)} icon={AlertCircle} />
           <StatCard title={ar ? 'العملة' : 'Currency'} value={si.currency} icon={Globe} />
         </div>
 
         <SupplierAdvancePanel poId={si.po_id} grnId={si.grn_id} invoiceId={si.id} eligible={canSettleSupplierInvoice(si)} outstanding={outstanding} onApplied={() => { fetchSupplierInvoice(si.id).then(setSi).catch(e=>setError(procurementError(e,ar))); }} />
+        {hasPermission('finance','view')&&hasPermission('procurement','view')&&<SupplierReturnPanel invoice={si} onPosted={()=>{fetchSupplierInvoice(si.id).then(setSi).catch(e=>setError(procurementError(e,ar)));}}/>}
         {/* Details */}
         <div className="bg-white rounded-xl border border-erp-border p-6">
           <h2 className="text-lg font-semibold text-erp-text mb-4">{ar ? 'تفاصيل الفاتورة' : 'Invoice Details'}</h2>

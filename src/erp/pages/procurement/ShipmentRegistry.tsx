@@ -9,6 +9,7 @@ import { useLang } from '../../contexts/LangContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { canAccessPath } from '../../lib/roleAccess';
 import { supabase } from '../../lib/supabase';
+import { ShipmentProfitPanel, type ShipmentProfit } from './ShipmentProfitPanel';
 import { fmtDate, fmtQAR } from '../../lib/format';
 
 interface Shipment {
@@ -23,10 +24,12 @@ export function ShipmentRegistry(){
  const [rows,setRows]=useState<Shipment[]>([]),[orders,setOrders]=useState<PO[]>([]);
  const [loading,setLoading]=useState(true),[open,setOpen]=useState(false),[saving,setSaving]=useState(false),[error,setError]=useState('');
  const [form,setForm]=useState(emptyForm);
+ const [profits,setProfits]=useState<ShipmentProfit[]>([]),[profitId,setProfitId]=useState<string|null>(null);
  const load=async()=>{setLoading(true);setError('');try{
    const result=await supabase.rpc('erp_shipment_overview');
    if(result.error)throw result.error;
    setRows(result.data??[]);
+   if(hasPermission('finance','view')){const p=await supabase.rpc('erp_shipment_profit_summary');if(p.error)throw p.error;setProfits(p.data??[]);}
    if(hasPermission('procurement','create')){
     const po=await supabase.from('purchase_orders').select('id,po_number,supplier_name').eq('status','approved').order('po_number');
     if(po.error)throw po.error;
@@ -49,7 +52,8 @@ export function ShipmentRegistry(){
    {key:'outstanding_qar',header:ar?'متبقي للمورد':'Supplier outstanding',render:(r:Shipment)=>money(r.outstanding_qar)},
    {key:'unused_advance_qar',header:ar?'دفعات مقدمة غير مسواة':'Unapplied advances',render:(r:Shipment)=>money(r.unused_advance_qar)}
   ]:[]),
-  {key:'notes',header:ar?'ملاحظات':'Notes'}
+  {key:'notes',header:ar?'ملاحظات':'Notes'},
+  ...(hasPermission('finance','view')?[{key:'profit',header:ar?'ربحية موثقة':'Verified profitability',render:(r:Shipment)=><button className="text-erp-primary underline" onClick={()=>setProfitId(r.id)}>{money(profits.find(p=>p.id===r.id)?.gross_profit_qar??null)} · {ar?'التفاصيل':'Details'}</button>}]:[])
  ];
  return <Shell title={ar?'الشحنات والحاويات':'Shipments & containers'} icon={<Ship size={18}/>}>
  <div className="space-y-4">
@@ -59,7 +63,7 @@ export function ShipmentRegistry(){
  {hasPermission('procurement','create')&&<button onClick={()=>{setForm(emptyForm);setOpen(true);}} className="bg-erp-primary text-white px-4 py-2 rounded-lg flex items-center gap-2"><Plus size={16}/>{ar?'شحنة جديدة':'New shipment'}</button>}
  </div>
  <DataTable columns={columns} data={rows} loading={loading} keyField="id" lang={lang}/>
- <p className="text-xs text-erp-muted">{ar?'يمكن ربط أكثر من أمر شراء بالشحنة. الربح والعمولة لكل حاوية غير محسوبين حتى يتم تتبع الدفعات المباعة فعليًا.':'Multiple purchase orders can belong to a shipment. Container profit and commission require actual sold-lot tracking.'}</p>
+ <p className="text-xs text-erp-muted">{ar?'يمكن ربط أكثر من أمر شراء بالشحنة. الربحية تُحسب للكميات ذات تخصيص موثّق فقط، ولا تمثل ربحًا نهائيًا للكونتينر.':'Multiple purchase orders can belong to a shipment. Profitability covers verified allocations only; not final container profit.'}</p>
  </div>
  <Drawer open={open} onClose={()=>setOpen(false)} title={ar?'شحنة جديدة':'New shipment'} footer={<button disabled={saving||!form.reference.trim()||!form.ids.length} onClick={save} className="bg-erp-primary text-white rounded-lg px-4 py-2 disabled:opacity-50">{ar?'حفظ':'Save'}</button>}>
  {error&&<div role="alert" className="text-red-600 p-2">{error}</div>}
@@ -73,5 +77,6 @@ export function ShipmentRegistry(){
  {orders.map(p=><label key={p.id} className="flex items-center gap-2 p-2 border border-erp-border rounded"><input type="checkbox" checked={form.ids.includes(p.id)} onChange={e=>setForm(f=>({...f,ids:e.target.checked?[...f.ids,p.id]:f.ids.filter(id=>id!==p.id)}))}/>{p.po_number} — {p.supplier_name}</label>)}
  </div></div>
  </Drawer>
+ <Drawer open={!!profitId} onClose={()=>setProfitId(null)} title={ar?'تكلفة وربحية الشحنة':'Shipment cost and profitability'}>{profitId&&<ShipmentProfitPanel key={profitId} id={profitId} ar={ar} canApprove={hasPermission('finance','approve')} summary={profits.find(p=>p.id===profitId)} onChanged={load}/>}</Drawer>
  </Shell>;
 }
