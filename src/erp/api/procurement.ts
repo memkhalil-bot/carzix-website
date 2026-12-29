@@ -16,7 +16,7 @@ export const CURRENCIES: { value: CurrencyCode; label: string }[] = [
 export async function fetchWarehouses(): Promise<{ id: string; name: string; name_ar: string | null; code: string }[]> {
   const { data, error } = await supabase
     .from('warehouses')
-    .select('id, name, name_ar, code')
+    .select('id, name, name_ar, code').eq('is_active', true)
     .order('name');
   if (error) throw error;
   return (data ?? []) as { id: string; name: string; name_ar: string | null; code: string }[];
@@ -45,6 +45,7 @@ export async function fetchPurchaseOrder(id: string) {
 
 export async function createPurchaseOrder(fields: {
   supplier_id: string;
+  warehouse_id: string;
   order_date: string;
   expected_date?: string;
   currency?: CurrencyCode;
@@ -72,8 +73,9 @@ export async function createPurchaseOrder(fields: {
       po_number: num as string,
       supplier_id: fields.supplier_id,
       supplier_name: supplierName,
+      warehouse_id: fields.warehouse_id,
       order_date: fields.order_date,
-      expected_date: fields.expected_date ?? null,
+      expected_date: fields.expected_date || null,
       currency,
       exchange_rate,
       subtotal,

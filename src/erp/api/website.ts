@@ -4,7 +4,7 @@ import type { ProductRequest, ContactMessage } from './types';
 export async function fetchProductRequests(id?: string): Promise<ProductRequest[]> {
   let query = supabase
     .from('product_requests')
-    .select('*, product_variants(id,size,sku,products(name,name_ar))')
+    .select('*, requested_product:products!requested_product_id(id,name,name_ar)')
     .order('created_at', { ascending: false });
   if (id) query = query.eq('id', id);
   const { data, error } = await query;
@@ -19,9 +19,7 @@ export async function fetchProductRequests(id?: string): Promise<ProductRequest[
     city: r.client_city ?? null,
     quantity: r.requested_quantity ?? null,
     notes: r.message ?? null,
-    product_name: r.product_variants?.products?.name
-      ? `${r.product_variants.products.name} ${r.product_variants.size}`
-      : null,
+    product_name: r.requested_product?.name ?? r.products_summary ?? null,
   }));
 }
 

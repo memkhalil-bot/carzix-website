@@ -108,6 +108,30 @@ function ProfileTab({ customer, ar }: { customer: Customer; ar: boolean }) {
   );
 }
 
+// Customer transaction history: query real documents, retaining the original activity log.
+type HistoryDocument={id:string;number:string;status:string;date:string;total:number;currency?:string};
+function SalesHistoryTab({customerId,ar}:{customerId:string;ar:boolean}){
+  const [documents,setDocuments]=useState<{quotes:HistoryDocument[];invoices:HistoryDocument[];returns:HistoryDocument[]}>({quotes:[],invoices:[],returns:[]});
+  const [loading,setLoading]=useState(true);const [error,setError]=useState('');
+  useEffect(()=>{let active=true;setLoading(true);setError('');
+    Promise.all([
+      supabase.from('quotations').select('id,quotation_number,status,created_at,total_amount,currency').eq('customer_id',customerId).order('created_at',{ascending:false}),
+      supabase.from('sales_invoices').select('id,invoice_number,status,issue_date,total_amount,currency').eq('customer_id',customerId).order('issue_date',{ascending:false}),
+      supabase.from('sales_returns').select('id,return_number,status,created_at,total_amount').eq('customer_id',customerId).order('created_at',{ascending:false})
+    ]).then(([q,i,r])=>{if(!active)return;if(q.error||i.error||r.error){setError(ar?'تعذر تحميل سجل المستندات.':'Could not load document history.');return;}
+      setDocuments({quotes:(q.data??[]).map(x=>({id:x.id,number:x.quotation_number,status:x.status,date:x.created_at,total:x.total_amount,currency:x.currency})),invoices:(i.data??[]).map(x=>({id:x.id,number:x.invoice_number,status:x.status,date:x.issue_date,total:x.total_amount,currency:x.currency})),returns:(r.data??[]).map(x=>({id:x.id,number:x.return_number,status:x.status,date:x.created_at,total:x.total_amount}))});
+    }).finally(()=>{if(active)setLoading(false);});return()=>{active=false;};},[customerId,ar]);
+  const columns:Column<HistoryDocument>[]=[
+    {key:'number',header:ar?'رقم المستند':'Document no.',pinned:true},
+    {key:'date',header:ar?'التاريخ':'Date',render:r=>r.date?.slice(0,10)||'—'},
+    {key:'status',header:ar?'الحالة':'Status',render:r=><StatusPill status={r.status} lang={ar?'ar':'en'}/>},
+    {key:'total',header:ar?'الإجمالي':'Total',render:r=>r.currency==='QAR'?fmtQAR(r.total):r.currency? r.currency+' '+Number(r.total).toFixed(2):Number(r.total).toFixed(2)}
+  ];
+  return <div className="space-y-5">{error&&<p role="alert" className="text-red-700">{error}</p>}
+    {([{label:ar?'عروض الأسعار':'Quotations',items:documents.quotes},{label:ar?'الفواتير':'Invoices',items:documents.invoices},{label:ar?'مرتجعات المبيعات':'Sales returns',items:documents.returns}]).map(g=><section key={g.label} className="space-y-2"><h3 className="font-semibold">{g.label}</h3><DataTable data={g.items} columns={columns} keyField="id" loading={loading} lang={ar?'ar':'en'}/></section>)}
+  </div>;
+}
+
 // ─── Contacts Tab ─────────────────────────────────────────────────────────────
 function ContactsTab({ customerId, ar }: { customerId: string; ar: boolean }) {
   const { lang } = useLang();
@@ -747,8 +771,7 @@ export function CustomerDetail() {
 
   const tabs: { id: TabId; labelEn: string; labelAr: string }[] = [
     { id: 'profile',    labelEn: 'Profile',       labelAr: 'الملف الشخصي' },
-    { id: 'contacts',   labelEn: 'Contacts',      labelAr: 'جهات الاتصال' },
-    { id: 'activities', labelEn: 'Activity Log',  labelAr: 'سجل النشاط' },
+    { id: 'activities', labelEn: 'Sales & activity',  labelAr: 'المبيعات والنشاط' },
     { id: 'financial',  labelEn: 'Financials',    labelAr: 'المالية' },
   ];
 
@@ -805,9 +828,9 @@ export function CustomerDetail() {
             </div>
 
             {/* Tab content */}
-            {tab === 'profile'    && <ProfileTab    customer={customer} ar={ar} />}
+            {tab === 'profile'    && <div className="space-y-6"><ProfileTab customer={customer} ar={ar}/><ContactsTab customerId={id!} ar={ar}/></div>}
             {tab === 'contacts'   && <ContactsTab   customerId={id!} ar={ar} />}
-            {tab === 'activities' && <ActivitiesTab customerId={id!} ar={ar} />}
+            {tab === 'activities' && <div className="space-y-8"><SalesHistoryTab customerId={id!} ar={ar}/><ActivitiesTab customerId={id!} ar={ar}/></div>}
             {tab === 'financial'  && <FinancialTab  customerId={id!} customer={customer} ar={ar} />}
           </>
         )}

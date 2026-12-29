@@ -1,0 +1,47 @@
+DO $$
+DECLARE
+ a uuid:='20000000-0000-0000-0000-000000000001';
+ b uuid:='20000000-0000-0000-0000-000000000002';
+ v uuid:='30000000-0000-0000-0000-000000000001';
+ c uuid:='40000000-0000-0000-0000-000000000001';
+ e uuid:='50000000-0000-0000-0000-000000000001';
+ p uuid:='60000000-0000-0000-0000-000000000001';
+ t uuid; x uuid; items jsonb;
+BEGIN
+ PERFORM set_config('test.auth','yes',true);
+ PERFORM set_config('test.permission','yes',true);
+ INSERT INTO warehouses VALUES(a,true),(b,true);
+ INSERT INTO inventory VALUES(v,a,100,20,4),(v,b,10,0,2);
+ items:=jsonb_build_array(jsonb_build_object('variant_id',v,'quantity_requested',30));
+ BEGIN PERFORM erp_create_warehouse_transfer(a,b,NULL,jsonb_build_array(jsonb_build_object('variant_id',v,'quantity_requested',81))); RAISE EXCEPTION 'expected rejection'; EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'TRANSFER_INSUFFICIENT_AVAILABLE' THEN RAISE; END IF; END;
+ t:=erp_create_warehouse_transfer(a,b,NULL,items);
+ IF (SELECT count(*) FROM warehouse_transfer_items WHERE transfer_id=t)<>1 THEN RAISE EXCEPTION 'line missing'; END IF;
+ BEGIN UPDATE warehouse_transfers SET status='received' WHERE id=t; RAISE EXCEPTION 'expected rejection'; EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'INVALID_TRANSFER_TRANSITION' THEN RAISE; END IF; END;
+ UPDATE warehouse_transfers SET status='pending_approval' WHERE id=t;
+ UPDATE warehouse_transfers SET status='approved' WHERE id=t;
+ UPDATE warehouse_transfers SET status='in_transit' WHERE id=t;
+ IF (SELECT quantity_on_hand FROM inventory WHERE warehouse_id=a AND variant_id=v)<>100 THEN RAISE EXCEPTION 'early stock movement'; END IF;
+ UPDATE warehouse_transfers SET status='received' WHERE id=t;
+ IF (SELECT quantity_on_hand FROM inventory WHERE warehouse_id=a AND variant_id=v)<>70 OR (SELECT quantity_on_hand FROM inventory WHERE warehouse_id=b AND variant_id=v)<>40 THEN RAISE EXCEPTION 'incorrect balances'; END IF;
+ IF (SELECT average_cost_usd FROM inventory WHERE warehouse_id=b AND variant_id=v)<>3.5 THEN RAISE EXCEPTION 'incorrect valuation'; END IF;
+ IF (SELECT count(*) FROM inventory_transactions WHERE reference_id=t)<>2 OR (SELECT sum(quantity) FROM inventory_transactions WHERE reference_id=t)<>0 THEN RAISE EXCEPTION 'unbalanced movements'; END IF;
+ UPDATE warehouse_transfers SET status='received' WHERE id=t;
+ IF (SELECT count(*) FROM inventory_transactions WHERE reference_id=t)<>2 THEN RAISE EXCEPTION 'duplicate movement'; END IF;
+ BEGIN DELETE FROM warehouse_transfers WHERE id=t; RAISE EXCEPTION 'expected rejection'; EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'TRANSFER_NOT_DRAFT' THEN RAISE; END IF; END;
+ x:=erp_create_warehouse_transfer(a,b,NULL,items);
+ DELETE FROM warehouse_transfers WHERE id=x;
+ IF EXISTS(SELECT 1 FROM warehouse_transfer_items WHERE transfer_id=x) THEN RAISE EXCEPTION 'draft line not removed'; END IF;
+ INSERT INTO cost_centers VALUES(c);
+ INSERT INTO expenses VALUES(e,c,NULL,NULL);
+ BEGIN PERFORM erp_delete_unused_master('cost_centers',c); RAISE EXCEPTION 'expected rejection'; EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'COST_CENTER_IN_USE' THEN RAISE; END IF; END;
+ INSERT INTO variant_prices VALUES(p,v,true);
+ BEGIN PERFORM erp_delete_unused_prices(ARRAY[v]); RAISE EXCEPTION 'expected rejection'; EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'PRICE_HISTORY_PROTECTED' THEN RAISE; END IF; END;
+ UPDATE variant_prices SET is_approved=false WHERE id=p;
+ PERFORM erp_delete_unused_prices(ARRAY[v]);
+ IF EXISTS(SELECT 1 FROM variant_prices WHERE id=p) THEN RAISE EXCEPTION 'draft price not removed'; END IF;
+ INSERT INTO storage.objects VALUES('erp-expense-receipts',auth.uid()::text||'/receipt.pdf');
+ PERFORM erp_attach_unposted_expense_receipt(e,auth.uid()::text||'/receipt.pdf');
+ IF (SELECT receipt_object_path FROM expenses WHERE id=e) IS NULL THEN RAISE EXCEPTION 'receipt not attached'; END IF;
+ PERFORM set_config('test.permission','no',true);
+ BEGIN PERFORM erp_create_warehouse_transfer(a,b,NULL,items); RAISE EXCEPTION 'expected rejection'; EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'PERMISSION_DENIED' THEN RAISE; END IF; END;
+END $$;

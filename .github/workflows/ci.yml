@@ -143,3 +143,8 @@ jobs:
           psql --host localhost --username postgres --dbname carzix_roles_fixture --set ON_ERROR_STOP=1 --file supabase/tests/shipment_registry_fixture.sql
           psql --host localhost --username postgres --dbname carzix_roles_fixture --set ON_ERROR_STOP=1 --file supabase/migrations/20261228191311_erp_shipment_registry.sql
           psql --host localhost --username postgres --dbname carzix_roles_fixture --set ON_ERROR_STOP=1 --file supabase/tests/shipment_registry_test.sql
+
+          createdb --host localhost --username postgres carzix_warehouse_fixture
+          psql --host localhost --username postgres --dbname carzix_warehouse_fixture --set ON_ERROR_STOP=1 --file supabase/tests/warehouse_workflow_fixture.sql
+          psql --host localhost --username postgres --dbname carzix_warehouse_fixture --set ON_ERROR_STOP=1 --file supabase/migrations/20261229090000_erp_warehouse_workflow_guards.sql
+          psql --host localhost --username postgres --dbname carzix_warehouse_fixture --set ON_ERROR_STOP=1 --file supabase/tests/warehouse_workflow_test.sql

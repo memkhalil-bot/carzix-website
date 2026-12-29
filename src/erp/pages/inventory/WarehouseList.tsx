@@ -1,3 +1,6 @@
+import { Trash2 } from 'lucide-react';
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
+import { useAuth } from '../../contexts/AuthContext';
 import { useEffect, useState } from 'react';
 import { Plus, Pencil, Warehouse } from 'lucide-react';
 import { Shell } from '../../components/layout/Shell';
@@ -25,6 +28,23 @@ export function WarehouseList() {
   const { lang } = useLang();
   const ar = lang === 'ar';
   const [rows, setRows] = useState<WarehouseRow[]>([]);
+  const {hasPermission}=useAuth();
+  const [deleteId,setDeleteId]=useState<string|null>(null);
+  const [deleting,setDeleting]=useState(false);
+  const canDelete=hasPermission('settings','edit');
+  const handleDelete=async()=>{
+    if(!deleteId||!canDelete)return;
+    setDeleting(true);
+    try {
+      const {error}=await supabase.rpc('erp_delete_unused_master',{p_kind:'warehouses',p_id:deleteId});
+      if(error)throw error;
+      setRows(p=>p.filter(r=>r.id!==deleteId));
+      setDeleteId(null);
+    } catch(e) {
+      setMsg(ar?'تعذر الحذف؛ تأكد أن السجل غير مرتبط بأي معاملات.':'Cannot delete; ensure the record is not linked to transactions.');
+      setDeleteId(null);
+    } finally {setDeleting(false);}
+  };
   const [loading, setLoading] = useState(true);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [editing, setEditing] = useState<WarehouseRow | null>(null);
@@ -74,9 +94,12 @@ export function WarehouseList() {
     { key: 'is_active', header: ar ? 'الحالة' : 'Status', render: r => <StatusPill status={r.is_active ? 'active' : 'inactive'} lang={lang} /> },
     {
       key: 'actions', header: '', render: r => (
+        <div className="flex gap-2 justify-end">
         <button onClick={e => { e.stopPropagation(); openEdit(r); }} className="p-1 hover:text-erp-primary text-erp-muted transition-colors" aria-label="edit">
           <Pencil size={14} />
         </button>
+        {canDelete&&<button onClick={e=>{e.stopPropagation();setDeleteId(r.id);}} className="p-1 text-red-600" title={ar?'حذف':'Delete'} aria-label={ar?'حذف':'Delete'}><Trash2 size={15}/></button>}
+        </div>
       ),
     },
   ];
@@ -132,6 +155,7 @@ export function WarehouseList() {
           </div>
         </Drawer>
       </div>
+      <ConfirmDialog open={!!deleteId} onClose={()=>setDeleteId(null)} onConfirm={handleDelete} loading={deleting} title={ar?'حذف السجل':'Delete record'} message={ar?'سيتم حذف السجل فقط إذا لم يرتبط بأي معاملات.':'Only unused records can be deleted.'}/>
     </Shell>
   );
 }
