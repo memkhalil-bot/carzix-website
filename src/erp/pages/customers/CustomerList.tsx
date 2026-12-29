@@ -8,6 +8,8 @@ import { SearchBar } from '../../components/ui/SearchBar';
 import { Drawer } from '../../components/ui/Drawer';
 import { FormField } from '../../components/ui/FormField';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
+import { CustomerRegistrationReview } from './CustomerRegistrationReview';
+import { useAuth } from '../../contexts/AuthContext';
 import { useLang } from '../../contexts/LangContext';
 import { t } from '../../i18n';
 import { fetchCustomers, upsertCustomer, deleteCustomer } from '../../api/customers';
@@ -17,6 +19,7 @@ import { fmtQAR } from '../../lib/format';
 export function CustomerList() {
   const [, navigate] = useLocation();
   const { lang, isAr } = useLang();
+  const {hasPermission}=useAuth();
   const [rows, setRows] = useState<Customer[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -131,6 +134,7 @@ export function CustomerList() {
             <Plus size={15} /> {t('customers.add', lang)}
           </button>
         </div>
+        {hasPermission('customers','approve')&&<CustomerRegistrationReview ar={isAr} lang={lang} customers={rows} onReviewed={load}/>}
         <DataTable data={filtered} columns={columns} keyField="id"
           loading={loading} emptyMessage={t('common.noData', lang)}
           stickyHeader defaultPageSize={25} exportFilename="customers" lang={lang}

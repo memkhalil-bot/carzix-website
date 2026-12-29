@@ -194,7 +194,7 @@ export function CustomerVisits() {
           if(attachError)throw new Error((ar?'تم حفظ الزيارة، تعذر إرفاق الصورة. أعد المحاولة بنفس البيانات: ':'Visit saved, photo not attached. Retry with same details: ')+(uploadError?.message||attachError.message));
         }finally{setUploadingPhoto(false);}
       }
-      setMsg(ar?'تم تسجيل الزيارة بنجاح':'Visit recorded successfully');setDrawerOpen(false);setCreating(false);resetForm();load();
+      setMsg(registerNew?(ar?'تم تسجيل الزيارة وإرسال العميل الجديد للاعتماد':'Visit recorded; customer submitted for approval'):(ar?'تم تسجيل الزيارة بنجاح':'Visit recorded successfully'));setDrawerOpen(false);setCreating(false);resetForm();load();
     }catch(e:any){setMsg(e.message??String(e));}finally{setSaving(false);}
   };
 

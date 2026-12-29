@@ -69,6 +69,8 @@ export async function approveExpense(id: string): Promise<void> {
 export function expenseError(error: unknown, ar: boolean): string {
   const msg = typeof error === 'object' && error && 'message' in error ? String(error.message) : String(error);
   const codes: Record<string, [string,string]> = {
+    EXPENSE_ALREADY_LINKED: ['المصروف مرتبط بقيد أو تمت مراجعته؛ لا يمكن ترحيله مجددًا.', 'Expense already linked or reviewed; posting again is blocked.'],
+    EXPENSE_REVIEW_EVIDENCE_REQUIRED: ['أرفق المستند وأكّد مراجعة الدفع وعدم التكرار مع كتابة ملاحظات التسوية.', 'Attach evidence and confirm payment and duplicate review with reconciliation notes.'],
     EXPENSE_CREATE_FORBIDDEN: ['ليس لديك صلاحية تسجيل المصروف.', 'You do not have permission to create an expense.'],
     EXPENSE_APPROVE_FORBIDDEN: ['ليس لديك صلاحية اعتماد المصروف.', 'You do not have permission to approve an expense.'],
     EXPENSE_INVALID: ['تحقق من المبلغ والتاريخ والوصف وطريقة الدفع.', 'Check the amount, date, description and payment method.'],
