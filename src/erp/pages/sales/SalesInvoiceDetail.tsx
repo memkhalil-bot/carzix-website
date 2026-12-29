@@ -11,9 +11,8 @@ import { useAuth } from '../../contexts/AuthContext';
 import {
   fetchSalesInvoice, confirmInvoice, recordPayment, fetchInvoicePrintData,
 } from '../../api/sales';
-import { fetchCompanySettings, type CompanySettings } from '../../api/settings';
+import { fetchCompanySettings } from '../../api/settings';
 import { buildInvoicePrint, type InvoicePrintData, type InvoicePrintLine } from '../../lib/invoicePrint';
-import { printDocument } from '../../lib/print';
 import { fmtQAR, fmtDate, todayISO } from '../../lib/format';
 import type { PaymentMethod } from '../../api/types';
 
@@ -56,7 +55,6 @@ export function SalesInvoiceDetail() {
 
   const [confirming, setConfirming] = useState(false);
   const [printLoading, setPrintLoading] = useState(false);
-  const [companySettings, setCompanySettings] = useState<CompanySettings | null>(null);
 
   /* Payment modal state */
   const [payModal, setPayModal] = useState(false);
@@ -69,10 +67,9 @@ export function SalesInvoiceDetail() {
   const load = () => {
     if (!id) return;
     setLoading(true);
-    Promise.all([fetchSalesInvoice(id), fetchCompanySettings().catch(() => null)])
-      .then(([inv, settings]) => {
+    Promise.all([fetchSalesInvoice(id)])
+      .then(([inv]) => {
         setInvoice(inv as InvoiceDetail);
-        setCompanySettings(settings as CompanySettings | null);
       })
       .catch(e => setErr(e.message))
       .finally(() => setLoading(false));
@@ -91,19 +88,22 @@ export function SalesInvoiceDetail() {
 
   const handlePrint = async () => {
     if (!invoice) return;
+    const win = window.open('', '_blank');
+    if (!win) { setMsg(ar ? 'يرجى السماح بالنوافذ المنبثقة.' : 'Please allow pop-ups.'); return; }
+    win.opener = null;
     setPrintLoading(true); setMsg('');
     try {
-      const data = await fetchInvoicePrintData(invoice.id);
+      const [data, settings] = await Promise.all([fetchInvoicePrintData(invoice.id), fetchCompanySettings()]);
       if (!data.lines.length) throw new Error(ar ? 'لا توجد أصناف في الفاتورة.' : 'No invoice items.');
       const html = buildInvoicePrint(
         data.invoice as InvoicePrintData,
         data.lines as InvoicePrintLine[],
-        companySettings,
+        settings,
         lang,
         data.payments,
       );
-      printDocument(html, `Invoice-${invoice.invoice_number}`, lang);
-    } catch (e: any) { setMsg(e.message); }
+      win.document.write(html); win.document.close();
+    } catch (e: any) { win.close(); setMsg(e.message); }
     finally { setPrintLoading(false); }
   };
 

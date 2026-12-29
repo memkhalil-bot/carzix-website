@@ -51,6 +51,7 @@ const dict: Dict = {
   'nav.purchaseOrders': { en: 'Purchase Orders',     ar: 'أوامر الشراء' },
   'nav.goodsReceipts':  { en: 'Goods Receipts',      ar: 'استلام البضاعة' },
   'nav.supplierInvoices':{ en: 'Supplier Invoices',  ar: 'فواتير الموردين' },
+  'nav.shipments': { en: 'Shipments & containers', ar: 'الشحنات والحاويات' },
   'nav.landedCosts':    { en: 'Landed Costs',        ar: 'التكاليف المحملة' },
   'nav.expenses':       { en: 'Expenses',            ar: 'المصاريف' },
   'nav.creditNotes':    { en: 'Credit Notes',        ar: 'إشعارات الدائن' },

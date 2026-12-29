@@ -12,6 +12,8 @@ import { useLang } from '../../contexts/LangContext';
 import { t } from '../../i18n';
 import { fetchGoodsReceipts, fetchPurchaseOrders, fetchPurchaseOrder, createGoodsReceipt, confirmGrn, deleteGoodsReceipt, fetchWarehouses } from '../../api/procurement';
 import { fetchSuppliers } from '../../api/suppliers';
+import { fetchAllVariants } from '../../api/products';
+import { remainingPurchaseQuantity, procurementError } from '../../lib/procurementValidation';
 import type { GoodsReceipt } from '../../api/types';
 import { fmtDate, todayISO } from '../../lib/format';
 
@@ -29,6 +31,7 @@ export function GoodsReceiptList() {
   const [rows, setRows] = useState<GoodsReceipt[]>([]);
   const [pos, setPos] = useState<any[]>([]);
   const [suppliers, setSuppliers] = useState<any[]>([]);
+  const [variants, setVariants] = useState<Awaited<ReturnType<typeof fetchAllVariants>>>([]);
   const [warehouses, setWarehouses] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -46,8 +49,9 @@ export function GoodsReceiptList() {
 
   const load = () => {
     setLoading(true);
-    Promise.all([fetchGoodsReceipts(), fetchPurchaseOrders(), fetchSuppliers(), fetchWarehouses()])
-      .then(([grn, po, sups, whs]) => {
+    Promise.all([fetchGoodsReceipts(), fetchPurchaseOrders(), fetchSuppliers(), fetchWarehouses(), fetchAllVariants()])
+      .then(([grn, po, sups, whs, variantRows]) => {
+        setVariants(variantRows);
         setRows(grn);
         setPos(po);
         setSuppliers(sups as any[]);
@@ -70,9 +74,8 @@ export function GoodsReceiptList() {
 
   const handlePoChange = (poId: string) => {
     setForm(p => ({ ...p, po_id: poId }));
-    if (!poId) {
-      setItems([{ description: '', quantity_received: 1, unit_cost_usd: 0 }]);
-    }
+    setItems(poId ? [] : [{ description: '', quantity_received: 1, unit_cost_usd: 0 }]);
+    setMsg('');
   };
 
   const loadPoItems = async () => {
@@ -92,7 +95,7 @@ export function GoodsReceiptList() {
             ? [isAr ? variantInfo.products?.name_ar || variantInfo.products?.name : variantInfo.products?.name, variantInfo.size].filter(Boolean).join(' ')
             : '';
           const desc = item.description || variantLabel || '';
-          const remaining = Math.max((item.quantity_ordered ?? 0) - (item.quantity_received ?? 0), 1);
+          const remaining = remainingPurchaseQuantity(item.quantity_ordered ?? 0, item.quantity_received ?? 0);
           const cost = item.unit_cost ?? 0;
           return {
             po_item_id: item.id,
@@ -102,10 +105,15 @@ export function GoodsReceiptList() {
             unit_cost_usd: cost,
           };
         })
-        .filter((item: LineItem) => item.unit_cost_usd > 0);
+        .filter((item: LineItem) => item.quantity_received > 0);
 
       if (loaded.length === 0) {
         setMsg(isAr ? 'جميع أصناف هذا الأمر مستلمة بالكامل أو لا تحتوي على تكلفة' : 'All PO items are fully received or have no unit cost');
+        return;
+      }
+      if (loaded.some(i => !i.variant_id)) {
+        setItems([]);
+        setMsg(isAr ? 'اربط الأصناف في تفاصيل أمر الشراء أولاً ثم أعد جلبها.' : 'Link the items in Purchase Order Details first, then reload them.');
         return;
       }
       setItems(loaded);
@@ -128,7 +136,7 @@ export function GoodsReceiptList() {
       await deleteGoodsReceipt(deleteTarget.id);
       setDeleteTarget(null);
       load();
-    } catch (e: any) { setMsg(e.message); }
+    } catch (e: any) { setMsg(procurementError(e, isAr)); }
     finally { setSaving(false); }
   };
 
@@ -145,7 +153,7 @@ export function GoodsReceiptList() {
       });
       setConfirmModal(null);
       load();
-    } catch (e: any) { setMsg(e.message); }
+    } catch (e: any) { setMsg(procurementError(e, isAr)); }
     finally { setSaving(false); }
   };
 
@@ -156,15 +164,17 @@ export function GoodsReceiptList() {
 
   const handleSave = async () => {
     if (!form.warehouse_id) { setMsg(isAr ? 'يرجى اختيار المخزن' : 'Please select a warehouse'); return; }
-    const validItems = items.filter(i => i.description.trim() && i.quantity_received > 0);
-    if (validItems.length === 0) return;
+    const validItems = items.filter(i => i.quantity_received > 0);
+    if (!form.supplier_id || !validItems.length) { setMsg(isAr ? 'حدد المورد وأضف الأصناف.' : 'Select a supplier and add items.'); return; }
+    if (validItems.some(i => !i.variant_id || i.unit_cost_usd <= 0)) { setMsg(procurementError({message:'GRN_UNLINKED_PRODUCT'},isAr)); return; }
+    if (form.po_id && validItems.some(i => !i.po_item_id)) { setMsg(procurementError({message:'GRN_PO_LINE_MISMATCH'},isAr)); return; }
     setSaving(true);
     try {
       await createGoodsReceipt({ ...form, po_id: form.po_id || undefined, supplier_id: form.supplier_id || undefined, items: validItems });
       setDrawerOpen(false);
       load();
     } catch (e: any) {
-      setMsg(e.message);
+      setMsg(procurementError(e,isAr));
     } finally {
       setSaving(false);
     }
@@ -187,7 +197,7 @@ export function GoodsReceiptList() {
       render: r => (
         <div className="flex items-center gap-2">
           {(r as any).status === 'draft' ? (
-            <button onClick={e => { e.stopPropagation(); setConfirmModal(r); setConfirmForm({ supplier_name: (r as any).suppliers?.name || '', invoice_date: todayISO(), due_date: '' }); }}
+            <button onClick={e => { e.stopPropagation(); setMsg(''); setConfirmModal(r); setConfirmForm({ supplier_name: (r as any).suppliers?.name || '', invoice_date: todayISO(), due_date: '' }); }}
               className="inline-flex items-center gap-1 text-xs text-erp-primary hover:underline font-medium">
               <CheckCircle size={12} /> {isAr ? 'تأكيد' : 'Confirm'}
             </button>
@@ -236,6 +246,7 @@ export function GoodsReceiptList() {
           </button>
         </>}>
         <div className="space-y-3 text-sm">
+          {msg && <div role="alert" className="rounded bg-red-50 p-2 text-red-700">{msg}</div>}
           <p className="text-erp-muted text-xs">
             {isAr
               ? 'سيتم تحديث المخزون وإنشاء فاتورة مورد وقيد محاسبي تلقائياً.'
@@ -280,6 +291,7 @@ export function GoodsReceiptList() {
           </>
         }>
         <div className="space-y-4">
+          {msg && <div role="alert" className="rounded bg-red-50 p-2 text-sm text-red-700">{msg}</div>}
           <FormField as="select" label={t('procurement.supplier', lang)} value={form.supplier_id}
             onChange={e => setForm(p => ({ ...p, supplier_id: e.target.value }))}>
             <option value="">— {isAr ? 'اختر المورد' : 'Select Supplier'} —</option>
@@ -295,7 +307,7 @@ export function GoodsReceiptList() {
           <div className="flex gap-2 items-end">
             <div className="flex-1">
               <FormField as="select" label={t('procurement.poNumber', lang)} value={form.po_id}
-                onChange={e => handlePoChange(e.target.value)}>
+                onChange={e => handlePoChange(e.target.value)} disabled={loadingPo}>
                 <option value="">— {isAr ? 'بدون أمر شراء' : 'Without PO'} —</option>
                 {pos
                   .filter(po => !['cancelled', 'received'].includes(po.status))
@@ -329,26 +341,35 @@ export function GoodsReceiptList() {
           <div>
             <div className="flex items-center justify-between mb-2">
               <p className="text-sm font-medium text-gray-700 dark:text-gray-300">{isAr ? 'الأصناف المستلمة' : 'Received Items'}</p>
-              <button onClick={addLine} className="text-xs text-erp-primary hover:underline">+ {isAr ? 'إضافة' : 'Add'}</button>
+              <button onClick={addLine} disabled={!!form.po_id} className="text-xs text-erp-primary hover:underline">+ {isAr ? 'إضافة' : 'Add'}</button>
             </div>
             {items.length > 0 && (
               <div className="grid grid-cols-[1fr_60px_70px_24px] gap-1 mb-1 px-1">
                 <span className="text-xs text-erp-muted">{isAr ? 'الصنف' : 'Item'}</span>
                 <span className="text-xs text-erp-muted text-center">{isAr ? 'كمية' : 'Qty'}</span>
-                <span className="text-xs text-erp-muted text-end">{isAr ? 'سعر' : 'Cost'}</span>
+                <span className="text-xs text-erp-muted text-end">{isAr ? 'تكلفة USD' : 'Cost USD'}</span>
                 <span />
               </div>
             )}
             <div className="space-y-1.5">
               {items.map((item, i) => (
                 <div key={i} className="grid grid-cols-[1fr_60px_70px_24px] gap-1 items-center">
-                  <input
-                    type="text"
-                    value={item.description}
-                    onChange={e => updateLine(i, 'description', e.target.value)}
-                    placeholder={isAr ? 'اسم الصنف' : 'Item name'}
-                    className="rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-xs"
-                  />
+                  <div className="min-w-0">
+                    {item.description && <div className="text-xs text-erp-muted truncate" title={item.description}>{item.description}</div>}
+                    <select
+                      aria-label={isAr ? 'ربط صنف المخزون' : 'Link inventory item'}
+                      value={item.variant_id ?? ''}
+                      disabled={!!item.po_item_id}
+                      onChange={e => {
+                        const selected = variants.find(v => v.id === e.target.value);
+                        setItems(prev => prev.map((line, idx) => idx === i ? { ...line, variant_id: selected?.id ?? null,
+                          description: line.description || (selected ? [isAr ? selected.products?.name_ar || selected.products?.name : selected.products?.name, selected.size].filter(Boolean).join(' — ') : '') } : line));
+                      }}
+                      className="w-full rounded-lg border border-erp-border bg-white px-2 py-1.5 text-xs">
+                      <option value="">{isAr ? 'اختر الصنف من المخزون' : 'Select stock item'}</option>
+                      {variants.map(v => <option key={v.id} value={v.id}>{isAr ? v.products?.name_ar || v.products?.name : v.products?.name} — {v.size} ({v.sku})</option>)}
+                    </select>
+                  </div>
                   <input
                     type="number" min="0.01" step="0.01"
                     value={item.quantity_received}
@@ -358,6 +379,7 @@ export function GoodsReceiptList() {
                   <input
                     type="number" min="0" step="0.01"
                     value={item.unit_cost_usd}
+                    disabled={!!item.po_item_id}
                     onChange={e => updateLine(i, 'unit_cost_usd', parseFloat(e.target.value) || 0)}
                     className="rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-xs text-end"
                   />

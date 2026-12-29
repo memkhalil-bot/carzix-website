@@ -1,15 +1,16 @@
 import { useEffect, useState } from 'react';
 import { useLocation } from 'wouter';
-import { Plus, CheckCircle } from 'lucide-react';
+import { Plus, Paperclip } from 'lucide-react';
 import { Shell } from '../../components/layout/Shell';
 import { DataTable, type Column } from '../../components/ui/DataTable';
 import { StatusPill } from '../../components/ui/StatusPill';
 import { SearchBar } from '../../components/ui/SearchBar';
 import { Drawer } from '../../components/ui/Drawer';
 import { FormField } from '../../components/ui/FormField';
+import { useAuth } from '../../contexts/AuthContext';
 import { useLang } from '../../contexts/LangContext';
 import { t } from '../../i18n';
-import { fetchExpenseCategories, fetchExpenses, createExpense, approveExpense, fetchChartOfAccounts } from '../../api/finance';
+import { fetchExpenseCategories, fetchExpenses, createExpense, fetchChartOfAccounts, uploadExpenseReceipt, validateExpenseReceipt, expenseError } from '../../api/finance';
 import { fetchCostCenters } from '../../api/budgets';
 import { fetchSuppliers } from '../../api/suppliers';
 import type { Expense } from '../../api/types';
@@ -19,6 +20,7 @@ export function ExpenseList() {
   const [, navigate] = useLocation();
   const { lang } = useLang();
   const isAr = lang === 'ar';
+  const { hasPermission } = useAuth();
   const [rows, setRows] = useState<Expense[]>([]);
   const [categories, setCategories] = useState<any[]>([]);
   const [accounts, setAccounts] = useState<any[]>([]);
@@ -31,15 +33,18 @@ export function ExpenseList() {
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [form, setForm] = useState({ category_id: '', amount_qar: '', description: '', expense_date: todayISO(), receipt_reference: '', account_id: '', cost_center_id: '', supplier_id: '' });
+  const [form, setForm] = useState({ category_id: '', amount_qar: '', description: '', expense_date: todayISO(), receipt_reference: '', account_id: '', cost_center_id: '', supplier_id: '', currency: 'QAR' as 'QAR' | 'USD', method: '' as '' | 'cash' | 'bank_transfer' });
+  const [receipt, setReceipt] = useState<File | null>(null);
+  const [receiptPath, setReceiptPath] = useState<string | null>(null);
+  const [requestId, setRequestId] = useState('');
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState('');
 
   const load = () => {
     setLoading(true);
-    Promise.all([fetchExpenseCategories(), fetchExpenses(), fetchChartOfAccounts(), fetchCostCenters(), fetchSuppliers()])
+    Promise.all([fetchExpenseCategories(), fetchExpenses(), fetchChartOfAccounts(), fetchCostCenters().catch(() => []), fetchSuppliers().catch(() => [])])
       .then(([cats, exp, accts, ccs, sups]) => { setCategories(cats); setRows(exp); setAccounts(accts); setCostCenters(ccs); setSuppliers(sups); })
-      .catch(e => setMsg(e.message))
+      .catch(e => setMsg(expenseError(e,isAr)))
       .finally(() => setLoading(false));
   };
   useEffect(load, []);
@@ -55,28 +60,29 @@ export function ExpenseList() {
   });
 
   const handleCreate = async () => {
-    if (!form.category_id || !form.amount_qar) return;
+    if (!form.category_id || !form.account_id || !form.description.trim() || !Number.isFinite(Number(form.amount_qar)) || Number(form.amount_qar) <= 0 || !form.expense_date || !form.method) {
+      setMsg(expenseError(new Error('EXPENSE_INVALID'),isAr)); return;
+    }
     setSaving(true);
+    setMsg('');
     try {
+      let path = receiptPath;
+      if (receipt && !path) { path = await uploadExpenseReceipt(receipt); setReceiptPath(path); }
       await createExpense({
+        request_id: requestId, currency: form.currency, method: form.method, receipt_object_path: path || undefined,
         category_id: form.category_id,
         amount: parseFloat(form.amount_qar),
         description: form.description,
         expense_date: form.expense_date,
         reference: form.receipt_reference || undefined,
-        account_id: form.account_id || undefined,
+        account_id: form.account_id,
         cost_center_id: form.cost_center_id || undefined,
         supplier_id: form.supplier_id || undefined,
       });
       setDrawerOpen(false);
       load();
-    } catch (e: any) { setMsg(e.message); }
+    } catch (e: unknown) { setMsg(expenseError(e,isAr)); }
     finally { setSaving(false); }
-  };
-
-  const handleApprove = async (id: string) => {
-    try { await approveExpense(id); load(); }
-    catch (e: any) { setMsg(e.message); }
   };
 
   const columns: Column<Expense>[] = [
@@ -88,11 +94,9 @@ export function ExpenseList() {
     { key: 'reference', header: t('common.reference', lang), render: r => r.reference || '—' },
     { key: 'amount_qar', header: isAr ? 'المبلغ' : 'Amount', align: 'right', sortable: true, render: r => fmtQAR(r.amount_qar) },
     { key: 'status', header: t('common.status', lang), render: r => <StatusPill status={r.status || 'pending'} label={r.status || 'pending'} /> },
-    { key: 'id', header: t('common.actions', lang), render: r => r.status === 'pending' ? (
-      <button onClick={e => { e.stopPropagation(); handleApprove(r.id); }} className="inline-flex items-center gap-1 text-xs text-green-600 hover:underline">
-        <CheckCircle size={12} />{isAr ? 'اعتماد' : 'Approve'}
-      </button>
-    ) : null },
+    { key: 'receipt_object_path', header: isAr ? 'المرفق' : 'Receipt', render: r => r.receipt_object_path || r.receipt_url ? <Paperclip size={15} /> : '—' },
+    { key: 'id', header: t('common.actions', lang), render: r => <button onClick={e => { e.stopPropagation(); navigate(`/erp/finance/expenses/${r.id}`); }} className="text-sm text-erp-primary hover:underline">{isAr ? 'التفاصيل' : 'Details'}</button> },
+
   ];
 
   return (
@@ -122,35 +126,45 @@ export function ExpenseList() {
               title={lang === 'ar' ? 'إلى تاريخ' : 'To date'}
               className="rounded-lg border border-erp-border dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-erp-text dark:text-white focus:outline-none focus:ring-2 focus:ring-erp-primary" />
           </div>
-          <button onClick={() => { setForm({ category_id: '', amount_qar: '', description: '', expense_date: todayISO(), receipt_reference: '', account_id: '', cost_center_id: '', supplier_id: '' }); setDrawerOpen(true); }}
+          {hasPermission('finance','create') && <button onClick={() => { setRequestId(crypto.randomUUID()); setReceipt(null); setReceiptPath(null); setMsg(''); setForm({ category_id: '', amount_qar: '', description: '', expense_date: todayISO(), receipt_reference: '', account_id: '', cost_center_id: '', supplier_id: '', currency: 'QAR' as 'QAR' | 'USD', method: '' as '' | 'cash' | 'bank_transfer' }); setDrawerOpen(true); }}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-erp-primary hover:bg-erp-primary-hover text-white text-sm font-medium">
             <Plus size={15} /> {lang === 'ar' ? 'إضافة مصروف' : 'Add Expense'}
-          </button>
+          </button>}
         </div>
         <DataTable data={filtered as any[]} columns={columns as any} keyField="id" loading={loading} emptyMessage={t('common.noData', lang)} stickyHeader defaultPageSize={25} exportFilename="expenses" lang={lang} onRowClick={(row: any) => navigate(`/erp/finance/expenses/${row.id}`)} />
       </div>
 
-      <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)} title={lang === 'ar' ? 'إضافة مصروف' : 'Add Expense'}
+      <Drawer open={drawerOpen} onClose={() => { if (!saving) setDrawerOpen(false); }} title={lang === 'ar' ? 'إضافة مصروف' : 'Add Expense'}
         footer={<>
-          <button onClick={() => setDrawerOpen(false)} className="px-4 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg text-gray-700 dark:text-gray-300">{t('common.cancel', lang)}</button>
+          <button disabled={saving} onClick={() => setDrawerOpen(false)} className="px-4 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg text-gray-700 dark:text-gray-300">{t('common.cancel', lang)}</button>
           <button onClick={handleCreate} disabled={saving} className="px-4 py-2 text-sm bg-erp-primary hover:bg-erp-primary-hover text-white rounded-lg font-medium disabled:opacity-50">{saving ? t('common.loading', lang) : t('common.save', lang)}</button>
         </>}>
         <div className="space-y-4">
+          {msg && <div role="alert" className="rounded bg-red-50 p-3 text-sm text-red-700">{msg}</div>}
+          <p className="text-sm text-erp-muted">{isAr ? 'للمصروفات التشغيلية المدفوعة بالفعل. مشتريات البضاعة وتسويتها تُسجّل في المشتريات.' : 'For operating expenses already paid. Inventory purchases and settlement belong in Procurement.'}</p>
           <div className="grid grid-cols-2 gap-3">
-            <FormField as="select" label={t('finance.category', lang)} required value={form.category_id} onChange={e => setForm(p => ({ ...p, category_id: e.target.value }))}>
+            <FormField as="select" label={t('finance.category', lang)} required value={form.category_id} onChange={e => { const c = categories.find(c => c.id === e.target.value); setForm(p => ({ ...p, category_id: e.target.value, account_id: c?.account_id || '' })); }}>
               <option value="">—</option>
-              {categories.map(c => <option key={c.id} value={c.id}>{isAr ? c.name_ar || c.name : c.name}</option>)}
+              {categories.filter(c => c.is_active && c.code !== 'purchases').map(c => <option key={c.id} value={c.id}>{isAr ? c.name_ar || c.name : c.name}</option>)}
             </FormField>
-            <FormField label={isAr ? 'المبلغ (ريال)' : 'Amount (QAR)'} type="number" min="0" step="0.01" required value={form.amount_qar} onChange={e => setForm(p => ({ ...p, amount_qar: e.target.value }))} />
+            <FormField label={`${isAr ? 'المبلغ' : 'Amount'} (${form.currency})`} type="number" min="0" step="0.01" required value={form.amount_qar} onChange={e => setForm(p => ({ ...p, amount_qar: e.target.value }))} />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <FormField as="select" label={isAr ? 'العملة' : 'Currency'} value={form.currency} onChange={e => setForm(p => ({...p,currency:e.target.value as 'QAR'|'USD'}))}>
+              <option value="QAR">QAR</option><option value="USD">USD</option>
+            </FormField>
+            <FormField as="select" label={isAr ? 'طريقة الدفع الفعلية' : 'Actual payment method'} value={form.method} onChange={e => setForm(p => ({...p,method:e.target.value as 'cash'|'bank_transfer'}))}>
+              <option value="">—</option><option value="cash">{isAr ? 'نقدي' : 'Cash'}</option><option value="bank_transfer">{isAr ? 'تحويل بنكي' : 'Bank transfer'}</option>
+            </FormField>
           </div>
           <FormField label={t('common.description', lang)} required value={form.description} onChange={e => setForm(p => ({ ...p, description: e.target.value }))} />
           <div className="grid grid-cols-2 gap-3">
             <FormField label={t('finance.date', lang)} type="date" value={form.expense_date} onChange={e => setForm(p => ({ ...p, expense_date: e.target.value }))} />
             <FormField label={isAr ? 'مرجع الإيصال' : 'Receipt Reference'} value={form.receipt_reference} onChange={e => setForm(p => ({ ...p, receipt_reference: e.target.value }))} />
           </div>
-          <FormField as="select" label={isAr ? 'الحساب المحاسبي (اختياري)' : 'Account (optional)'} value={form.account_id} onChange={e => setForm(p => ({ ...p, account_id: e.target.value }))}>
+          <FormField as="select" required label={isAr ? 'حساب المصروف' : 'Expense account'} value={form.account_id} onChange={e => setForm(p => ({ ...p, account_id: e.target.value }))}>
             <option value="">—</option>
-            {accounts.filter(a => a.is_active).map(a => <option key={a.id} value={a.id}>{a.code} – {isAr ? a.name_ar || a.name : a.name}</option>)}
+            {accounts.filter(a => a.is_active && a.account_type === 'expense' && !a.is_control && a.code !== '5000').map(a => <option key={a.id} value={a.id}>{a.code} – {isAr ? a.name_ar || a.name : a.name}</option>)}
           </FormField>
           <div className="grid grid-cols-2 gap-3">
             <FormField as="select" label={isAr ? 'مركز التكلفة' : 'Cost Center'} value={form.cost_center_id} onChange={e => setForm(p => ({ ...p, cost_center_id: e.target.value }))}>
@@ -162,6 +176,10 @@ export function ExpenseList() {
               {suppliers.map(s => <option key={s.id} value={s.id}>{isAr ? s.name_ar || s.name : s.name}</option>)}
             </FormField>
           </div>
+          <FormField type="file" label={isAr ? 'إرفاق فاتورة أو إيصال' : 'Attach invoice or receipt'} accept="application/pdf,image/jpeg,image/png,image/webp" disabled={saving || !!receiptPath} onChange={e => {
+            const file = e.target.files?.[0]; setReceipt(null);
+            if (!file) return; try { validateExpenseReceipt(file); setReceipt(file); setMsg(''); } catch (err) { setMsg(expenseError(err,isAr)); e.target.value = ''; }
+          }} hint={isAr ? 'ملف خاص؛ PDF أو صورة، حتى 10 ميغابايت' : 'Private PDF or image, up to 10 MB'} />
         </div>
       </Drawer>
     </Shell>

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useLocation } from 'wouter';
-import { Plus, CreditCard, Printer, Paperclip, Trash2 } from 'lucide-react';
+import { Plus, CreditCard, Paperclip, Trash2 } from 'lucide-react';
 import { Shell } from '../../components/layout/Shell';
 import { DataTable, type Column } from '../../components/ui/DataTable';
 import { StatusPill } from '../../components/ui/StatusPill';
@@ -10,6 +10,8 @@ import { FormField } from '../../components/ui/FormField';
 import { Modal } from '../../components/ui/Modal';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { useLang } from '../../contexts/LangContext';
+import { useAuth } from '../../contexts/AuthContext';
+import { canSettleSupplierInvoice, validSupplierPayment, supplierPaymentRate, procurementError } from '../../lib/procurementValidation';
 import { t } from '../../i18n';
 import {
   fetchSupplierInvoices,
@@ -21,18 +23,11 @@ import {
   CURRENCIES,
   type CurrencyCode,
 } from '../../api/procurement';
+import { fetchCurrentUsdRate } from '../../api/settings';
 import { fetchSuppliers } from '../../api/suppliers';
 import type { SupplierInvoice } from '../../api/types';
 import { fmtQAR, fmtDate, todayISO, uuid } from '../../lib/format';
-import { printPaymentVoucher } from '../../lib/vouchers';
-import { getCompanyDisplayName } from '../../api/settings';
 
-const DEFAULT_EXCHANGE_RATE: Record<CurrencyCode, number> = {
-  USD: 3.64,
-  EUR: 3.95,
-  GBP: 4.60,
-  QAR: 1,
-};
 
 function fmtAmount(amount: number, currency: string): string {
   if (currency === 'QAR') return fmtQAR(amount);
@@ -42,6 +37,7 @@ function fmtAmount(amount: number, currency: string): string {
 export function SupplierInvoiceList() {
   const [, navigate] = useLocation();
   const { lang, isAr } = useLang();
+  const { hasPermission } = useAuth();
   const [rows, setRows] = useState<SupplierInvoice[]>([]);
   const [suppliers, setSuppliers] = useState<any[]>([]);
   const [grns, setGrns] = useState<any[]>([]);
@@ -51,6 +47,7 @@ export function SupplierInvoiceList() {
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [paymentKey, setPaymentKey] = useState('');
   const [payModal, setPayModal] = useState<SupplierInvoice | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<SupplierInvoice | null>(null);
   const [saving, setSaving] = useState(false);
@@ -58,6 +55,7 @@ export function SupplierInvoiceList() {
   const [msg, setMsg] = useState('');
   const [attachFile, setAttachFile] = useState<File | null>(null);
 
+  const [usdRate, setUsdRate] = useState<number | null>(null);
   const [form, setForm] = useState({
     supplier_id: '',
     grn_id: '',
@@ -65,7 +63,7 @@ export function SupplierInvoiceList() {
     invoice_date: todayISO(),
     due_date: '',
     currency: 'USD' as CurrencyCode,
-    exchange_rate: '3.64',
+    exchange_rate: '',
     total_amount: '',
     freight_cost: '',
     notes: '',
@@ -86,6 +84,12 @@ export function SupplierInvoiceList() {
       .finally(() => setLoading(false));
   };
   useEffect(load, []);
+  useEffect(() => {
+    if (!drawerOpen) return;
+    fetchCurrentUsdRate().then(rate => {
+      setUsdRate(rate); setForm(p => p.currency === 'USD' ? {...p,exchange_rate:String(rate)} : p);
+    }).catch(() => { setUsdRate(null); setForm(p => p.currency === 'USD' ? {...p,exchange_rate:''} : p); });
+  }, [drawerOpen]);
 
   const filtered = rows.filter(r => {
     const q = search.toLowerCase();
@@ -99,16 +103,17 @@ export function SupplierInvoiceList() {
   const resetForm = () => setForm({
     supplier_id: '', grn_id: '', supplier_ref: '',
     invoice_date: todayISO(), due_date: '',
-    currency: 'USD', exchange_rate: '3.64',
+    currency: 'USD', exchange_rate: usdRate ? String(usdRate) : '',
     total_amount: '', freight_cost: '', notes: '',
   });
 
   const handleCurrencyChange = (currency: CurrencyCode) => {
-    setForm(p => ({ ...p, currency, exchange_rate: String(DEFAULT_EXCHANGE_RATE[currency]) }));
+    setForm(p => ({ ...p, currency, exchange_rate: currency === 'QAR' ? '1' : currency === 'USD' && usdRate ? String(usdRate) : '' }));
   };
 
   const handleCreate = async () => {
     if (!form.supplier_id || !form.total_amount) return;
+    if (!Number.isFinite(Number(form.exchange_rate)) || Number(form.exchange_rate) <= 0) { setMsg(isAr ? 'اضبط سعر الصرف الصحيح أولًا؛ الدولار من إعدادات الشركة.' : 'Set a valid rate first; USD comes from company settings.'); return; }
     setSaving(true);
     try {
       await createSupplierInvoice({
@@ -118,7 +123,7 @@ export function SupplierInvoiceList() {
         invoice_date: form.invoice_date,
         due_date: form.due_date || undefined,
         currency: form.currency,
-        exchange_rate: parseFloat(form.exchange_rate) || DEFAULT_EXCHANGE_RATE[form.currency],
+        exchange_rate: Number(form.exchange_rate),
         total_amount: parseFloat(form.total_amount),
         freight_cost: parseFloat(form.freight_cost) || 0,
         notes: form.notes || undefined,
@@ -132,8 +137,11 @@ export function SupplierInvoiceList() {
 
   const handlePay = async () => {
     if (!payModal || !payForm.amount) return;
+    const amount = Number(payForm.amount);
+    if (!canSettleSupplierInvoice(payModal) || !hasPermission('finance','create')) { setMsg(procurementError({message:'SUPPLIER_PAYMENT_INVOICE_NOT_POSTED'},isAr)); return; }
+    if (!validSupplierPayment(amount, Number(payModal.total_amount)-Number(payModal.amount_paid))) { setMsg(procurementError({message:'SUPPLIER_PAYMENT_EXCEEDS_DUE'},isAr)); return; }
     const currency = payModal.currency ?? 'USD';
-    const exchangeRate = payModal.exchange_rate ?? 3.64;
+    const exchangeRate = supplierPaymentRate(currency, payModal.exchange_rate);
     setSaving(true);
     if (attachFile) setUploading(true);
     try {
@@ -144,19 +152,19 @@ export function SupplierInvoiceList() {
       }
       await recordSupplierPayment({
         si_id: payModal.id,
-        amount: parseFloat(payForm.amount),
+        amount,
         currency,
         exchange_rate: exchangeRate,
         method: payForm.method as any,
         payment_date: payForm.payment_date,
         bank_reference: payForm.bank_reference || undefined,
         evidence_url: evidenceUrl,
-        idempotency_key: uuid(),
+        idempotency_key: paymentKey,
       });
       setPayModal(null);
       setAttachFile(null);
       load();
-    } catch (e: any) { setMsg(e.message); setUploading(false); }
+    } catch (e: unknown) { setMsg(procurementError(e,isAr)); setUploading(false); }
     finally { setSaving(false); }
   };
 
@@ -173,6 +181,8 @@ export function SupplierInvoiceList() {
 
   const openPayModal = (r: SupplierInvoice) => {
     const due = r.total_amount - (r.amount_paid ?? 0);
+    setMsg('');
+    setPaymentKey(uuid());
     setPayModal(r);
     setPayForm({ amount: String(due > 0 ? due : 0), method: 'bank_transfer', payment_date: todayISO(), bank_reference: '' });
     setAttachFile(null);
@@ -216,45 +226,19 @@ export function SupplierInvoiceList() {
       header: t('common.actions', lang),
       render: r => (
         <div className="flex gap-2 items-center">
-          {r.status !== 'paid' && r.status !== 'cancelled' && (
+          {canSettleSupplierInvoice(r) && hasPermission('finance','create') && (
             <button
               onClick={e => { e.stopPropagation(); openPayModal(r); }}
               className="inline-flex items-center gap-1 text-xs text-erp-primary hover:underline font-medium">
               <CreditCard size={12} /> {isAr ? 'دفع' : 'Pay'}
             </button>
           )}
-          <button
-            onClick={e => {
-              e.stopPropagation();
-              const siCurrency: string = r.currency ?? 'USD';
-              const siRate: number = r.exchange_rate ?? 3.64;
-              const siAmount: number = r.total_amount ?? 0;
-              const amountQar = siCurrency === 'QAR' ? siAmount : siAmount * siRate;
-              printPaymentVoucher({
-                number: r.si_number,
-                date: r.invoice_date,
-                paidTo: (r.suppliers as any)?.name ?? '—',
-                amount: siAmount,
-                currency: siCurrency,
-                exchangeRate: siRate,
-                amountQar,
-                method: '—',
-                reference: null,
-                invoiceNumber: r.si_number,
-                notes: r.notes ?? null,
-                companyName: getCompanyDisplayName(null, lang),
-              });
-            }}
-            className="inline-flex items-center gap-1 text-xs text-erp-muted hover:text-erp-text"
-            title={isAr ? 'سند صرف' : 'Print payment voucher'}>
-            <Printer size={12} />
-          </button>
-          <button
+          {r.status === 'draft' && !r.journal_entry_id && hasPermission('procurement','delete') && <button
             onClick={e => { e.stopPropagation(); setDeleteTarget(r); }}
             className="inline-flex items-center gap-1 text-xs text-red-500 hover:text-red-700"
             title={isAr ? 'حذف' : 'Delete'}>
             <Trash2 size={12} />
-          </button>
+          </button>}
         </div>
       ),
     },
@@ -359,7 +343,8 @@ export function SupplierInvoiceList() {
               <FormField
                 label={isAr ? `سعر الصرف (${form.currency}/ر.ق)` : `Rate (${form.currency}/QAR)`}
                 type="number" min="0.01" step="0.0001"
-                value={form.exchange_rate}
+                value={form.exchange_rate} readOnly={form.currency === 'USD'}
+                hint={form.currency === 'USD' ? (isAr ? 'من إعدادات الشركة' : 'From Company Settings') : undefined}
                 onChange={e => setForm(p => ({ ...p, exchange_rate: e.target.value }))} />
             )}
           </div>
@@ -381,7 +366,7 @@ export function SupplierInvoiceList() {
             <div className="text-xs text-erp-muted bg-gray-50 dark:bg-gray-800 rounded-lg px-3 py-2">
               {isAr ? 'ما يعادل بالريال:' : 'QAR equivalent:'}{' '}
               <span className="font-medium text-erp-text">
-                {fmtQAR((parseFloat(form.total_amount) || 0) * (parseFloat(form.exchange_rate) || 1))}
+                {Number(form.exchange_rate)>0 ? fmtQAR((parseFloat(form.total_amount) || 0) * Number(form.exchange_rate)) : '—'}
               </span>
             </div>
           )}
@@ -408,6 +393,7 @@ export function SupplierInvoiceList() {
         }>
         {payModal && (
           <div className="space-y-3">
+            {msg && <div role="alert" className="rounded bg-red-50 p-2 text-sm text-red-700">{msg}</div>}
             <div className="text-xs text-erp-muted bg-gray-50 dark:bg-gray-800 rounded-lg px-3 py-2 space-y-1">
               <div className="flex justify-between">
                 <span>{isAr ? 'الفاتورة:' : 'Invoice:'}</span>
@@ -423,7 +409,7 @@ export function SupplierInvoiceList() {
                 <div className="flex justify-between">
                   <span>{isAr ? 'سعر الصرف:' : 'Rate:'}</span>
                   <span className="font-medium text-erp-text">
-                    1 {payModal.currency} = {payModal.exchange_rate ?? 3.64} QAR
+                    1 {payModal.currency} = {payModal.exchange_rate ?? '—'} QAR
                   </span>
                 </div>
               )}

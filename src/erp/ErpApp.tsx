@@ -1,3 +1,4 @@
+import { ShipmentRegistry } from './pages/procurement/ShipmentRegistry';
 import { Component, type ReactNode } from 'react';
 import { Switch, Route, Redirect, Link, useLocation } from 'wouter';
 import { LangProvider, useLang } from './contexts/LangContext';
@@ -229,6 +230,7 @@ function GuardedRoutes() {
       <Route path="/erp/procurement/goods-receipts/:id">{() => <G component={GoodsReceiptDetail} resource="procurement" />}</Route>
       <Route path="/erp/procurement/supplier-invoices">{() => <G component={SupplierInvoiceList} resource="procurement" />}</Route>
       <Route path="/erp/procurement/supplier-invoices/:id">{() => <G component={SupplierInvoiceDetail} resource="procurement" />}</Route>
+      <Route path="/erp/procurement/shipments">{() => <G component={ShipmentRegistry} resource="procurement" />}</Route>
       <Route path="/erp/procurement/landed-costs">{() => <G component={LandedCostList} resource="procurement" />}</Route>
       <Route path="/erp/procurement/landed-costs/:id">{() => <G component={LandedCostDetail} resource="procurement" />}</Route>
 
@@ -290,10 +292,10 @@ function GuardedRoutes() {
       <Route path="/erp/field-sales/stock-transfers">{() => <G component={StockTransferManager} resource="field_sales" />}</Route>
 
       {/* HR */}
-      <Route path="/erp/hr">{() => <G component={HRDashboard} resource="hr" />}</Route>
-      <Route path="/erp/hr/employees">{() => <G component={EmployeeHRList} resource="hr" />}</Route>
-      <Route path="/erp/hr/leaves">{() => <G component={LeaveManagement} resource="hr" />}</Route>
-      <Route path="/erp/hr/payroll">{() => <G component={PayrollRuns} resource="hr" />}</Route>
+      <Route path="/erp/hr">{() => <G component={HRDashboard} resource="employees" />}</Route>
+      <Route path="/erp/hr/employees">{() => <G component={EmployeeHRList} resource="employees" />}</Route>
+      <Route path="/erp/hr/leaves">{() => <G component={LeaveManagement} resource="employees" />}</Route>
+      <Route path="/erp/hr/payroll">{() => <G component={PayrollRuns} resource="employees" />}</Route>
 
       {/* Fixed Assets */}
       <Route path="/erp/assets">{() => <G component={AssetDashboard} resource="finance" />}</Route>

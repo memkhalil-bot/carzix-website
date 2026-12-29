@@ -7,6 +7,7 @@ import { SearchBar } from '../../components/ui/SearchBar';
 import { Drawer } from '../../components/ui/Drawer';
 import { FormField } from '../../components/ui/FormField';
 import { Modal } from '../../components/ui/Modal';
+import { useAuth } from '../../contexts/AuthContext';
 import { useLang } from '../../contexts/LangContext';
 import {
   fetchEmployeesHR, updateEmployeeSalary, fetchGratuity,
@@ -17,6 +18,7 @@ import { fmtQAR, fmtDate } from '../../lib/format';
 export function EmployeeHRList() {
   const { lang, isAr } = useLang();
   const ar = isAr;
+  const { hasPermission } = useAuth();
 
   const [rows, setRows] = useState<EmployeeHR[]>([]);
   const [loading, setLoading] = useState(true);
@@ -71,7 +73,7 @@ export function EmployeeHRList() {
   };
 
   const handleSave = async () => {
-    if (!editing) return;
+    if (!editing || !hasPermission("employees","edit")) return;
     setSaving(true);
     try {
       await updateEmployeeSalary(editing.id, {
@@ -129,7 +131,7 @@ export function EmployeeHRList() {
           <button onClick={() => openGratuity(r)} className="p-1 hover:text-erp-primary text-erp-muted" title={ar ? 'مكافأة نهاية الخدمة' : 'Gratuity'}>
             <Calculator className="w-4 h-4" />
           </button>
-          <button onClick={() => openEdit(r)} className="p-1 hover:text-erp-primary text-erp-muted">
+          <button disabled={!hasPermission("employees","edit")} onClick={() => openEdit(r)} className="p-1 hover:text-erp-primary text-erp-muted">
             <Edit2 className="w-4 h-4" />
           </button>
         </div>

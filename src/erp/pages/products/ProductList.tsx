@@ -144,6 +144,7 @@ export function ProductList() {
             </select>
           </div>
           <div className="flex gap-2">
+            {hasPermission('website','view') && <Link href="/erp/website/catalog" className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-erp-border text-sm">{isAr ? 'كتالوج الموقع الإلكتروني' : 'Website catalog'}</Link>}
             <Link href="/erp/products/prices">
               <a className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800">
                 <List size={15} /> {t('products.priceList', lang)}

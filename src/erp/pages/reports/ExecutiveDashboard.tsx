@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
-import { TrendingUp, TrendingDown, Package, Users, DollarSign, AlertCircle, RefreshCw } from 'lucide-react';
+import { TrendingUp, TrendingDown, Package, Users, DollarSign, AlertCircle, RefreshCw, Printer } from 'lucide-react';
 import { Shell } from '../../components/layout/Shell';
 import { StatCard } from '../../components/ui/StatCard';
 import { useLang } from '../../contexts/LangContext';
 import { t } from '../../i18n';
 import { supabase } from '../../lib/supabase';
+import { fetchCurrentUsdRate } from '../../api/settings';
+import { fetchProfitLoss, fetchARAgeing, fetchAPAgeing } from '../../api/financials';
 import { fmtQAR, fmtDate } from '../../lib/format';
 
 interface DashboardData {
@@ -48,63 +50,42 @@ export function ExecutiveDashboard() {
     setLoading(true);
     setMsg('');
     try {
-      const { data: overview, error } = await supabase.rpc('erp_dashboard_overview');
-      if (error) throw error;
-
-      const [
-        { data: invData },
-        { data: custData },
-        { data: invStatus },
-        { data: topProds },
-        { data: lowStock },
-        { data: expData },
-      ] = await Promise.all([
-        supabase.from('inventory').select('quantity_on_hand, quantity_reserved, average_cost_usd'),
-        supabase.from('customers').select('id').eq('is_active', true),
-        supabase.from('sales_invoices').select('status, total_amount, amount_due, due_date').eq('status', 'confirmed'),
-        (async () => { try { return await supabase.rpc('erp_top_products', { p_limit: 5 }); } catch { return { data: null }; } })(),
-        supabase.from('inventory').select('product_variants(size, products(name)), quantity_on_hand, quantity_reserved').lt('quantity_on_hand', 10).limit(5),
-        supabase.from('expenses').select('amount_qar, expense_date'),
+      const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Qatar', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
+      const today = ['year','month','day'].map(type => parts.find(p=>p.type===type)?.value).join('-');
+      const monthStart = today.slice(0,7) + '-01';
+      const yearStart = today.slice(0,4) + '-01-01';
+      const [operating, rate, month, year, ar, ap, lowStock] = await Promise.all([
+        supabase.rpc('erp_executive_operating_metrics'),
+        fetchCurrentUsdRate(),
+        fetchProfitLoss(monthStart, today),
+        fetchProfitLoss(yearStart, today),
+        fetchARAgeing(today),
+        fetchAPAgeing(today),
+        supabase.from('inventory').select('product_variants(size, products(name)), quantity_on_hand, quantity_reserved, minimum_stock').lt('quantity_on_hand',10).limit(5),
       ]);
-
-      const now = new Date();
-      const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
-      const yearStart = new Date(now.getFullYear(), 0, 1).toISOString();
-
-      const confirmedInvoices = invStatus || [];
-      const overdueInvoices = confirmedInvoices.filter(i => i.due_date && new Date(i.due_date) < now && (i.amount_due ?? 0) > 0);
-
-      const expenses = expData || [];
-      const expMtd = expenses.filter(e => e.expense_date >= monthStart).reduce((s: number, e: any) => s + e.amount_qar, 0);
-      const expYtd = expenses.filter(e => e.expense_date >= yearStart).reduce((s: number, e: any) => s + e.amount_qar, 0);
-
-      const inv = invData || [];
-      const invValueUSD = inv.reduce((s: number, i: any) => s + i.quantity_on_hand * (i.average_cost_usd || 0), 0);
-
-      const totalCust = custData?.length ?? 0;
-
+      if (operating.error || lowStock.error || !operating.data) throw operating.error ?? lowStock.error ?? new Error('Executive data unavailable');
+      const op = operating.data;
+      const revenue = (lines: typeof month) => lines.filter(r=>r.section==='revenue').reduce((sum,r)=>sum+Number(r.amount),0);
+      const expenses = (lines: typeof month) => lines.filter(r=>r.section==='expense' && r.account_code!=='5000').reduce((sum,r)=>sum+Number(r.amount),0);
+      const revenueYtd = revenue(year);
+      const cogs = year.filter(r=>r.section==='expense' && r.account_code==='5000').reduce((sum,r)=>sum+Number(r.amount),0);
+      const gross = revenueYtd-cogs;
       setData({
-        revenue_mtd: overview?.revenue_mtd || 0,
-        revenue_ytd: overview?.revenue_ytd || 0,
-        cogs_ytd: overview?.cogs_ytd || 0,
-        gross_profit_ytd: overview?.gross_profit_ytd || 0,
-        gross_margin_pct: overview?.gross_margin_pct || 0,
-        outstanding_receivables: overview?.outstanding_receivables || 0,
-        outstanding_payables: overview?.outstanding_payables || 0,
-        inventory_value_usd: invValueUSD,
-        inventory_value_qar: invValueUSD * 3.64,
-        total_customers: totalCust,
-        active_customers_30d: totalCust,
-        pending_invoices: confirmedInvoices.filter((i: any) => (i.amount_due ?? 0) > 0).length,
-        overdue_invoices: overdueInvoices.length,
-        top_products: topProds || [],
-        low_stock_items: (lowStock || []).map((i: any) => ({
+        revenue_mtd: revenue(month), revenue_ytd: revenueYtd, cogs_ytd: cogs, gross_profit_ytd: gross,
+        gross_margin_pct: revenueYtd === 0 ? 0 : gross/revenueYtd*100,
+        outstanding_receivables: ar.reduce((sum,r)=>sum+Number(r.total_due),0),
+        outstanding_payables: ap.reduce((sum,r)=>sum+Number(r.total_due),0),
+        inventory_value_usd: Number(op.inventory_value_usd),
+        inventory_value_qar: Number(op.inventory_value_usd)*rate,
+        total_customers: Number(op.total_customers), active_customers_30d: Number(op.active_customers_30d),
+        pending_invoices: Number(op.pending_invoices), overdue_invoices: Number(op.overdue_invoices),
+        top_products: op.top_products ?? [],
+        low_stock_items: (lowStock.data || []).map((i: any) => ({
           name: i.product_variants?.products?.name || '—',
           size: i.product_variants?.size || '',
-          qty_available: Math.max(0, (i.quantity_on_hand || 0) - (i.quantity_reserved || 0)),
+          qty_available: Math.max(0, Number(i.quantity_on_hand)-Number(i.quantity_reserved)),
         })),
-        expenses_mtd: expMtd,
-        expenses_ytd: expYtd,
+        expenses_mtd: expenses(month), expenses_ytd: expenses(year),
       });
       setLastRefresh(new Date());
     } catch (e: any) { setMsg(e.message); }
@@ -115,16 +96,19 @@ export function ExecutiveDashboard() {
 
   if (loading) return <Shell title={t('reports.dashboard', lang)}><div className="flex items-center justify-center h-64 text-gray-500 text-sm">{t('common.loading', lang)}</div></Shell>;
 
+  if (msg) return <Shell title={lang === 'ar' ? 'لوحة القيادة التنفيذية' : 'Executive Dashboard'}><div className="p-6 text-red-600" role="alert">{lang==='ar'?'تعذر تحميل المؤشرات المالية.':'Unable to load financial indicators.'} <button className="underline" onClick={load}>{lang==='ar'?'إعادة المحاولة':'Retry'}</button></div></Shell>;
   const margin = data.gross_margin_pct;
 
   return (
     <Shell title={lang === 'ar' ? 'لوحة القيادة التنفيذية' : 'Executive Dashboard'}>
-      <div className="space-y-6">
+      <div className="space-y-6 executive-print">
+        <style>{`@media print { body:has(.executive-print){background:white!important;color:#111827!important} .erp-shell:has(.executive-print),.erp-shell:has(.executive-print) main,.erp-shell:has(.executive-print)>div{display:block!important;overflow:visible!important;height:auto!important} .erp-shell:has(.executive-print) aside,.erp-shell:has(.executive-print) header,.executive-print .print-hide{display:none!important} .executive-print section{break-inside:avoid} }`}</style>
+        <h1 className="hidden print:block text-xl font-semibold">{lang==='ar'?'CARZIX — اللوحة التنفيذية':'CARZIX — Executive Dashboard'}</h1>
         {msg && <div className="text-sm text-red-600 bg-red-50 dark:bg-red-900/20 px-4 py-2 rounded-lg">{msg}</div>}
 
         <div className="flex items-center justify-between">
           <p className="text-xs text-gray-500">{lang === 'ar' ? 'آخر تحديث:' : 'Last updated:'} {fmtDate(lastRefresh.toISOString())}</p>
-          <button onClick={load} className="inline-flex items-center gap-1.5 text-xs text-erp-primary hover:underline"><RefreshCw size={12} />{lang === 'ar' ? 'تحديث' : 'Refresh'}</button>
+          <div className="flex gap-4 print-hide"><button onClick={()=>window.print()} className="inline-flex items-center gap-1.5 text-xs text-erp-primary hover:underline"><Printer size={14}/>{lang==='ar'?'طباعة / PDF':'Print / PDF'}</button><button onClick={load} className="inline-flex items-center gap-1.5 text-xs text-erp-primary hover:underline"><RefreshCw size={12} />{lang === 'ar' ? 'تحديث' : 'Refresh'}</button></div>
         </div>
 
         <section>
@@ -133,7 +117,7 @@ export function ExecutiveDashboard() {
             <StatCard icon={TrendingUp} color="green" title={lang === 'ar' ? 'إيرادات الشهر' : 'Revenue MTD'} value={fmtQAR(data.revenue_mtd)} />
             <StatCard icon={TrendingUp} color="blue" title={lang === 'ar' ? 'إيرادات السنة' : 'Revenue YTD'} value={fmtQAR(data.revenue_ytd)} />
             <StatCard icon={TrendingDown} color="orange" title={lang === 'ar' ? 'تكلفة البضاعة' : 'COGS YTD'} value={fmtQAR(data.cogs_ytd)} />
-            <StatCard icon={DollarSign} color={margin >= 40 ? 'green' : margin >= 20 ? 'blue' : 'red'} title={lang === 'ar' ? 'هامش الربح الإجمالي' : 'Gross Margin'} value={`${margin.toFixed(1)}%`} subtitle={fmtQAR(data.gross_profit_ytd)} />
+            <StatCard icon={DollarSign} color={margin >= 40 ? 'green' : margin >= 20 ? 'blue' : 'red'} title={lang === 'ar' ? 'هامش الربح الإجمالي' : 'Gross Margin'} value={data.revenue_ytd === 0 ? '—' : `${margin.toFixed(1)}%`} subtitle={fmtQAR(data.gross_profit_ytd)} />
           </div>
         </section>
 
@@ -150,7 +134,7 @@ export function ExecutiveDashboard() {
         <section>
           <h2 className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-3">{lang === 'ar' ? 'المخزون والعملاء' : 'Inventory & Customers'}</h2>
           <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-            <StatCard icon={Package} color="blue" title={lang === 'ar' ? 'قيمة المخزون (دولار)' : 'Inventory (USD)'} value={`$ ${data.inventory_value_usd.toLocaleString('en', { maximumFractionDigits: 0 })}`} />
+
             <StatCard icon={Package} color="blue" title={lang === 'ar' ? 'قيمة المخزون (ريال)' : 'Inventory (QAR)'} value={fmtQAR(data.inventory_value_qar)} />
             <StatCard icon={Users} color="green" title={lang === 'ar' ? 'إجمالي العملاء' : 'Total Customers'} value={String(data.total_customers)} subtitle={lang === 'ar' ? `${data.active_customers_30d} نشط (30 يوم)` : `${data.active_customers_30d} active (30d)`} />
           </div>
@@ -177,15 +161,15 @@ export function ExecutiveDashboard() {
             <div className="bg-white dark:bg-gray-900 rounded-xl border border-erp-border dark:border-gray-700 p-4">
               <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-3 flex items-center gap-2">
                 <TrendingUp size={14} className="text-green-500" />
-                {lang === 'ar' ? 'أفضل المنتجات' : 'Top Products'}
+                {lang === 'ar' ? 'أفضل المنتجات (90 يومًا)' : 'Top Products (90 days)'}
               </h3>
               <div className="space-y-2">
                 {data.top_products.map((p, i) => (
                   <div key={i} className="flex justify-between text-sm">
                     <span className="text-gray-700 dark:text-gray-300">{p.name}</span>
-                    <div className="text-right">
+                    <div className="text-end">
                       <span className="text-gray-900 dark:text-white font-medium">{fmtQAR(p.revenue_qar)}</span>
-                      <span className="text-gray-400 text-xs ml-2">×{p.total_sold}</span>
+                      <span className="text-gray-400 text-xs ms-2">×{p.total_sold}</span>
                     </div>
                   </div>
                 ))}

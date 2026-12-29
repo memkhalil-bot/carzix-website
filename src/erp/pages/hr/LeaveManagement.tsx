@@ -7,6 +7,7 @@ import { SearchBar } from '../../components/ui/SearchBar';
 import { Drawer } from '../../components/ui/Drawer';
 import { FormField } from '../../components/ui/FormField';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
+import { useAuth } from '../../contexts/AuthContext';
 import { useLang } from '../../contexts/LangContext';
 import {
   fetchLeaveRequests, createLeaveRequest, approveLeaveRequest, rejectLeaveRequest,
@@ -18,6 +19,7 @@ import { fmtDate, todayISO } from '../../lib/format';
 export function LeaveManagement() {
   const { lang, isAr } = useLang();
   const ar = isAr;
+  const { hasPermission } = useAuth();
 
   const [rows, setRows] = useState<LeaveRequest[]>([]);
   const [leaveTypes, setLeaveTypes] = useState<LeaveType[]>([]);
@@ -64,6 +66,7 @@ export function LeaveManagement() {
   };
 
   const handleCreate = async () => {
+    if (!hasPermission("employees","create")) return;
     if (!form.employee_id || !form.leave_type_id || !form.start_date || !form.end_date) {
       setMsg(ar ? 'يرجى ملء جميع الحقول المطلوبة.' : 'Please fill all required fields.');
       return;
@@ -81,7 +84,7 @@ export function LeaveManagement() {
   };
 
   const handleApprove = async () => {
-    if (!approveTarget) return;
+    if (!approveTarget || !hasPermission("employees","edit")) return;
     setSaving(true);
     try {
       await approveLeaveRequest(approveTarget.id, actionNotes || undefined);
@@ -96,7 +99,7 @@ export function LeaveManagement() {
   };
 
   const handleReject = async () => {
-    if (!rejectTarget) return;
+    if (!rejectTarget || !hasPermission("employees","edit")) return;
     setSaving(true);
     try {
       await rejectLeaveRequest(rejectTarget.id, actionNotes || undefined);
@@ -138,7 +141,7 @@ export function LeaveManagement() {
     { key: 'status', header: ar ? 'الحالة' : 'Status', render: r => <StatusPill status={r.status} lang={lang} /> },
     {
       key: 'actions', header: '',
-      render: r => r.status === 'pending' ? (
+      render: r => r.status === 'pending' && hasPermission('employees','edit') ? (
         <div className="flex items-center gap-2 justify-end">
           <button onClick={() => { setApproveTarget(r); setActionNotes(''); }} className="p-1 hover:text-green-600 text-erp-muted">
             <CheckCircle2 className="w-4 h-4" />
@@ -156,7 +159,7 @@ export function LeaveManagement() {
       <div className="p-6 space-y-4">
         <div className="flex items-center justify-between gap-4 flex-wrap">
           <h1 className="text-2xl font-bold text-erp-text">{ar ? 'إدارة الإجازات' : 'Leave Management'}</h1>
-          <button onClick={() => { setDrawerOpen(true); setMsg(''); }} className="bg-erp-primary hover:bg-erp-primary-hover text-white px-4 py-2 rounded-lg text-sm flex items-center gap-2">
+          <button disabled={!hasPermission("employees","create")} onClick={() => { setDrawerOpen(true); setMsg(''); }} className="bg-erp-primary hover:bg-erp-primary-hover text-white px-4 py-2 rounded-lg text-sm flex items-center gap-2">
             <Plus className="w-4 h-4" />
             {ar ? 'طلب إجازة' : 'New Request'}
           </button>

@@ -15,14 +15,15 @@ export function canAccessPath(path: string, roles: string[], allowed: Permission
   if (path === '/erp' || path === '/erp/reports/dashboard') return isFullAccess(roles);
   if (path.startsWith('/erp/field-sales')) return allowed('field_sales','view') && (isFullAccess(roles) || (roles.includes('sales_rep') && ownFieldRoutes.has(path)));
   if (path === '/erp/employees') return isFullAccess(roles) && allowed('employees','view');
-  if (path.startsWith('/erp/hr')) return allowed('employees','view') && (isFullAccess(roles) || roles.includes('finance'));
+  if (path.startsWith('/erp/hr')) return allowed('employees','view');
+  if (path === '/erp/reports/executive') return isFullAccess(roles) && allowed('finance','view') && allowed('reports','view');
   if (path.startsWith('/erp/assets')) return allowed('finance','view') && (isFullAccess(roles) || roles.includes('finance'));
   if (path.startsWith('/erp/budgets')) return allowed('finance','view') && (isFullAccess(roles) || roles.includes('finance'));
   if (path.startsWith('/erp/settings')) return isFullAccess(roles) && allowed('settings','view');
   if (path === '/erp/suppliers') return allowed('procurement','view') && (isFullAccess(roles) || roles.includes('warehouse') || roles.includes('viewer'));
-  if (path.startsWith('/erp/procurement')) return allowed('procurement','view') && (isFullAccess(roles) || roles.includes('warehouse') || roles.includes('viewer') || (roles.includes('finance') && path === '/erp/procurement/supplier-invoices'));
-  if (path.startsWith('/erp/sales')) return allowed('sales','view') && (isFullAccess(roles) || roles.includes('sales') || roles.includes('viewer') || (roles.includes('finance') && ['/erp/sales/invoices','/erp/sales/payments'].includes(path)));
-  if (path.startsWith('/erp/requests')) return allowed('website','view');
+  if (path.startsWith('/erp/procurement')) return allowed('procurement','view') && (isFullAccess(roles) || roles.includes('warehouse') || roles.includes('viewer') || (roles.includes('finance') && (path === '/erp/procurement/shipments' || path === '/erp/procurement/supplier-invoices' || path.startsWith('/erp/procurement/supplier-invoices/'))));
+  if (path.startsWith('/erp/sales')) return allowed('sales','view') && (isFullAccess(roles) || roles.includes('sales') || roles.includes('viewer') || (roles.includes('finance') && (['/erp/sales/invoices','/erp/sales/payments'].includes(path) || path.startsWith('/erp/sales/invoices/'))));
+  if (path.startsWith('/erp/requests') || path.startsWith('/erp/website/')) return allowed('website','view');
   const resource = path.split('/')[2];
   if (!['products','inventory','customers','finance','reports'].includes(resource)) return false;
   return allowed(resource,'view');
@@ -31,6 +32,6 @@ export function homeForRoles(roles: string[], allowed: PermissionCheck): string 
   if (isFullAccess(roles)) return '/erp';
   const preferred = roles.includes('sales_rep') ? '/erp/field-sales/my-workspace' : roles.includes('finance') ? '/erp/finance/journals' : roles.includes('warehouse') ? '/erp/inventory' : roles.includes('sales') ? '/erp/sales/invoices' : '';
   if (preferred && canAccessPath(preferred,roles,allowed)) return preferred;
-  const paths = ['/erp/field-sales/my-workspace','/erp/inventory','/erp/finance/journals','/erp/sales/invoices','/erp/products','/erp/customers','/erp/reports/trial-balance','/erp/procurement/purchase-orders'];
+  const paths = ['/erp/field-sales/my-workspace','/erp/inventory','/erp/finance/journals','/erp/sales/invoices','/erp/products','/erp/customers','/erp/reports/trial-balance','/erp/procurement/purchase-orders','/erp/hr','/erp/website/catalog'];
   return paths.find(p => canAccessPath(p,roles,allowed)) ?? '/erp/no-access';
 }

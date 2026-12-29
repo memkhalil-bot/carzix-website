@@ -7,6 +7,7 @@ import { Drawer } from '../../components/ui/Drawer';
 import { FormField } from '../../components/ui/FormField';
 import { Modal } from '../../components/ui/Modal';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
+import { useAuth } from '../../contexts/AuthContext';
 import { useLang } from '../../contexts/LangContext';
 import {
   fetchPayrollRuns, createPayrollRunFn, approvePayrollRunFn,
@@ -18,6 +19,7 @@ import { fmtQAR, fmtDate, todayISO } from '../../lib/format';
 export function PayrollRuns() {
   const { lang, isAr } = useLang();
   const ar = isAr;
+  const { hasPermission } = useAuth();
 
   const [runs, setRuns] = useState<PayrollRun[]>([]);
   const [loading, setLoading] = useState(true);
@@ -48,6 +50,7 @@ export function PayrollRuns() {
   useEffect(load, []);
 
   const handleCreate = async () => {
+    if (!hasPermission("employees","create")) return;
     if (!form.period || !form.payment_date) {
       setMsg(ar ? 'يرجى تعبئة الحقول المطلوبة.' : 'Fill required fields.');
       return;
@@ -65,7 +68,7 @@ export function PayrollRuns() {
   };
 
   const handleApprove = async () => {
-    if (!approveTarget) return;
+    if (!approveTarget || !hasPermission("employees","approve")) return;
     setSaving(true);
     try {
       await approvePayrollRunFn(approveTarget.id);
@@ -103,7 +106,7 @@ export function PayrollRuns() {
       key: 'actions', header: '',
       render: r => (
         <div className="flex items-center gap-2 justify-end">
-          {r.status === 'draft' && (
+          {r.status === 'draft' && hasPermission('employees','approve') && (
             <button onClick={() => setApproveTarget(r)} className="p-1 hover:text-green-600 text-erp-muted" title={ar ? 'اعتماد' : 'Approve'}>
               <CheckCircle2 className="w-4 h-4" />
             </button>
@@ -131,7 +134,7 @@ export function PayrollRuns() {
       <div className="p-6 space-y-4">
         <div className="flex items-center justify-between gap-4 flex-wrap">
           <h1 className="text-2xl font-bold text-erp-text">{ar ? 'مسيرات الرواتب' : 'Payroll Runs'}</h1>
-          <button onClick={() => { setDrawerOpen(true); setMsg(''); }} className="bg-erp-primary hover:bg-erp-primary-hover text-white px-4 py-2 rounded-lg text-sm flex items-center gap-2">
+          <button disabled={!hasPermission("employees","create")} onClick={() => { setDrawerOpen(true); setMsg(''); }} className="bg-erp-primary hover:bg-erp-primary-hover text-white px-4 py-2 rounded-lg text-sm flex items-center gap-2">
             <Plus className="w-4 h-4" />
             {ar ? 'مسيرة جديدة' : 'New Payroll Run'}
           </button>

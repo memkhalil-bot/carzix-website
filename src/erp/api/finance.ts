@@ -1,6 +1,10 @@
 import { supabase } from '../lib/supabase';
 import type { Expense, CreditNote, JournalEntry, ChartAccount, CreditNoteReasonCode } from './types';
 
+const EXPENSE_LINKS = '*, expense_categories(id,name,name_ar), chart_of_accounts!expenses_account_id_fkey(id,code,name,name_ar), cost_centers!expenses_cost_center_id_fkey(id,name,name_ar), suppliers!expenses_supplier_id_fkey(id,name,name_ar)';
+const RECEIPT_BUCKET = 'erp-expense-receipts';
+const RECEIPT_TYPES: Record<string, string> = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
+
 export async function fetchExpenseCategories() {
   const { data, error } = await supabase.from('expense_categories').select('*').order('name');
   if (error) throw error;
@@ -8,49 +12,75 @@ export async function fetchExpenseCategories() {
 }
 
 export async function fetchExpense(id: string): Promise<Expense> {
-  const { data, error } = await supabase
-    .from('expenses')
-    .select('*, expense_categories(id,name,name_ar), chart_of_accounts(id,code,name,name_ar), cost_centers(id,name,name_ar), suppliers(id,name,name_ar)')
-    .eq('id', id)
-    .single();
+  const { data, error } = await supabase.from('expenses').select(EXPENSE_LINKS).eq('id', id).single();
   if (error) throw error;
-  return data as any;
+  return data as unknown as Expense;
 }
 
 export async function fetchExpenses(): Promise<Expense[]> {
-  const { data, error } = await supabase
-    .from('expenses')
-    .select('*, expense_categories(id,name,name_ar)')
-    .order('expense_date', { ascending: false });
+  const { data, error } = await supabase.from('expenses').select(EXPENSE_LINKS).order('expense_date', { ascending: false });
   if (error) throw error;
-  return (data ?? []) as any;
+  return (data ?? []) as unknown as Expense[];
+}
+
+export function validateExpenseReceipt(file: File) {
+  if (!RECEIPT_TYPES[file.type] || file.size <= 0 || file.size > 10 * 1024 * 1024) throw new Error('EXPENSE_RECEIPT_FILE_INVALID');
+}
+
+export async function uploadExpenseReceipt(file: File): Promise<string> {
+  validateExpenseReceipt(file);
+  const { data: { user }, error: authError } = await supabase.auth.getUser();
+  if (authError || !user) throw new Error('EXPENSE_CREATE_FORBIDDEN');
+  const path = `${user.id}/${crypto.randomUUID()}.${RECEIPT_TYPES[file.type]}`;
+  const { error } = await supabase.storage.from(RECEIPT_BUCKET).upload(path, file, { contentType: file.type, upsert: false });
+  if (error) throw error;
+  return path;
+}
+
+export async function expenseReceiptLink(path: string): Promise<string> {
+  const { data, error } = await supabase.storage.from(RECEIPT_BUCKET).createSignedUrl(path, 120);
+  if (error) throw error;
+  return data.signedUrl;
 }
 
 export async function createExpense(fields: {
-  category_id: string; amount: number; expense_date: string;
-  description: string; receipt_url?: string; reference?: string;
-  account_id?: string; cost_center_id?: string; supplier_id?: string;
-}): Promise<Expense> {
-  const { data: num } = await supabase.rpc('next_document_number', { p_type: 'EXP' });
-  const { data, error } = await supabase
-    .from('expenses')
-    .insert({
-      expense_number: num, category_id: fields.category_id,
-      amount: fields.amount, amount_qar: fields.amount,
-      description: fields.description,
-      expense_date: fields.expense_date,
-      receipt_url: fields.receipt_url ?? null,
-      reference: fields.reference ?? null,
-    })
-    .select()
-    .single();
+  request_id: string; category_id: string; amount: number; expense_date: string;
+  currency: 'QAR' | 'USD'; method: 'cash' | 'bank_transfer';
+  description: string; receipt_object_path?: string; reference?: string;
+  account_id: string; cost_center_id?: string; supplier_id?: string;
+}): Promise<string> {
+  const { data, error } = await supabase.rpc('create_paid_erp_expense', {
+    p_request_id: fields.request_id, p_category_id: fields.category_id,
+    p_amount: fields.amount, p_currency: fields.currency, p_method: fields.method,
+    p_expense_date: fields.expense_date, p_description: fields.description,
+    p_account_id: fields.account_id, p_cost_center_id: fields.cost_center_id ?? null,
+    p_supplier_id: fields.supplier_id ?? null, p_reference: fields.reference ?? null,
+    p_receipt_object_path: fields.receipt_object_path ?? null,
+  });
   if (error) throw error;
-  return data;
+  return data as string;
 }
 
 export async function approveExpense(id: string): Promise<void> {
-  const { error } = await supabase.from('expenses').update({ status: 'approved' }).eq('id', id);
+  const { error } = await supabase.rpc('approve_paid_erp_expense', { p_id: id });
   if (error) throw error;
+}
+
+export function expenseError(error: unknown, ar: boolean): string {
+  const msg = typeof error === 'object' && error && 'message' in error ? String(error.message) : String(error);
+  const codes: Record<string, [string,string]> = {
+    EXPENSE_CREATE_FORBIDDEN: ['ليس لديك صلاحية تسجيل المصروف.', 'You do not have permission to create an expense.'],
+    EXPENSE_APPROVE_FORBIDDEN: ['ليس لديك صلاحية اعتماد المصروف.', 'You do not have permission to approve an expense.'],
+    EXPENSE_INVALID: ['تحقق من المبلغ والتاريخ والوصف وطريقة الدفع.', 'Check the amount, date, description and payment method.'],
+    EXPENSE_USE_PROCUREMENT: ['سجّل شراء البضاعة في المشتريات وليس المصروفات التشغيلية.', 'Record inventory purchases in Procurement, not operating expenses.'],
+    EXPENSE_ACCOUNT_REQUIRED: ['اختر حساب مصروفات تشغيلية صالحًا.', 'Select a valid operating expense account.'],
+    EXPENSE_RATE_REQUIRED: ['اضبط سعر الدولار في إعدادات الشركة أولًا.', 'Set the USD rate in Company Settings first.'],
+    EXPENSE_RECONCILIATION_REQUIRED: ['هذا سجل سابق يحتاج مراجعة محاسبية قبل الترحيل.', 'This historical record needs accounting reconciliation before posting.'],
+    EXPENSE_REQUEST_CONFLICT: ['تم تسجيل طلب مختلف بنفس المعرف. حدّث القائمة قبل إعادة المحاولة.', 'This request ID already belongs to a different expense. Refresh before retrying.'],
+    EXPENSE_RECEIPT_FILE_INVALID: ['اختر PDF أو JPG أو PNG أو WebP بحجم لا يتجاوز 10 ميغابايت.', 'Choose PDF, JPG, PNG or WebP up to 10 MB.'],
+  };
+  const key = Object.keys(codes).find(k => msg.includes(k));
+  return key ? codes[key][ar ? 0 : 1] : (ar ? 'تعذر إتمام العملية. تحقق من الاتصال والصلاحيات ثم أعد المحاولة.' : 'Unable to complete the operation. Check connection and permissions, then retry.');
 }
 
 export async function fetchCreditNotes(): Promise<CreditNote[]> {

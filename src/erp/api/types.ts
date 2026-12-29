@@ -211,6 +211,7 @@ export interface SupplierInvoice {
   id: string; si_number: string; supplier_id: string; supplier_name: string;
   grn_id: string | null; po_id: string | null; supplier_ref: string | null;
   status: string;
+  journal_entry_id?: string | null;
   invoice_date: string; due_date: string | null; received_date: string | null;
   currency: CurrencyCode; exchange_rate: number;
   subtotal: number; freight_cost: number; other_costs: number;
@@ -226,6 +227,8 @@ export interface Expense {
   expense_date: string; receipt_url: string | null; reference: string | null;
   status: ApprovalStatus;
   approved_by: string | null; created_at: string;
+  account_id: string | null; cost_center_id: string | null; supplier_id: string | null;
+  method: PaymentMethod; receipt_object_path: string | null; paid_workflow: boolean; journal_entry_id: string | null;
   expense_categories?: { id: string; name: string; name_ar: string | null };
 }
 

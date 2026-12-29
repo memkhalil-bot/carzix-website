@@ -12,9 +12,11 @@ import { useLang } from '../../contexts/LangContext';
 import { t } from '../../i18n';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { fetchPurchaseOrders, createPurchaseOrder, deletePurchaseOrder, type CurrencyCode } from '../../api/procurement';
+import { fetchCurrentUsdRate } from '../../api/settings';
 import { fetchSuppliers } from '../../api/suppliers';
+import { fetchAllVariants } from '../../api/products';
 import type { PurchaseOrder } from '../../api/types';
-import { fmtUSD, fmtQAR, fmtDate, todayISO } from '../../lib/format';
+import { fmtQAR, fmtDate, todayISO } from '../../lib/format';
 
 function fmtPoAmount(amount: number, currency: string): string {
   if (currency === 'QAR') return fmtQAR(amount);
@@ -27,6 +29,7 @@ export function PurchaseOrderList() {
   const { lang, isAr } = useLang();
   const [, navigate] = useLocation();
   const [rows, setRows] = useState<PurchaseOrder[]>([]);
+  const [variants, setVariants] = useState<Awaited<ReturnType<typeof fetchAllVariants>>>([]);
   const [suppliers, setSuppliers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -34,26 +37,30 @@ export function PurchaseOrderList() {
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [settingsUsdRate, setSettingsUsdRate] = useState(3.64);
-  const DEFAULT_RATES: Record<string, number> = { USD: settingsUsdRate, EUR: 3.97, GBP: 4.60, QAR: 1.0 };
-  const [form, setForm] = useState({ supplier_id: '', order_date: todayISO(), expected_date: '', currency: 'USD' as CurrencyCode, exchange_rate: 3.64 });
+  const [settingsUsdRate, setSettingsUsdRate] = useState<number | null>(null);
+  const DEFAULT_RATES: Record<string, number> = { USD: settingsUsdRate ?? 0, EUR: 0, GBP: 0, QAR: 1.0 };
+  const [form, setForm] = useState({ supplier_id: '', order_date: todayISO(), expected_date: '', currency: 'USD' as CurrencyCode, exchange_rate: 0 });
   const [items, setItems] = useState<LineItem[]>([{ variant_id: null, quantity_ordered: 1, unit_cost_usd: 0 }]);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<PurchaseOrder | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    import('../../lib/supabase').then(({ supabase }) => {
-      supabase.from('company_settings').select('usd_to_qar_rate').single()
-        .then(({ data }) => { if (data?.usd_to_qar_rate) setSettingsUsdRate(Number(data.usd_to_qar_rate)); });
+  const refreshUsdRate = () => {
+    fetchCurrentUsdRate().then(rate => {
+      setSettingsUsdRate(rate);
+      setForm(p => p.currency === 'USD' ? {...p, exchange_rate: rate} : p);
+    }).catch(() => {
+      setSettingsUsdRate(null);
+      setForm(p => p.currency === 'USD' ? {...p,exchange_rate:0} : p);
     });
-  }, []);
+  };
+  useEffect(refreshUsdRate, []);
 
   const load = () => {
     setLoading(true);
-    Promise.all([fetchPurchaseOrders(), fetchSuppliers()])
-      .then(([po, sup]) => { setRows(po); setSuppliers(sup); })
+    Promise.all([fetchPurchaseOrders(), fetchSuppliers(), fetchAllVariants()])
+      .then(([po, sup, vs]) => { setRows(po); setSuppliers(sup); setVariants(vs); })
       .catch(e => setMsg(e.message))
       .finally(() => setLoading(false));
   };
@@ -119,8 +126,9 @@ export function PurchaseOrderList() {
 
   const handleSave = async () => {
     if (!form.supplier_id) return;
+    if (!form.exchange_rate || form.exchange_rate <= 0) { setMsg(isAr ? 'اضبط سعر الصرف الصحيح أولًا؛ الدولار من إعدادات الشركة.' : 'Set a valid rate first; USD comes from company settings.'); return; }
     const validItems = items.filter(i => i.description && i.description.trim() && i.quantity_ordered > 0);
-    if (validItems.length === 0) return;
+    if (!validItems.length || validItems.length !== items.length || validItems.some(i => !i.variant_id || !Number.isFinite(i.unit_cost_usd) || i.unit_cost_usd <= 0)) { setMsg(isAr ? 'اربط كل بند بصنف المخزون وحدد كمية وتكلفة صحيحتين قبل الحفظ.' : 'Link every line to a stock item and enter a valid quantity and cost before saving.'); return; }
     setSaving(true);
     try {
       await createPurchaseOrder({ ...form, items: validItems });
@@ -177,7 +185,7 @@ export function PurchaseOrderList() {
               title={isAr ? 'إلى تاريخ' : 'To date'}
               className="rounded-lg border border-erp-border dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-erp-text dark:text-white focus:outline-none focus:ring-2 focus:ring-erp-primary" />
           </div>
-          <button onClick={() => { setForm({ supplier_id: '', order_date: todayISO(), expected_date: '', currency: 'USD' as CurrencyCode, exchange_rate: 3.64 }); setItems([{ variant_id: null, description: '', quantity_ordered: 1, unit_cost_usd: 0 }]); setDrawerOpen(true); }}
+          <button onClick={() => { setForm({ supplier_id: '', order_date: todayISO(), expected_date: '', currency: 'USD' as CurrencyCode, exchange_rate: settingsUsdRate ?? 0 }); refreshUsdRate(); setItems([{ variant_id: null, description: '', quantity_ordered: 1, unit_cost_usd: 0 }]); setMsg(''); setDrawerOpen(true); }}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-erp-primary hover:bg-erp-primary-hover text-white text-sm font-medium">
             <Plus size={15} /> {t('procurement.addPO', lang)}
           </button>
@@ -201,6 +209,7 @@ export function PurchaseOrderList() {
           </>
         }>
         <div className="space-y-4">
+          {msg && <div role="alert" className="rounded bg-red-50 p-2 text-sm text-red-700">{msg}</div>}
           <FormField as="select" label={t('procurement.supplier', lang)} required
             value={form.supplier_id} onChange={e => setForm(p => ({ ...p, supplier_id: e.target.value }))}>
             <option value="">— {lang === 'ar' ? 'اختر مورد' : 'Select supplier'} —</option>
@@ -224,8 +233,8 @@ export function PurchaseOrderList() {
               <option value="QAR">QAR – ريال</option>
             </FormField>
             <FormField label={isAr ? 'سعر الصرف (QAR)' : 'Exchange Rate (QAR)'}
-              hint={form.currency === 'USD' ? (isAr ? `من إعدادات الشركة: ${settingsUsdRate}` : `From company settings: ${settingsUsdRate}`) : undefined}
-              type="number" value={form.exchange_rate} step="0.0001" min="0.0001"
+              hint={form.currency === 'USD' ? (settingsUsdRate ? (isAr ? 'من إعدادات الشركة' : 'From company settings') : (isAr ? 'لم يتم تحميل السعر المركزي' : 'Central rate unavailable')) : undefined}
+              type="number" value={form.exchange_rate || ''} step="0.0001" min="0.0001" readOnly={form.currency === 'USD' || form.currency === 'QAR'}
               onChange={e => setForm(p => ({ ...p, exchange_rate: parseFloat(e.target.value) || p.exchange_rate }))} />
           </div>
 
@@ -262,13 +271,19 @@ export function PurchaseOrderList() {
                 return (
                   <div key={i} className="grid gap-2 items-center"
                     style={{ gridTemplateColumns: '1fr 54px 78px 68px 24px' }}>
-                    <input
-                      type="text"
-                      value={item.description ?? ''}
-                      onChange={e => setItems(prev => prev.map((l, idx) => idx === i ? { ...l, description: e.target.value } : l))}
-                      placeholder={isAr ? 'اسم الصنف' : 'Item name'}
-                      className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-xs"
-                    />
+                    <div className="min-w-0">
+                      {item.description && <div className="truncate text-xs text-erp-muted" title={item.description}>{item.description}</div>}
+                      <select aria-label={isAr ? 'صنف المخزون' : 'Stock item'} value={item.variant_id ?? ''}
+                        onChange={e => {
+                          const selected = variants.find(v => v.id === e.target.value);
+                          setItems(prev => prev.map((l, idx) => idx === i ? { ...l, variant_id: selected?.id ?? null,
+                            description: selected ? [isAr ? selected.products?.name_ar || selected.products?.name : selected.products?.name, selected.size].filter(Boolean).join(' — ') : l.description } : l));
+                        }}
+                        className="w-full rounded-lg border border-erp-border bg-white px-2 py-1.5 text-xs">
+                        <option value="">{isAr ? 'اختر المنتج / الحجم' : 'Select product / size'}</option>
+                        {variants.map(v => <option key={v.id} value={v.id}>{isAr ? v.products?.name_ar || v.products?.name : v.products?.name} — {v.size} ({v.sku})</option>)}
+                      </select>
+                    </div>
                     {/* Qty */}
                     <input type="number" min="1" value={item.quantity_ordered}
                       onChange={e => updateLine(i, 'quantity_ordered', parseInt(e.target.value) || 1)}
@@ -279,7 +294,7 @@ export function PurchaseOrderList() {
                       className="rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 text-xs text-end" />
                     {/* Line total */}
                     <span className="py-1.5 text-xs text-end text-erp-text dark:text-gray-300 tabular-nums font-medium">
-                      {fmtUSD(lineTotal)}
+                      {fmtPoAmount(lineTotal, form.currency)}
                     </span>
                     {/* Delete */}
                     <button onClick={() => removeLine(i)} aria-label={isAr ? 'حذف' : 'Remove'}

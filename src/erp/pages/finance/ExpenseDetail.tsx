@@ -7,7 +7,7 @@ import { StatCard } from '../../components/ui/StatCard';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { useLang } from '../../contexts/LangContext';
 import { useAuth } from '../../contexts/AuthContext';
-import { fetchExpense, approveExpense } from '../../api/finance';
+import { fetchExpense, approveExpense, expenseReceiptLink, expenseError } from '../../api/finance';
 import { fmtQAR } from '../../lib/format';
 
 export default function ExpenseDetail() {
@@ -21,6 +21,7 @@ export default function ExpenseDetail() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [showApproveConfirm, setShowApproveConfirm] = useState(false);
+  const [receiptLink, setReceiptLink] = useState('');
   const [approving, setApproving] = useState(false);
 
   useEffect(() => {
@@ -28,20 +29,20 @@ export default function ExpenseDetail() {
     setLoading(true);
     fetchExpense(id)
       .then(setExpense)
-      .catch(e => setError(e.message))
+      .catch(e => setError(expenseError(e,ar)))
       .finally(() => setLoading(false));
   }, [id]);
 
   const handleApprove = async () => {
     if (!expense) return;
-    setApproving(true);
+    setApproving(true); setError('');
     try {
       await approveExpense(expense.id);
       const updated = await fetchExpense(expense.id);
       setExpense(updated);
       setShowApproveConfirm(false);
     } catch (e: any) {
-      setError(e.message);
+      setError(expenseError(e,ar)); setShowApproveConfirm(false);
     } finally {
       setApproving(false);
     }
@@ -52,7 +53,7 @@ export default function ExpenseDetail() {
       <div className="flex items-center justify-center h-64"><div className="w-6 h-6 border-2 border-erp-primary border-t-transparent rounded-full animate-spin" /></div>
     </Shell>
   );
-  if (error || !expense) return (
+  if (!expense) return (
     <Shell title={ar ? 'تفاصيل المصروف' : 'Expense'}>
       <div className="p-6 text-red-600 text-sm">{error || (ar ? 'لم يتم العثور على السجل' : 'Record not found')}</div>
     </Shell>
@@ -77,7 +78,7 @@ export default function ExpenseDetail() {
               </div>
             </div>
           </div>
-          {expense.status === 'pending' && hasPermission('finance', 'edit') && (
+          {expense.status === 'pending' && expense.paid_workflow && hasPermission('finance', 'approve') && (
             <button onClick={() => setShowApproveConfirm(true)} className="bg-erp-primary hover:bg-erp-primary-hover text-white px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-2 transition-colors">
               <CheckCircle size={15} />
               {ar ? 'اعتماد' : 'Approve'}
@@ -87,10 +88,11 @@ export default function ExpenseDetail() {
 
         {error && <div className="bg-red-50 border border-red-200 text-red-700 rounded-lg p-3 text-sm">{error}</div>}
 
+        {!expense.paid_workflow && !expense.journal_entry_id && <p className="bg-amber-50 p-3 rounded text-sm text-amber-900">{ar ? 'سجل تاريخي غير مرحّل؛ يحتاج مراجعة محاسبية لمنع التكرار.' : 'Historical unposted record; reconcile before posting to avoid duplicates.'}</p>}
         {/* KPI Cards */}
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
           <StatCard title={ar ? 'المبلغ (ر.ق)' : 'Amount (QAR)'} value={fmtQAR(expense.amount_qar)} icon={DollarSign} />
-          <StatCard title={ar ? 'المبلغ الأصلي' : 'Original Amount'} value={expense.currency !== 'QAR' ? `${expense.currency} ${expense.amount.toFixed(2)}` : fmtQAR(expense.amount)} icon={DollarSign} />
+          <StatCard title={ar ? 'المبلغ الأصلي' : 'Original Amount'} value={expense.currency !== 'QAR' ? `${expense.currency} ${Number(expense.amount).toFixed(2)}` : fmtQAR(expense.amount)} icon={DollarSign} />
           <StatCard title={ar ? 'التاريخ' : 'Date'} value={expense.expense_date} icon={Calendar} />
           <StatCard title={ar ? 'الحالة' : 'Status'} value={expense.status} icon={expense.status === 'approved' ? CheckCircle : AlertCircle} />
         </div>
@@ -102,12 +104,18 @@ export default function ExpenseDetail() {
             <div><dt className="text-xs text-erp-muted mb-1">{ar ? 'رقم المصروف' : 'Expense #'}</dt><dd className="text-sm font-medium">{expense.expense_number}</dd></div>
             <div><dt className="text-xs text-erp-muted mb-1">{ar ? 'الفئة' : 'Category'}</dt><dd className="text-sm font-medium">{ar ? (category?.name_ar ?? category?.name) : (category?.name ?? '—')}</dd></div>
             <div><dt className="text-xs text-erp-muted mb-1">{ar ? 'التاريخ' : 'Date'}</dt><dd className="text-sm font-medium">{expense.expense_date}</dd></div>
-            <div><dt className="text-xs text-erp-muted mb-1">{ar ? 'المبلغ' : 'Amount'}</dt><dd className="text-sm font-medium">{expense.currency} {expense.amount.toFixed(2)}</dd></div>
+            <div><dt className="text-xs text-erp-muted mb-1">{ar ? 'المبلغ' : 'Amount'}</dt><dd className="text-sm font-medium">{expense.currency} {Number(expense.amount).toFixed(2)}</dd></div>
             <div><dt className="text-xs text-erp-muted mb-1">{ar ? 'المبلغ (ر.ق)' : 'Amount (QAR)'}</dt><dd className="text-sm font-medium">{fmtQAR(expense.amount_qar)}</dd></div>
             <div><dt className="text-xs text-erp-muted mb-1">{ar ? 'سعر الصرف' : 'Exchange Rate'}</dt><dd className="text-sm font-medium">{expense.exchange_rate}</dd></div>
             {expense.reference && <div><dt className="text-xs text-erp-muted mb-1">{ar ? 'المرجع' : 'Reference'}</dt><dd className="text-sm font-medium">{expense.reference}</dd></div>}
             <div className="col-span-2"><dt className="text-xs text-erp-muted mb-1">{ar ? 'الوصف' : 'Description'}</dt><dd className="text-sm">{expense.description}</dd></div>
-            {expense.receipt_url && (
+            <div><dt className="text-xs text-erp-muted mb-1">{ar ? 'طريقة الدفع' : 'Payment method'}</dt><dd>{expense.method === 'cash' ? (ar ? 'نقدي' : 'Cash') : expense.method === 'bank_transfer' ? (ar ? 'تحويل بنكي' : 'Bank transfer') : expense.method}</dd></div>
+            <div><dt className="text-xs text-erp-muted mb-1">{ar ? 'الترحيل المحاسبي' : 'Ledger posting'}</dt><dd>{expense.journal_entry_id ? (ar ? 'مرحّل' : 'Posted') : (ar ? 'غير مرحّل' : 'Not posted')}</dd></div>
+            {expense.receipt_object_path && <div><dt className="text-xs text-erp-muted mb-1">{ar ? 'المرفق الخاص' : 'Private receipt'}</dt>
+              <button className="text-erp-primary hover:underline" onClick={async () => { try { setReceiptLink(await expenseReceiptLink(expense.receipt_object_path)); } catch(e) { setError(expenseError(e,ar)); } }}>{ar ? 'إنشاء رابط مؤقت' : 'Generate temporary link'}</button>
+              {receiptLink && <a href={receiptLink} target="_blank" rel="noopener noreferrer" className="block text-erp-primary underline">{ar ? 'فتح المرفق (دقيقتان)' : 'Open receipt (2 min)'}</a>}
+            </div>}
+            {!expense.receipt_object_path && /^https:\/\//i.test(expense.receipt_url || '') && (
               <div><dt className="text-xs text-erp-muted mb-1">{ar ? 'الإيصال' : 'Receipt'}</dt>
                 <dd className="text-sm"><a href={expense.receipt_url} target="_blank" rel="noopener noreferrer" className="text-erp-primary hover:underline">{ar ? 'عرض' : 'View'}</a></dd>
               </div>

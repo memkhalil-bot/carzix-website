@@ -1,3 +1,4 @@
+import { documentImageUrl } from './documentBrand';
 import { fmtPrintDate, fmtPrintQAR } from './print';
 
 const esc = (v: unknown) =>
@@ -31,6 +32,7 @@ interface QuotationPrintOptions {
     phone?: string;
     email?: string;
     website?: string;
+    logo_url?: string | null;
     letterhead_url?: string | null;
     stamp_url?: string | null;
     signature_url?: string | null;
@@ -76,20 +78,21 @@ export function buildQuotationPrintHtml(opts: QuotationPrintOptions): string {
   const companyNameAr = company?.company_name_ar || companyNameEn;
   const companyDisplay = ar ? companyNameAr : companyNameEn;
 
-  const headerHtml = company?.letterhead_url
-    ? `<div class="lh-wrap"><img src="${esc(company.letterhead_url)}" alt="${esc(companyDisplay)}" class="letterhead-img"/></div>`
-    : `<div class="fallback-header">
+  const logo = documentImageUrl(company?.logo_url) || documentImageUrl('/logo-en.png');
+  const letterhead = documentImageUrl(company?.letterhead_url);
+  const headerHtml = `${letterhead ? `<div class="lh-wrap"><img src="${esc(letterhead)}" alt="${esc(companyDisplay)}" class="letterhead-img"/></div>` : ''}<div class="fallback-header">
+        ${logo ? `<img src="${esc(logo)}" alt="CARZIX" style="max-width:180px;max-height:65px;object-fit:contain"/>` : ''}
         <div class="brand-name">${esc(companyDisplay)}</div>
         ${company?.cr_number ? `<div class="brand-sub">C.R. ${esc(company.cr_number)}</div>` : ''}
         <div class="brand-sub">${[company?.phone, company?.email, company?.website].filter(Boolean).map(esc).join(' · ')}</div>
       </div>`;
 
-  const stampHtml = company?.stamp_url
-    ? `<img src="${esc(company.stamp_url)}" alt="stamp" class="stamp-img"/>`
+  const stampHtml = quotation.status === 'approved' && documentImageUrl(company?.stamp_url)
+    ? `<img src="${esc(documentImageUrl(company?.stamp_url))}" alt="stamp" class="stamp-img"/>`
     : `<div class="stamp-box">${lbl('الختم','Stamp')}</div>`;
 
-  const sigHtml = company?.signature_url
-    ? `<img src="${esc(company.signature_url)}" alt="signature" class="sig-img"/>`
+  const sigHtml = quotation.status === 'approved' && documentImageUrl(company?.signature_url)
+    ? `<img src="${esc(documentImageUrl(company?.signature_url))}" alt="signature" class="sig-img"/>`
     : `<div class="sig-line-blank"></div>`;
 
   const fontStack = ar
