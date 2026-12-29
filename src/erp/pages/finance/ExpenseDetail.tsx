@@ -9,6 +9,7 @@ import { useLang } from '../../contexts/LangContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { fetchExpense, approveExpense, expenseReceiptLink, expenseError, uploadExpenseReceipt } from '../../api/finance';
 import { supabase } from '../../lib/supabase';
+import { LegacyExpenseReview } from './LegacyExpenseReview';
 import { fmtQAR } from '../../lib/format';
 
 export default function ExpenseDetail() {
@@ -101,6 +102,7 @@ export default function ExpenseDetail() {
             }}/>
           </label>
         </div>}
+        {!expense.paid_workflow && !expense.journal_entry_id && ['pending','approved'].includes(expense.status) && hasPermission('finance','approve') && <LegacyExpenseReview expense={expense} ar={ar} onPosted={async()=>setExpense(await fetchExpense(expense.id))}/>}
         {/* KPI Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <StatCard title={ar ? 'المبلغ (ر.ق)' : 'Amount (QAR)'} value={fmtQAR(expense.amount_qar)} icon={DollarSign} />

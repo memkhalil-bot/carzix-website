@@ -1,0 +1,33 @@
+DO $$
+DECLARE si uuid:='40000000-0000-0000-0000-000000000001'; gi uuid:='20000000-0000-0000-0000-000000000002';
+ r uuid:='70000000-0000-0000-0000-000000000001'; refund uuid:='70000000-0000-0000-0000-000000000002';
+ shipment uuid:='10000000-0000-0000-0000-000000000005'; sale uuid:='50000000-0000-0000-0000-000000000002'; allocation uuid:='70000000-0000-0000-0000-000000000003';
+ expense uuid:='60000000-0000-0000-0000-000000000001'; j uuid; summary jsonb;
+BEGIN
+ PERFORM set_config('test.auth','yes',true);PERFORM set_config('test.perm','no',true);
+ BEGIN PERFORM erp_post_supplier_return(r,si,gi,2,'CN1','Damaged',CURRENT_DATE,true);RAISE EXCEPTION 'permission check failed';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+ PERFORM set_config('test.perm','yes',true);
+ BEGIN PERFORM erp_post_supplier_return(r,si,gi,8,'CN1','Damaged',CURRENT_DATE,true);RAISE EXCEPTION 'stock check failed';EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'SUPPLIER_RETURN_STOCK_UNAVAILABLE' THEN RAISE; END IF;END;
+ PERFORM erp_post_supplier_return(r,si,gi,2,'CN1','Damaged',CURRENT_DATE,true);
+ PERFORM erp_post_supplier_return(r,si,gi,2,'CN1','Damaged',CURRENT_DATE,true);
+ IF (SELECT quantity_on_hand FROM inventory)<>6 OR (SELECT count(*) FROM inventory_transactions WHERE txn_type='purchase_return')<>1 OR NOT EXISTS(SELECT 1 FROM supplier_invoices WHERE id=si AND total_amount=350 AND amount_paid=350 AND amount_due=0) THEN RAISE EXCEPTION 'stock or AP not reconciled'; END IF;
+ SELECT journal_id INTO j FROM erp_supplier_returns WHERE id=r AND credit_qar=80 AND ap_credit_qar=50 AND refund_due_qar=30;
+ IF j IS NULL OR (SELECT sum(debit_amount) FROM journal_entry_lines WHERE entry_id=j)<>80 OR (SELECT sum(credit_amount) FROM journal_entry_lines WHERE entry_id=j)<>80 THEN RAISE EXCEPTION 'unbalanced return'; END IF;
+ BEGIN PERFORM erp_record_supplier_refund(refund,r,31,'bank_transfer',CURRENT_DATE,'BANK1',true);RAISE EXCEPTION 'over-refund accepted';EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'SUPPLIER_REFUND_EXCEEDS_DUE' THEN RAISE;END IF;END;
+ PERFORM erp_record_supplier_refund(refund,r,20,'bank_transfer',CURRENT_DATE,'BANK1',true);
+ PERFORM erp_record_supplier_refund(refund,r,20,'bank_transfer',CURRENT_DATE,'BANK1',true);
+ IF (SELECT sum(amount_qar) FROM erp_supplier_refunds WHERE return_id=r)<>20 THEN RAISE EXCEPTION 'refund duplicate'; END IF;
+ BEGIN INSERT INTO inventory_transactions(txn_type,quantity) VALUES('purchase_return',-1);RAISE EXCEPTION 'unlinked return accepted';EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'SUPPLIER_RETURN_USE_INVOICE' THEN RAISE;END IF;END;
+ PERFORM erp_allocate_shipment_sale(allocation,shipment,gi,sale,2,'Batch B1 dispatch',true);
+ PERFORM erp_allocate_shipment_sale(allocation,shipment,gi,sale,2,'Batch B1 dispatch',true);
+ BEGIN PERFORM erp_allocate_shipment_sale(gen_random_uuid(),shipment,gi,sale,1,'duplicate',true);RAISE EXCEPTION 'excess allocation';EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'SHIPMENT_ALLOCATION_EXCEEDS_SALE' THEN RAISE;END IF;END;
+ PERFORM erp_link_shipment_expense(shipment,expense,'Freight receipt');
+ summary:=erp_shipment_profit_summary()->0;
+ IF (summary->>'acquisition_cost_qar')::numeric<>320 OR (summary->>'allocation_revenue_qar')::numeric<>160 OR (summary->>'gross_profit_qar')::numeric<>80 OR (summary->>'contribution_qar')::numeric<>65 OR (summary->>'unallocated_qty')::numeric<>6 THEN RAISE EXCEPTION 'shipment calculation incorrect: %',summary;END IF;
+ IF jsonb_array_length(erp_shipment_profit_options(shipment)->'allocations')<>1 THEN RAISE EXCEPTION 'allocation audit missing';END IF;
+ INSERT INTO credit_notes(invoice_id,status) VALUES('50000000-0000-0000-0000-000000000001','approved');
+ summary:=erp_shipment_profit_summary()->0;
+ IF summary->>'gross_profit_qar' IS NOT NULL OR NOT (summary->>'needs_review')::boolean THEN RAISE EXCEPTION 'credit note not flagged';END IF;
+ IF has_function_privilege('anon','erp_shipment_profit_summary()','EXECUTE') OR has_function_privilege('anon','erp_post_supplier_return(uuid,uuid,uuid,numeric,text,text,date,boolean)','EXECUTE') THEN RAISE EXCEPTION 'anon exposed';END IF;
+ RAISE NOTICE 'Return, refund and verified shipment allocation contracts passed';
+END $$;
