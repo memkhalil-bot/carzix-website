@@ -18,7 +18,7 @@ create table cost_centers(id uuid primary key,is_active boolean);
 create table suppliers(id uuid primary key);
 create table expense_categories(id uuid primary key,code text,account_id uuid,is_active boolean);
 create table journal_entries(id uuid primary key default gen_random_uuid(),entry_number text unique,status text,entry_date date,description text,reference_type text,reference_id uuid,total_debit numeric,total_credit numeric,posted_by uuid,posted_at timestamptz);
-create table journal_entry_lines(id uuid primary key default gen_random_uuid(),entry_id uuid references journal_entries,account_id uuid references chart_of_accounts,debit_amount numeric,credit_amount numeric,description text,sort_order integer);
+create table journal_entry_lines(id uuid primary key default gen_random_uuid(),entry_id uuid references journal_entries,account_id uuid references chart_of_accounts,debit_amount numeric,credit_amount numeric,description text,sort_order integer,cost_center_id uuid references cost_centers(id));
 create table expenses(id uuid primary key,expense_number text unique,category_id uuid,description text,amount numeric,currency currency_code,exchange_rate numeric,amount_qar numeric,method payment_method,expense_date date,reference text,status approval_status,created_by uuid,approved_by uuid,approved_at timestamptz,journal_entry_id uuid,receipt_url text);
 grant select,insert,update,delete on expenses to authenticated;
 insert into chart_of_accounts values

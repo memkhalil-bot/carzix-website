@@ -61,6 +61,25 @@ export async function createExpense(fields: {
   return data as string;
 }
 
+export async function editUnpostedExpense(id: string, fields: {
+  category_id: string; account_id: string; cost_center_id?: string; supplier_id?: string; amount: number;
+  method: 'cash' | 'bank_transfer'; expense_date: string; description: string; reference?: string; receipt_object_path?: string;
+}): Promise<void> {
+  const {error}=await supabase.rpc('erp_edit_unposted_expense',{
+    p_id:id,p_category_id:fields.category_id,p_account_id:fields.account_id,p_cost_center_id:fields.cost_center_id??null,
+    p_supplier_id:fields.supplier_id??null,p_amount:fields.amount,p_method:fields.method,p_expense_date:fields.expense_date,
+    p_description:fields.description,p_reference:fields.reference??null,p_receipt_path:fields.receipt_object_path??null
+  });
+  if(error)throw error;
+}
+export async function deleteUnpostedExpense(id:string):Promise<void>{
+  const {error}=await supabase.rpc('erp_delete_unposted_expense',{p_id:id});
+  if(error)throw error;
+}
+export function isUnpostedExpenseEditable(e:Expense):boolean{
+ return !e.journal_entry_id && (e.paid_workflow?e.status==='pending':['pending','approved'].includes(e.status));
+}
+
 export async function approveExpense(id: string): Promise<void> {
   const { error } = await supabase.rpc('approve_paid_erp_expense', { p_id: id });
   if (error) throw error;
@@ -69,6 +88,10 @@ export async function approveExpense(id: string): Promise<void> {
 export function expenseError(error: unknown, ar: boolean): string {
   const msg = typeof error === 'object' && error && 'message' in error ? String(error.message) : String(error);
   const codes: Record<string, [string,string]> = {
+    EXPENSE_NOT_EDITABLE: ['المصروف مرحّل أو مرتبط بقيد؛ لا يمكن تعديله أو حذفه.', 'Expense is posted or linked to a journal; editing and deletion are blocked.'],
+    EXPENSE_EDIT_FORBIDDEN: ['ليس لديك صلاحية تعديل المصروف.', 'You do not have permission to edit expenses.'],
+    EXPENSE_DELETE_FORBIDDEN: ['ليس لديك صلاحية حذف المصروف.', 'You do not have permission to delete expenses.'],
+    EXPENSE_COST_CENTER_INVALID: ['اختر مركز تكلفة نشطًا.', 'Select an active cost center.'],
     EXPENSE_ALREADY_LINKED: ['المصروف مرتبط بقيد أو تمت مراجعته؛ لا يمكن ترحيله مجددًا.', 'Expense already linked or reviewed; posting again is blocked.'],
     EXPENSE_REVIEW_EVIDENCE_REQUIRED: ['أرفق المستند وأكّد مراجعة الدفع وعدم التكرار مع كتابة ملاحظات التسوية.', 'Attach evidence and confirm payment and duplicate review with reconciliation notes.'],
     EXPENSE_CREATE_FORBIDDEN: ['ليس لديك صلاحية تسجيل المصروف.', 'You do not have permission to create an expense.'],
