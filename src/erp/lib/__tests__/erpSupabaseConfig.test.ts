@@ -3,16 +3,22 @@ import { isErpSupabaseConfigured, shouldEnableVercelTelemetry } from '../../../l
 
 const hosted = 'https://bmhzbdmnjmukldfxjkkq.supabase.co';
 const contabo = 'https://carzix-api-185-217-126-247.nip.io';
+const permanent = 'https://api.carzix.qa';
 const key = 'test-public-key';
 
 describe('CARZIX database origin guard', () => {
-  it.each([hosted, contabo, hosted + '/', contabo + '/'])(
+  it.each([hosted, contabo, permanent, hosted + '/', contabo + '/', permanent + '/'])(
     'allows the exact approved production origin %s',
     (url) => expect(isErpSupabaseConfigured(url, key, true)).toBe(true),
   );
 
   it.each([
     'https://another-project.supabase.co',
+    'http://api.carzix.qa',
+    permanent + '.example.org',
+    permanent + '/rest/v1',
+    permanent + '?query=unexpected',
+    permanent + '@example.org',
     'http://carzix-api-185-217-126-247.nip.io',
     contabo + '.example.org',
     contabo + '/rest/v1',
@@ -39,7 +45,7 @@ describe('Vercel telemetry during CARZIX migration', () => {
     expect(shouldEnableVercelTelemetry(url, true)).toBe(true);
   });
 
-  it.each([contabo, contabo + '/', undefined, '', hosted + '.example.org'])('disables telemetry for %s', (url) => {
+  it.each([contabo, contabo + '/', permanent, permanent + '/', undefined, '', hosted + '.example.org'])('disables telemetry for %s', (url) => {
     expect(shouldEnableVercelTelemetry(url, true)).toBe(false);
   });
 
