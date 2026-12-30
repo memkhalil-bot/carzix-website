@@ -4,6 +4,7 @@ const hostedSupabaseOrigin = 'https://bmhzbdmnjmukldfxjkkq.supabase.co';
 const approvedProductionOrigins = new Set([
   hostedSupabaseOrigin,
   'https://carzix-api-185-217-126-247.nip.io',
+  'https://api.carzix.qa',
 ]);
 
 export function isErpSupabaseConfigured(
