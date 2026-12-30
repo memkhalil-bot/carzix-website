@@ -1,0 +1,9 @@
+# Only checked-in application sources and public build arguments are needed.
+.git
+.github
+node_modules
+dist
+coverage
+.env
+.env.*
+*.log
