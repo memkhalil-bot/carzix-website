@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isErpSupabaseConfigured } from '../../../lib/erpSupabaseConfig';
+import { isErpSupabaseConfigured, shouldEnableVercelTelemetry } from '../../../lib/erpSupabaseConfig';
 
 const hosted = 'https://bmhzbdmnjmukldfxjkkq.supabase.co';
 const contabo = 'https://carzix-api-185-217-126-247.nip.io';
@@ -31,5 +31,19 @@ describe('CARZIX database origin guard', () => {
   it('preserves local development behavior', () => {
     expect(isErpSupabaseConfigured('http://localhost:54321', key, false)).toBe(true);
     expect(isErpSupabaseConfigured('http://localhost:54321', undefined, false)).toBe(false);
+  });
+});
+
+describe('Vercel telemetry during CARZIX migration', () => {
+  it.each([hosted, hosted + '/'])('keeps hosted production telemetry enabled for %s', (url) => {
+    expect(shouldEnableVercelTelemetry(url, true)).toBe(true);
+  });
+
+  it.each([contabo, contabo + '/', undefined, '', hosted + '.example.org'])('disables telemetry for %s', (url) => {
+    expect(shouldEnableVercelTelemetry(url, true)).toBe(false);
+  });
+
+  it('does not enable telemetry in development', () => {
+    expect(shouldEnableVercelTelemetry(hosted, false)).toBe(false);
   });
 });
